@@ -22,4 +22,4 @@ bt_indicator_icon_disabled = "icons/eye_closed.png"
 [art]
 # The peripheral image: 68 px wide, at most 126 px tall, drawn in portrait.
 # A PNG is a still image. An animated GIF plays with its own frame durations.
-peripheral_art = "art/eye_wet.gif"
+peripheral_art = "art/eye.gif"

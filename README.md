@@ -99,7 +99,7 @@ bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
 bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
 
 [art]
-peripheral_art = "art/eye_wet.gif"
+peripheral_art = "art/eye.gif"
 ```
 
 To use another image or font, change the path in the manifest and run
