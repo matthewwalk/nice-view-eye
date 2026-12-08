@@ -85,6 +85,9 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 | `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the peripheral art if it is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
+The shield sets `CONFIG_ZMK_DISPLAY_BLANK_ON_IDLE=n`, so the screen stays on.
+Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
+
 ## Change the art, icons and font
 
 All images and the font are in `assets/`. `assets/assets.toml` gives the
