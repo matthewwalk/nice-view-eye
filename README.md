@@ -110,11 +110,14 @@ To use another image or font, change the path in the manifest and run
   11 px wide. The row stays centered when you change the size.
 - The other icons (`assets/icons/`) are 1-bit PNGs of the same kind.
 
-To draw them, open `tools/pixel_editor.html` in a browser. The editor has a
+To draw them, run `make editor`. It serves the repo on this computer only
+(`http://127.0.0.1:8000`) and opens `tools/pixel_editor.html` in a browser.
+Stop it with Ctrl+C. You can also open the HTML file directly. The editor has a
 pen and an eraser, a selection that you can move (to center the art, select
 all and nudge it with the arrow keys), zoom, frames with onion skin, and a 1x
-preview that plays the frames. Set the width and height in the toolbar and
-click New for a blank canvas. Open takes the size of the image that you open.
+preview that plays the frames. Set the width and height in the toolbar, then
+click New for a blank canvas or Resize to keep the pixels (from the top
+left). Open takes the size of the image that you open.
 The editor saves all frames side by side in one PNG strip. In Chrome and
 Edge, Save writes back to the file that you opened. Other browsers download
 the PNG.
