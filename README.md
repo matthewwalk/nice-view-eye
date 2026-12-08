@@ -6,7 +6,7 @@ Schmidt-Voigt.
 
 | Central | Peripheral |
 | --- | --- |
-| ![Central display](docs/central.png) | ![Peripheral display](docs/peripheral.gif) |
+| ![Central display](docs/central.png) | ![Peripheral display](docs/peripheral.png) |
 
 ## Displays
 
@@ -19,8 +19,7 @@ The central half (usually the left) shows:
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.
 
-The peripheral half shows signal, battery level and an eye with tentacles. The
-slit pupil narrows and widens slowly.
+The peripheral half shows signal, battery level and an eye with tentacles.
 
 ### Key name prefixes
 
@@ -79,8 +78,6 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
-| `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION` | bool | Animate the pupil. Set to `n` to show a still image and save battery. | y |
-| `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION_MS` | int | The length of one animation loop, in milliseconds. | 4000 |
 | `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
 | `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
@@ -91,12 +88,10 @@ The art is `art/eye.png`. It is a 1-bit image, 68 px wide and at most 126 px
 tall, drawn as it looks on the display: white is a lit pixel and black is the
 background.
 
-`tools/gen_art.py` reads the art and removes isolated specks of 5 pixels or
-fewer. It then makes the pupil frames and writes the LVGL images to
+`tools/gen_art.py` converts the art to an LVGL image in
 `boards/shields/nice_view_eldritch/assets/`. It also writes previews of both
-displays to `docs/`, drawn with the module's own font and icons. If you change
-the art, set the pupil position (`PUPIL_COLUMN` and `PUPIL_ROWS`) in the script
-to match. Then run it:
+displays to `docs/`, drawn with the module's own font and icons. Run it after
+you change the art:
 
 ```sh
 uv run --with pillow tools/gen_art.py

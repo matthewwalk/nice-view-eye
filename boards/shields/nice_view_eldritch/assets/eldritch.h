@@ -3,8 +3,6 @@
 
 #include <lvgl.h>
 
-#define ELDRITCH_FRAME_COUNT 8
-#define ELDRITCH_FRAME_MS 500
-#define ELDRITCH_OFFSET_X 3
+#define ELDRITCH_OFFSET_X 0
 
-extern const lv_img_dsc_t *eldritch_frames[ELDRITCH_FRAME_COUNT];
+extern const lv_img_dsc_t eldritch_art;
