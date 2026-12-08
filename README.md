@@ -109,7 +109,7 @@ displays to `docs/`, drawn with the module's own font and icons. Run it after
 you change the art:
 
 ```sh
-uv run --with pillow tools/gen_art.py
+make art   # the same as: uv run --with pillow tools/gen_art.py
 ```
 
 ## Change the font
@@ -124,8 +124,7 @@ baseline, and rows 11 to 14 are for descenders.
 After you change the sheet, generate the font and the previews:
 
 ```sh
-uv run --with pillow tools/gen_font.py
-uv run --with pillow tools/gen_art.py
+make font  # runs tools/gen_font.py, then tools/gen_art.py
 ```
 
 ## Credits

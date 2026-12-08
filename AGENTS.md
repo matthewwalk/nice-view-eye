@@ -35,6 +35,8 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 ## Key commands
 
 ```bash
+# The Makefile has these as `make art`, `make font` and `make format`.
+
 # Regenerate the gothic font after you change art/font.png.
 uv run --with pillow tools/gen_font.py
 
@@ -160,6 +162,7 @@ match the files you change:
 │   ├── CMakeLists.txt           # selects sources by split role
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
+├── Makefile                     # make art, make font, make format
 ├── art/eye.png                  # source of the peripheral art
 ├── art/bt_indicator_eye_*.png   # sources of the profile eyes (open, closed)
 ├── art/font.png                 # source of the gothic font (a to z)
