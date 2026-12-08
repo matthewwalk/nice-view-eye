@@ -6,15 +6,19 @@
 <!--
   1-bit pixel editor with animation frames. Open this file in a browser.
 
-  The file format is a horizontal strip of frames: each frame is W x H px,
-  white = lit pixel, black = background. A strip with one frame is a plain
-  W x H image. Set W and H in the toolbar, then click New for a blank canvas
-  or Resize to change the size and keep the pixels (from the top left).
-  Open reads an image as frames when it is H px tall and a multiple of W px
-  wide, else as one frame at its own size.
+  White = lit pixel, black = background. Each frame has a duration in ms.
+  Set W and H in the toolbar, then click New for a blank canvas or Resize to
+  change the size and keep the pixels (from the top left).
 
-  In Chrome and Edge, Save writes back to the file that you opened. Other
-  browsers download the PNG.
+  - GIF: Open reads every frame and its duration. Save writes a 1-bit
+    animated GIF that loops. GIF durations are in steps of 10 ms.
+  - PNG: a horizontal strip of frames, each W x H px. A strip with one frame
+    is a plain W x H image. Open reads an image as frames when it is H px
+    tall and a multiple of W px wide, else as one frame at its own size. A
+    PNG does not keep the durations.
+
+  The file name sets the format. In Chrome and Edge, Save writes back to the
+  file that you opened. Other browsers download the file.
 -->
 <style>
   :root {
@@ -105,7 +109,7 @@
   <input id="sizeH" type="number" min="1" max="512" value="126" title="Canvas height">
   <button id="new" title="A blank canvas of this size">New</button>
   <button id="resize" title="Change the size and keep the pixels, from the top left">Resize</button>
-  <button id="open" title="Open a PNG (Cmd+O)">Open</button>
+  <button id="open" title="Open a PNG or GIF (Cmd+O)">Open</button>
   <button id="save" title="Save (Cmd+S)">Save</button>
   <button id="saveAs" title="Save as (Shift+Cmd+S)">Save as</button>
   <span class="sep"></span>
@@ -129,7 +133,7 @@
   <button id="zoomIn" title="Zoom in (+)">+</button>
   <button id="zoomFit" title="Fit the canvas to the window (0)">Fit</button>
   <span id="status"></span>
-  <input id="fileInput" type="file" accept="image/png" hidden>
+  <input id="fileInput" type="file" accept="image/png,image/gif" hidden>
 </header>
 
 <main>
@@ -142,12 +146,13 @@
     </div>
     <div>
       <button id="play" title="Play the animation in the preview (Space)">Play</button>
-      <label><input id="fps" type="number" min="1" max="30" value="8"> fps</label>
+      <label title="How long the selected frame stays on the display"><input id="ms" type="number" min="10" max="65530" step="10" value="100"> ms</label>
     </div>
     <div class="help">
       <kbd>Left drag</kbd> draws with the tool. <kbd>Right drag</kbd> uses the other tool.<br>
       <kbd>Left</kbd>/<kbd>Right</kbd> select a frame. <kbd>Shift</kbd> with them moves the frame.<br>
       <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.<br>
+      <kbd>ms</kbd> is the duration of the selected frame. Save as <kbd>.gif</kbd> to keep the durations.<br>
       <kbd>S</kbd> select: drag to select, drag inside to move. <kbd>Arrows</kbd> nudge 1 px, with <kbd>Shift</kbd> 8 px. <kbd>Cmd+A</kbd> selects all, <kbd>Esc</kbd> ends the selection, <kbd>Delete</kbd> clears it.<br>
       <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.
     </div>
@@ -162,10 +167,14 @@ const LIT = [230, 230, 230];   // a lit pixel shows light, as on a memory LCD
 const DARK = [15, 15, 15];
 const ONION = [52, 78, 112];
 const PNG_TYPE = { description: "PNG image", accept: { "image/png": [".png"] } };
+const GIF_TYPE = { description: "GIF animation", accept: { "image/gif": [".gif"] } };
+const OPEN_TYPE = { description: "PNG or GIF", accept: { "image/png": [".png"], "image/gif": [".gif"] } };
+const FRAME_MS = 100;          // the duration of a new frame; browsers show a 0 ms GIF frame this long
 const UNDO_LIMIT = 200;
 
 const state = {
   frames: [new Uint8Array(W * H)],
+  durations: [FRAME_MS], // ms, one for each frame
   cur: 0,
   tool: "pen",       // pen, eraser or select
   sel: null,         // {x, y, w, h}; also base and float after the first move
@@ -271,7 +280,7 @@ function rebuildThumbs() {
     c.style.height = `${H * thumbScale()}px`;
     paint(c.getContext("2d"), frame, null);
     const label = document.createElement("span");
-    label.textContent = k + 1;
+    label.textContent = `${k + 1}: ${state.durations[k]} ms`;
     box.append(c, label);
     box.addEventListener("click", () => selectFrame(k));
     strip.append(box);
@@ -295,6 +304,7 @@ function updateChrome() {
   $("del").disabled = n === 1;
   $("left").disabled = state.cur === 0;
   $("right").disabled = state.cur === n - 1;
+  if (document.activeElement !== $("ms")) $("ms").value = state.durations[state.cur];
   $("zoomLevel").textContent = `${state.scale}x${state.zoom === null ? " fit" : ""}`;
   $("zoomOut").disabled = state.scale <= ZOOMS[0];
   $("zoomIn").disabled = state.scale >= ZOOMS[ZOOMS.length - 1];
@@ -371,7 +381,7 @@ $("stage").addEventListener("wheel", (e) => {
 // --- Edit history ----------------------------------------------------------
 
 function snapshot() {
-  return { frames: state.frames.map((f) => f.slice()), cur: state.cur, w: W, h: H };
+  return { frames: state.frames.map((f) => f.slice()), durations: state.durations.slice(), cur: state.cur, w: W, h: H };
 }
 
 function pushUndo() {
@@ -382,6 +392,7 @@ function pushUndo() {
 
 function restore(snap) {
   state.frames = snap.frames;
+  state.durations = snap.durations;
   state.cur = snap.cur;
   state.dirty = true;
   if (snap.w !== W || snap.h !== H) setSize(snap.w, snap.h);
@@ -609,6 +620,7 @@ function addFrame(copy) {
   changeFrames(() => {
     const frame = copy ? state.frames[state.cur].slice() : new Uint8Array(W * H);
     state.frames.splice(state.cur + 1, 0, frame);
+    state.durations.splice(state.cur + 1, 0, state.durations[state.cur]);
     state.cur += 1;
   });
 }
@@ -617,6 +629,7 @@ function deleteFrame() {
   if (state.frames.length === 1) return;
   changeFrames(() => {
     state.frames.splice(state.cur, 1);
+    state.durations.splice(state.cur, 1);
     state.cur = Math.min(state.cur, state.frames.length - 1);
   });
 }
@@ -625,8 +638,7 @@ function moveFrame(d) {
   const to = state.cur + d;
   if (to < 0 || to >= state.frames.length) return;
   changeFrames(() => {
-    const f = state.frames;
-    [f[state.cur], f[to]] = [f[to], f[state.cur]];
+    for (const f of [state.frames, state.durations]) [f[state.cur], f[to]] = [f[to], f[state.cur]];
     state.cur = to;
   });
 }
@@ -634,18 +646,22 @@ function moveFrame(d) {
 // --- Playback --------------------------------------------------------------
 
 function stopPlay() {
-  clearInterval(state.playTimer);
+  clearTimeout(state.playTimer);
   state.playTimer = null;
   renderAll();
 }
 
+// Each frame stays for its own duration, as on the display.
 function startPlay() {
-  const fps = Math.min(30, Math.max(1, Number($("fps").value) || 8));
   state.playFrame = state.cur;
-  state.playTimer = setInterval(() => {
-    state.playFrame = (state.playFrame + 1) % state.frames.length;
-    renderPreview(state.frames[state.playFrame]);
-  }, 1000 / fps);
+  const next = () => {
+    state.playTimer = setTimeout(() => {
+      state.playFrame = (state.playFrame + 1) % state.frames.length;
+      renderPreview(state.frames[state.playFrame]);
+      next();
+    }, state.durations[state.playFrame]);
+  };
+  next();
   updateChrome();
 }
 
@@ -654,9 +670,173 @@ function togglePlay() {
   else startPlay();
 }
 
-$("fps").addEventListener("change", () => {
-  if (state.playTimer !== null) { stopPlay(); startPlay(); }
+$("ms").addEventListener("change", () => {
+  const ms = Math.round(Number($("ms").value) / 10) * 10;
+  if (ms >= 10 && ms <= 65530 && ms !== state.durations[state.cur]) {
+    pushUndo();
+    state.durations[state.cur] = ms;
+    state.dirty = true;
+    rebuildThumbs();
+  }
+  renderAll();
 });
+
+// --- GIF -------------------------------------------------------------------
+
+// GIF LZW: variable-width codes, least significant bit first, at most 12 bits.
+function lzwDecode(data, minCode, count) {
+  const out = new Uint8Array(count);
+  const clear = 1 << minCode, eoi = clear + 1;
+  const prefix = new Int16Array(4096), suffix = new Uint8Array(4096), first = new Uint8Array(4096);
+  for (let c = 0; c < clear; c++) { prefix[c] = -1; suffix[c] = c; first[c] = c; }
+  const stack = new Uint8Array(4096);
+  let size = minCode + 1, next = eoi + 1, prev = -1, acc = 0, bits = 0, i = 0, o = 0;
+  while (o < count) {
+    while (bits < size) {
+      if (i >= data.length) return out;
+      acc |= data[i++] << bits;
+      bits += 8;
+    }
+    const code = acc & ((1 << size) - 1);
+    acc >>>= size;
+    bits -= size;
+    if (code === clear) { size = minCode + 1; next = eoi + 1; prev = -1; continue; }
+    if (code === eoi || code > next || (code === next && prev === -1)) break;
+    if (prev !== -1 && next < 4096) {
+      prefix[next] = prev;
+      suffix[next] = code < next ? first[code] : first[prev];
+      first[next] = first[prev];
+      next++;
+      if (next === 1 << size && size < 12) size++;
+    }
+    let n = 0;
+    for (let c = code; c !== -1; c = prefix[c]) stack[n++] = suffix[c];
+    while (n && o < count) out[o++] = stack[--n];
+    prev = code;
+  }
+  return out;
+}
+
+function lzwEncode(idx, minCode) {
+  const clear = 1 << minCode, eoi = clear + 1;
+  const out = [];
+  let size = minCode + 1, next = eoi + 1, acc = 0, bits = 0;
+  let dict = new Map();
+  const put = (code) => {
+    acc |= code << bits;
+    bits += size;
+    while (bits >= 8) { out.push(acc & 255); acc >>>= 8; bits -= 8; }
+  };
+  put(clear);
+  let cur = idx[0];
+  for (let i = 1; i < idx.length; i++) {
+    const key = cur * 256 + idx[i];
+    const hit = dict.get(key);
+    if (hit !== undefined) { cur = hit; continue; }
+    put(cur);
+    if (next === 4096) {
+      put(clear);
+      dict = new Map();
+      size = minCode + 1;
+      next = eoi + 1;
+    } else {
+      if (next >= 1 << size) size++;
+      dict.set(key, next++);
+    }
+    cur = idx[i];
+  }
+  put(cur);
+  if (next === 1 << size && size < 12) size++;  // the decoder grows the code here too
+  put(eoi);
+  if (bits) out.push(acc & 255);
+  return out;
+}
+
+// Frames as RGBA, after each frame's disposal, and durations in ms.
+function decodeGif(buf) {
+  const u8 = new Uint8Array(buf);
+  let p = 6;
+  const sig = String.fromCharCode(...u8.subarray(0, 6));
+  if (sig !== "GIF87a" && sig !== "GIF89a") throw new Error("not a GIF file");
+  const byte = () => u8[p++];
+  const word = () => { p += 2; return u8[p - 2] | (u8[p - 1] << 8); };
+  const table = (flags) => { const n = 3 * (2 << (flags & 7)); p += n; return u8.subarray(p - n, p); };
+  const blocks = () => {
+    const parts = [];
+    for (let n = byte(); n; n = byte()) { parts.push(u8.subarray(p, p + n)); p += n; }
+    return parts;
+  };
+  const w = word(), h = word(), flags = byte();
+  p += 2;
+  const globalTable = flags & 0x80 ? table(flags) : null;
+  const canvas = new Uint8ClampedArray(w * h * 4);
+  const frames = [], durations = [];
+  let gce = { disposal: 0, delay: 0, transparent: -1 };
+  while (p < u8.length) {
+    const b = byte();
+    if (b === 0x3b) break;
+    if (b === 0x21) {
+      const label = byte(), ext = blocks();
+      if (label === 0xf9 && ext[0]?.length >= 4) {
+        const d = ext[0];
+        gce = { disposal: (d[0] >> 2) & 7, delay: d[1] | (d[2] << 8), transparent: d[0] & 1 ? d[3] : -1 };
+      }
+      continue;
+    }
+    if (b !== 0x2c) throw new Error("damaged GIF file");
+    const fx = word(), fy = word(), fw = word(), fh = word(), f = byte();
+    const colors = f & 0x80 ? table(f) : globalTable;
+    if (!colors) throw new Error("the GIF has no color table");
+    const minCode = byte();
+    const parts = blocks();
+    const data = new Uint8Array(parts.reduce((n, a) => n + a.length, 0));
+    parts.reduce((o, a) => (data.set(a, o), o + a.length), 0);
+    const idx = lzwDecode(data, minCode, fw * fh);
+    const rows = [];
+    if (f & 0x40) {
+      for (const [start, step] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = start; y < fh; y += step) rows.push(y);
+    } else {
+      for (let y = 0; y < fh; y++) rows.push(y);
+    }
+    const before = gce.disposal === 3 ? canvas.slice() : null;
+    rows.forEach((ry, r) => {
+      const y = fy + ry;
+      for (let x = 0; x < fw && y < h; x++) {
+        const c = idx[r * fw + x];
+        if (c === gce.transparent || fx + x >= w) continue;
+        canvas.set([colors[c * 3] ?? 0, colors[c * 3 + 1] ?? 0, colors[c * 3 + 2] ?? 0, 255], (y * w + fx + x) * 4);
+      }
+    });
+    frames.push(canvas.slice());
+    durations.push(gce.delay ? gce.delay * 10 : FRAME_MS);
+    if (gce.disposal === 2) {
+      for (let y = fy; y < Math.min(h, fy + fh); y++) canvas.fill(0, (y * w + fx) * 4, (y * w + Math.min(w, fx + fw)) * 4);
+    } else if (before) canvas.set(before);
+    gce = { disposal: 0, delay: 0, transparent: -1 };
+  }
+  if (!frames.length) throw new Error("the GIF has no frames");
+  return { w, h, frames, durations };
+}
+
+// A looping GIF with a black and white palette. Each frame is the full image.
+function encodeGif(w, h, frames, durations) {
+  const out = [...new TextEncoder().encode("GIF89a"), w & 255, w >> 8, h & 255, h >> 8, 0x80, 0, 0];
+  out.push(0, 0, 0, 255, 255, 255);
+  out.push(0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1, 0, 0, 0);
+  frames.forEach((f, k) => {
+    const delay = Math.max(1, Math.min(65535, Math.round(durations[k] / 10)));
+    out.push(0x21, 0xf9, 4, 1 << 2, delay & 255, delay >> 8, 0, 0);
+    out.push(0x2c, 0, 0, 0, 0, w & 255, w >> 8, h & 255, h >> 8, 0, 2);
+    const data = lzwEncode(f, 2);
+    for (let i = 0; i < data.length; i += 255) {
+      const part = data.slice(i, i + 255);
+      out.push(part.length, ...part);
+    }
+    out.push(0);
+  });
+  out.push(0x3b);
+  return new Uint8Array(out);
+}
 
 // --- Files -----------------------------------------------------------------
 
@@ -720,9 +900,10 @@ function setSize(w, h) {
   fit();
 }
 
-function resetDocument(frames, name, handle) {
+function resetDocument(frames, durations, name, handle) {
   if (state.playTimer !== null) stopPlay();
   state.frames = frames;
+  state.durations = durations;
   state.sel = null;
   state.cur = 0;
   state.undo = [];
@@ -743,7 +924,7 @@ function newCanvas() {
   }
   if (state.dirty && !confirm("Discard the unsaved changes?")) return;
   setSize(w, h);
-  resetDocument([new Uint8Array(W * H)], "untitled.png", null);
+  resetDocument([new Uint8Array(W * H)], [FRAME_MS], "untitled.png", null);
 }
 
 // Change the canvas size of every frame. Pixels keep their place from the
@@ -773,10 +954,38 @@ function resizeCanvas() {
   renderAll();
 }
 
+const isGif = (name) => name.toLowerCase().endsWith(".gif");
+
+function loadGif(buf) {
+  const gif = decodeGif(buf);
+  const frames = gif.frames.map((rgba) => {
+    const f = new Uint8Array(gif.w * gif.h);
+    for (let i = 0; i < f.length; i++) {
+      const lum = (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+      f[i] = rgba[i * 4 + 3] >= 128 && lum >= 128 ? 1 : 0;
+    }
+    return f;
+  });
+  return { ...gif, frames };
+}
+
 async function loadFile(file, handle) {
+  if (isGif(file.name)) {
+    let gif;
+    try {
+      gif = loadGif(await file.arrayBuffer());
+    } catch (e) {
+      alert(`Cannot open ${file.name}: ${e.message}`);
+      return;
+    }
+    setSize(gif.w, gif.h);
+    resetDocument(gif.frames, gif.durations, file.name, handle ?? null);
+    return;
+  }
   const bitmap = await createImageBitmap(file);
   if (bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
-  resetDocument(framesFromImage(bitmap), file.name, handle ?? null);
+  const frames = framesFromImage(bitmap);
+  resetDocument(frames, frames.map(() => FRAME_MS), file.name, handle ?? null);
 }
 
 async function openFile() {
@@ -787,7 +996,7 @@ async function openFile() {
   }
   let handle;
   try {
-    [handle] = await showOpenFilePicker({ types: [PNG_TYPE] });
+    [handle] = await showOpenFilePicker({ types: [OPEN_TYPE] });
   } catch {
     return;  // the user closed the picker
   }
@@ -800,13 +1009,20 @@ $("fileInput").addEventListener("change", async (e) => {
   e.target.value = "";
 });
 
+// The file name sets the format: .gif or else PNG.
+async function encodeFile(name) {
+  if (isGif(name)) return new Blob([encodeGif(W, H, state.frames, state.durations)], { type: "image/gif" });
+  return new Promise((resolve) => stripCanvas().toBlob(resolve, "image/png"));
+}
+
 async function save(saveAs) {
-  const blob = await new Promise((resolve) => stripCanvas().toBlob(resolve, "image/png"));
   if (window.showSaveFilePicker) {
     try {
       if (!state.fileHandle || saveAs) {
-        state.fileHandle = await showSaveFilePicker({ suggestedName: state.fileName, types: [PNG_TYPE] });
+        const types = isGif(state.fileName) ? [GIF_TYPE, PNG_TYPE] : [PNG_TYPE, GIF_TYPE];
+        state.fileHandle = await showSaveFilePicker({ suggestedName: state.fileName, types });
       }
+      const blob = await encodeFile(state.fileHandle.name);
       const out = await state.fileHandle.createWritable();
       await out.write(blob);
       await out.close();
@@ -817,7 +1033,7 @@ async function save(saveAs) {
     }
   } else {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = URL.createObjectURL(await encodeFile(state.fileName));
     a.download = state.fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);

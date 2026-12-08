@@ -126,9 +126,10 @@ all and nudge it with the arrow keys), zoom, frames with onion skin, and a 1x
 preview that plays the frames. Set the width and height in the toolbar, then
 click New for a blank canvas or Resize to keep the pixels (from the top
 left). Open takes the size of the image that you open.
-The editor saves all frames side by side in one PNG strip. In Chrome and
-Edge, Save writes back to the file that you opened. Other browsers download
-the PNG.
+Each frame has a duration in ms. Save as `.gif` to keep the frames and
+durations (the format of animated art), or as `.png` for a strip of the
+frames side by side. In Chrome and Edge, Save writes back to the file that
+you opened. Other browsers download the file.
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
 `boards/shields/nice_view_eye/generated/`. It also writes previews of
