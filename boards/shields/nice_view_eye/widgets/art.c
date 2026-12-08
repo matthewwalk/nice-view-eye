@@ -17,7 +17,7 @@ void draw_art(lv_obj_t *parent) {
     lv_obj_align(art, LV_ALIGN_LEFT_MID, PERIPHERAL_ART_OFFSET_X, 0);
     lv_img_set_src(art, peripheral_art_frames[0]);
 
-    if (IS_ENABLED(CONFIG_NICE_VIEW_ELDRITCH_ANIMATION) && PERIPHERAL_ART_FRAME_COUNT > 1) {
+    if (IS_ENABLED(CONFIG_NICE_VIEW_EYE_ANIMATION) && PERIPHERAL_ART_FRAME_COUNT > 1) {
         lv_timer_create(show_next_frame, peripheral_art_durations[0], art);
     }
 }

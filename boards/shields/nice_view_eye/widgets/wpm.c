@@ -17,8 +17,8 @@ static void draw_graph(lv_obj_t *canvas, const struct status_state *state) {
 
     int baselineY = 97 + BUFFER_OFFSET_MIDDLE;
 
-#if IS_ENABLED(CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE)
-    int max = CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX;
+#if IS_ENABLED(CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE)
+    int max = CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX;
     if (max == 0) {
         max = 100;
     }

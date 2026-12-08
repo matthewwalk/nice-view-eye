@@ -3,7 +3,7 @@ paths:
   - "assets/**"
   - "tools/**"
   - "docs/*.png"
-  - "boards/shields/nice_view_eldritch/generated/**"
+  - "boards/shields/nice_view_eye/generated/**"
 ---
 
 # Asset pipeline
@@ -43,7 +43,7 @@ paths:
   writes each different frame once, then `peripheral_art_frames` and
   `peripheral_art_durations` (ms) in play order, and
   `PERIPHERAL_ART_FRAME_COUNT`. `widgets/art.c` steps through them with an
-  `lv_timer` if `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION` is on. Each frame is
+  `lv_timer` if `CONFIG_NICE_VIEW_EYE_ANIMATION` is on. Each frame is
   about 1.1 KB of flash.
 - The previews draw with the same glyphs and icons that go into the C. If
   you change the layout in C, change `draw_top`, `preview_central` or

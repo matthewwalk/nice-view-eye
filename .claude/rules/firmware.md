@@ -1,7 +1,7 @@
 ---
 paths:
-  - "boards/shields/nice_view_eldritch/**/*.c"
-  - "boards/shields/nice_view_eldritch/**/*.h"
+  - "boards/shields/nice_view_eye/**/*.c"
+  - "boards/shields/nice_view_eye/**/*.h"
 ---
 
 # Firmware (C, ZMK, LVGL 9)

@@ -5,7 +5,7 @@ built, and the conventions.
 
 ## What this repo is
 
-nice!view eldritch is a ZMK module. It supplies the `nice_view_eldritch`
+nice!view eye is a ZMK module. It supplies the `nice_view_eye`
 shield, a custom status screen for the nice!view display (a Sharp memory
 LCD, 160 x 68 px, 1 bit per pixel). It is a fork of
 [nice-view-gem](https://github.com/M165437/nice-view-gem) and keeps most of
@@ -26,7 +26,7 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   API (`lv_canvas_init_layer`, `lv_draw_sw_rotate`, `LV_COLOR_FORMAT_I1`),
   not the LVGL 8 API that older nice!view examples use.
 - **Module wiring:** `zephyr/module.yml` sets `board_root: .`, so Zephyr finds
-  the shield in `boards/shields/nice_view_eldritch/`.
+  the shield in `boards/shields/nice_view_eye/`.
 - **Asset pipeline:** Python 3.11+ with Pillow (`tools/gen_assets.py`), run
   through `uv run --with pillow`. There is no `pyproject.toml`.
 - **Format:** `.clang-format` (LLVM base, 4-space indent, 100 columns).
@@ -48,8 +48,8 @@ find boards -name '*.[ch]' ! -path '*/generated/*' | xargs clang-format -i
 # Local firmware build from a ZMK checkout (west workspace). Build each half
 # separately. The module path must be absolute.
 west build -d build/left -b nice_nano//zmk -- \
-  -DSHIELD="sofle_left nice_view_adapter nice_view_eldritch" \
-  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-eldritch"
+  -DSHIELD="sofle_left nice_view_adapter nice_view_eye" \
+  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-eye"
 ```
 
 There are no tests. A change is verified when the firmware builds for both
@@ -151,7 +151,7 @@ match the files you change:
 
 ```
 /
-├── boards/shields/nice_view_eldritch/
+├── boards/shields/nice_view_eye/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
 │   ├── widgets/                 # screen.c (central), screen_peripheral.c, one file per widget
 │   ├── generated/               # assets.h and the C data (generated)

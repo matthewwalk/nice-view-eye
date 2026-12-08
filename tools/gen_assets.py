@@ -4,7 +4,7 @@ assets/assets.toml gives the source of each asset role: the fonts, the
 icons and the art that the widgets use. The widgets know only the role
 names, so a change of source needs no change in C. Writes:
 
-- boards/shields/nice_view_eldritch/generated/assets.h: declares each role.
+- boards/shields/nice_view_eye/generated/assets.h: declares each role.
 - generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp, no fallback).
 - generated/icon_data.c: the icons (LV_COLOR_FORMAT_I1).
 - generated/art_data.c: the art, rotated for the landscape panel. An
@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets"
-OUT = ROOT / "boards/shields/nice_view_eldritch/generated"
+OUT = ROOT / "boards/shields/nice_view_eye/generated"
 DOCS = ROOT / "docs"
 
 SCREEN_W, SCREEN_H = 68, 160  # portrait

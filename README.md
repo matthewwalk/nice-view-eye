@@ -1,4 +1,4 @@
-# nice!view eldritch
+# nice!view eye
 
 A ZMK custom status screen for the nice!view. It is based on
 [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
@@ -49,22 +49,22 @@ manifest:
       remote: zmkfirmware
       revision: main
       import: app/west.yml
-    - name: nice-view-eldritch
+    - name: nice-view-eye
       remote: matthewwalk
       revision: main
   self:
     path: config
 ```
 
-Use the `nice_view_eldritch` shield in place of `nice_view` in your
+Use the `nice_view_eye` shield in place of `nice_view` in your
 `build.yaml`:
 
 ```yaml
 include:
   - board: nice_nano//zmk
-    shield: sofle_left nice_view_adapter nice_view_eldritch
+    shield: sofle_left nice_view_adapter nice_view_eye
   - board: nice_nano//zmk
-    shield: sofle_right nice_view_adapter nice_view_eldritch
+    shield: sofle_right nice_view_adapter nice_view_eye
 ```
 
 Turn on the custom status screen in your `.conf` file:
@@ -78,9 +78,9 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
-| `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
-| `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
-| `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION` | bool | Play the peripheral art if it is an animated GIF. Set to `n` to show only its first frame. | y |
+| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
+| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
+| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the peripheral art if it is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 ## Change the art, icons and font
@@ -97,7 +97,7 @@ bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
 bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
 
 [art]
-peripheral_art = "art/eldritch_eye_wet.gif"
+peripheral_art = "art/eye_wet.gif"
 ```
 
 To use another image or font, change the path in the manifest and run
@@ -126,7 +126,7 @@ Edge, Save writes back to the file that you opened. Other browsers download
 the PNG.
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
-`boards/shields/nice_view_eldritch/generated/`. It also writes previews of
+`boards/shields/nice_view_eye/generated/`. It also writes previews of
 both displays to `docs/`, drawn with the same glyphs and icons. Run it after
 you change a file in `assets/`:
 

@@ -1,4 +1,4 @@
-if SHIELD_NICE_VIEW_ELDRITCH
+if SHIELD_NICE_VIEW_EYE
 
 config LV_Z_VDB_SIZE
     default 100
@@ -27,15 +27,15 @@ config LV_Z_MEM_POOL_SIZE
 config ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     imply NICE_VIEW_WIDGET_STATUS
 
-config NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE
+config NICE_VIEW_EYE_WPM_FIXED_RANGE
     bool "Enable fixed range for the WPM chart"
     default y
 
-config NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX
+config NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX
     int "Fixed range maximum for the WPM chart"
     default 100
 
-config NICE_VIEW_ELDRITCH_ANIMATION
+config NICE_VIEW_EYE_ANIMATION
     bool "Animate the peripheral art if its source is an animated GIF"
     default y
 
@@ -54,4 +54,4 @@ config NICE_VIEW_WIDGET_STATUS
 
 endif # !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
 
-endif # SHIELD_NICE_VIEW_ELDRITCH
+endif # SHIELD_NICE_VIEW_EYE
