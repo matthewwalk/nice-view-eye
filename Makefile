@@ -1,24 +1,28 @@
-# Regenerate the generated sources and the docs/ previews.
+# Regenerate the generated sources and the docs/ previews, serve the pixel
+# editor, and format the C code. Run `make` alone for the list of targets.
 
-.PHONY: assets editor format
+.PHONY: help assets editor format
+.DEFAULT_GOAL := help
 
 EDITOR_PORT ?= 8000
 EDITOR_URL = http://127.0.0.1:$(EDITOR_PORT)/tools/pixel_editor.html
 
+# The text after `##` on a target line is its help.
+help: ## Show this list
+	@awk -F ':.*## ' '/^[a-z][a-z-]*:.*## / { printf "  make %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
 # The fonts, icons and art in boards/shields/nice_view_eldritch/generated/,
-# and docs/central.png and docs/peripheral.png. Run it after you change a
-# file in assets/.
-assets:
+# and docs/central.png and docs/peripheral.png.
+assets: ## Generate the C assets and the docs/ previews from assets/
 	uv run --with pillow tools/gen_assets.py
 
-# Serve the repo on this computer only and open the pixel editor. On
-# localhost, Chrome and Edge can save back to the file that you opened.
-# Stop it with Ctrl+C. Another port: make editor EDITOR_PORT=8080
-editor:
+# On localhost, Chrome and Edge can save back to the file that you opened.
+editor: ## Serve the repo on 127.0.0.1 and open the pixel editor (EDITOR_PORT=8000)
 	@echo "Pixel editor: $(EDITOR_URL)"
+	@echo "Stop it with Ctrl+C."
 	@(sleep 1; python3 -m webbrowser -t "$(EDITOR_URL)" >/dev/null) &
 	python3 -m http.server $(EDITOR_PORT) --bind 127.0.0.1 --directory .
 
-# Format the C sources (needs clang-format). Generated files stay as written.
-format:
+# Generated files stay as written.
+format: ## Format the C sources with clang-format
 	find boards -name '*.[ch]' ! -path '*/generated/*' | xargs clang-format -i
