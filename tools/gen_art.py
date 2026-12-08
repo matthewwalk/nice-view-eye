@@ -131,14 +131,33 @@ class Font:
         ]
         self.line_height = int(re.findall(r"\.line_height = (\d+)", src)[0])
         self.base_line = int(re.findall(r"\.base_line = (\d+)", src)[0])
-        start = re.findall(r"\.range_start = (\d+|'.')", src)[0]
-        self.range_start = ord(start[1]) if start.startswith("'") else int(start)
-        self.range_length = int(re.findall(r"\.range_length = (\d+)", src)[0])
+        self.cmap = self.parse_cmaps(src)
+
+    @staticmethod
+    def parse_cmaps(src: str) -> dict[int, int]:
+        """Code point -> glyph id, from FORMAT0_TINY and SPARSE_TINY maps."""
+        cmap: dict[int, int] = {}
+        entries = re.findall(
+            r"\.range_start = (\d+|'.'),\s*\.range_length = (\d+),\s*"
+            r"\.glyph_id_start = (\d+),\s*\.unicode_list = (\w+),",
+            src,
+        )
+        for start_s, length_s, gid_s, ulist in entries:
+            start = ord(start_s[1]) if start_s.startswith("'") else int(start_s)
+            length, gid = int(length_s), int(gid_s)
+            if ulist == "NULL":
+                offsets = list(range(length))
+            else:
+                begin = src.index(f"{ulist}[] = {{") + len(ulist) + 6
+                offsets = [int(v, 0) for v in re.findall(r"0x[0-9a-fA-F]+|\d+", src[begin : src.index("}", begin)])]
+            for k, ofs in enumerate(offsets):
+                cmap.setdefault(start + ofs, gid + k)
+        return cmap
 
     def glyph(self, ch: str) -> tuple["Font", dict[str, int]]:
-        i = ord(ch) - self.range_start
-        if 0 <= i < self.range_length:
-            return self, self.glyphs[i + 1]
+        gid = self.cmap.get(ord(ch))
+        if gid is not None:
+            return self, self.glyphs[gid]
         if self.fallback is None:
             raise SystemExit(f"no glyph for {ch!r}")
         return self.fallback.glyph(ch)

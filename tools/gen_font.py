@@ -1,16 +1,16 @@
-"""Generate the gothic lowercase LVGL font from art/font.png.
+"""Generate the gothic LVGL font from art/font.png.
 
-art/font.png is a 1-bit sheet, 68 x 126 px, white = ink. It holds the glyphs
-a to z in reading order in a grid of 5 columns of cells, each cell 13 px wide
-and 16 px tall:
+art/font.png is a 1-bit sheet, 68 x 128 px, white = ink. It holds the glyphs
+in CHARS (a to z, 0 to 9, then %) in reading order in a grid of 5 columns of
+cells, each cell 13 px wide and 16 px tall:
 
 - Rows 0 to 10 of a cell are above the baseline, rows 11 to 14 are for
   descenders, and row 15 stays empty.
 - Draw each glyph from the left edge of its cell. The advance width is the
   width of the ink plus 1 px.
 
-The font has only a to z. All other characters come from the fallback font,
-pixel_operator_mono. The baseline is at the same height as in that font
+An empty cell leaves its character out of the font. Characters that the font
+does not hold come from the fallback font, pixel_operator_mono. The baseline is at the same height as in that font
 (line height 15 - base line 4 = 13 - 2), so text in both fonts lines up.
 
 Writes boards/shields/nice_view_eldritch/assets/gothic_lower.c.
@@ -26,13 +26,15 @@ ROOT = Path(__file__).resolve().parent.parent
 SHEET = ROOT / "art/font.png"
 OUT = ROOT / "boards/shields/nice_view_eldritch/assets/gothic_lower.c"
 
-CHARS = "abcdefghijklmnopqrstuvwxyz"
+CHARS = "abcdefghijklmnopqrstuvwxyz0123456789%"  # in the order of the cells
 CELL_W, CELL_H, COLS = 13, 16, 5
+SHEET_SIZE = (68, 128)
 BASELINE = 11  # rows above the baseline in a cell
 LINE_HEIGHT, BASE_LINE = 15, 4
 
 
 def glyphs(sheet: Image.Image) -> list[dict]:
+    """The glyphs of the cells that have ink, sorted by code point."""
     px = sheet.load()
     assert px is not None
     out = []
@@ -40,7 +42,7 @@ def glyphs(sheet: Image.Image) -> list[dict]:
         cx, cy = (k % COLS) * CELL_W, (k // COLS) * CELL_H
         ink = [(x, y) for y in range(CELL_H) for x in range(CELL_W) if px[cx + x, cy + y]]
         if not ink:
-            raise SystemExit(f"{SHEET}: the cell for '{ch}' is empty")
+            continue
         x0, x1 = min(x for x, _ in ink), max(x for x, _ in ink) + 1
         y0, y1 = min(y for _, y in ink), max(y for _, y in ink) + 1
         bits = [1 if px[cx + x, cy + y] else 0 for y in range(y0, y1) for x in range(x0, x1)]
@@ -48,7 +50,7 @@ def glyphs(sheet: Image.Image) -> list[dict]:
         out.append(
             {"ch": ch, "data": data, "box_w": x1 - x0, "box_h": y1 - y0, "ofs_x": x0, "ofs_y": BASELINE - y1, "adv": x1 + 1}
         )
-    return out
+    return sorted(out, key=lambda g: ord(g["ch"]))
 
 
 def to_c(gs: list[dict]) -> str:
@@ -76,16 +78,22 @@ def to_c(gs: list[dict]) -> str:
             f"    {{.bitmap_index = {g['index']}, .adv_w = {g['adv'] * 16}, .box_w = {g['box_w']}, "
             f".box_h = {g['box_h']}, .ofs_x = {g['ofs_x']}, .ofs_y = {g['ofs_y']}}}, /* {g['ch']} */"
         )
+    # One sparse map: the code points relative to the first one, in the same
+    # order as the glyphs. LVGL finds a code point by binary search.
+    first = ord(gs[0]["ch"])
+    offsets = ", ".join(str(ord(g["ch"]) - first) for g in gs)
     out += [
         "};",
         "",
-        "static const lv_font_fmt_txt_cmap_t gothic_cmaps[] = {{.range_start = 'a',",
-        f"                                                       .range_length = {len(CHARS)},",
+        f"static const uint16_t gothic_unicode_list[] = {{{offsets}}};",
+        "",
+        f"static const lv_font_fmt_txt_cmap_t gothic_cmaps[] = {{{{.range_start = {first},",
+        f"                                                       .range_length = {ord(gs[-1]['ch']) - first + 1},",
         "                                                       .glyph_id_start = 1,",
-        "                                                       .unicode_list = NULL,",
+        "                                                       .unicode_list = gothic_unicode_list,",
         "                                                       .glyph_id_ofs_list = NULL,",
-        "                                                       .list_length = 0,",
-        "                                                       .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY}};",
+        f"                                                       .list_length = {len(gs)},",
+        "                                                       .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY}};",
         "",
         "static const lv_font_fmt_txt_dsc_t gothic_font_dsc = {",
         "    .glyph_bitmap = gothic_glyph_bitmap,",
@@ -99,7 +107,7 @@ def to_c(gs: list[dict]) -> str:
         "    .bitmap_format = 0,",
         "};",
         "",
-        "/* a to z in gothic. Other characters come from pixel_operator_mono. */",
+        f"/* {''.join(g['ch'] for g in gs)} in gothic. Other characters come from pixel_operator_mono. */",
         "const lv_font_t gothic_lower = {",
         "    .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,",
         "    .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,",
@@ -118,10 +126,14 @@ def to_c(gs: list[dict]) -> str:
 
 def main() -> None:
     sheet = Image.open(SHEET).convert("1")
-    if sheet.size != (68, 126):
-        raise SystemExit(f"{SHEET} must be 68 x 126 px, not {sheet.width} x {sheet.height}")
-    OUT.write_text(to_c(glyphs(sheet)))
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    if sheet.size != SHEET_SIZE:
+        raise SystemExit(f"{SHEET} must be {SHEET_SIZE[0]} x {SHEET_SIZE[1]} px, not {sheet.width} x {sheet.height}")
+    gs = glyphs(sheet)
+    if not gs:
+        raise SystemExit(f"{SHEET} has no glyphs")
+    OUT.write_text(to_c(gs))
+    empty = "".join(ch for ch in CHARS if ch not in {g["ch"] for g in gs})
+    print(f"wrote {OUT.relative_to(ROOT)}" + (f" (empty cells, from the fallback font: {empty})" if empty else ""))
 
 
 if __name__ == "__main__":

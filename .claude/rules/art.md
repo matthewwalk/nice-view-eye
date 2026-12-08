@@ -23,8 +23,12 @@ paths:
   `assets/profile_eyes.c`, `docs/peripheral.png` and `docs/central.png`. Do
   not edit these files by hand. Run `uv run --with pillow tools/gen_art.py`
   and commit the source and the output together.
-- `art/font.png` is the source of the gothic font: a to z in cells of
-  13 x 16 px, 5 cells for each row, with the baseline under row 10 of a cell.
+- `art/font.png` is the source of the gothic font. It is 68 x 128 px: a to z,
+  0 to 9, then `%` (`CHARS` in `gen_font.py`) in cells of 13 x 16 px, 5 cells
+  for each row, with the baseline under row 10 of a cell. An empty cell
+  leaves its character to the fallback font. The font has one sparse
+  character map, so a new character needs only a cell and an entry in
+  `CHARS`.
   `tools/gen_font.py` writes `assets/gothic_lower.c`. Run
   `uv run --with pillow tools/gen_font.py`, then `gen_art.py`, and commit the
   sheet and both outputs together.

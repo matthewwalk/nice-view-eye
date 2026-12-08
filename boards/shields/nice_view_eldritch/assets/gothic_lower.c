@@ -62,13 +62,15 @@ static const lv_font_fmt_txt_glyph_dsc_t gothic_glyph_dsc[] = {
     {.bitmap_index = 243, .adv_w = 128, .box_w = 7, .box_h = 12, .ofs_x = 0, .ofs_y = -4}, /* z */
 };
 
-static const lv_font_fmt_txt_cmap_t gothic_cmaps[] = {{.range_start = 'a',
+static const uint16_t gothic_unicode_list[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25};
+
+static const lv_font_fmt_txt_cmap_t gothic_cmaps[] = {{.range_start = 97,
                                                        .range_length = 26,
                                                        .glyph_id_start = 1,
-                                                       .unicode_list = NULL,
+                                                       .unicode_list = gothic_unicode_list,
                                                        .glyph_id_ofs_list = NULL,
-                                                       .list_length = 0,
-                                                       .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY}};
+                                                       .list_length = 26,
+                                                       .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY}};
 
 static const lv_font_fmt_txt_dsc_t gothic_font_dsc = {
     .glyph_bitmap = gothic_glyph_bitmap,
@@ -82,7 +84,7 @@ static const lv_font_fmt_txt_dsc_t gothic_font_dsc = {
     .bitmap_format = 0,
 };
 
-/* a to z in gothic. Other characters come from pixel_operator_mono. */
+/* abcdefghijklmnopqrstuvwxyz in gothic. Other characters come from pixel_operator_mono. */
 const lv_font_t gothic_lower = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt,
     .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,

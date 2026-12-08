@@ -8,7 +8,8 @@
 
   The file format is a horizontal strip of frames: each frame is W x H px,
   white = lit pixel, black = background. A strip with one frame is a plain
-  W x H image. Set W and H in the toolbar and click New for a blank canvas.
+  W x H image. Set W and H in the toolbar, then click New for a blank canvas
+  or Resize to change the size and keep the pixels (from the top left).
   Open reads an image as frames when it is H px tall and a multiple of W px
   wide, else as one frame at its own size.
 
@@ -103,6 +104,7 @@
   <span>x</span>
   <input id="sizeH" type="number" min="1" max="512" value="126" title="Canvas height">
   <button id="new" title="A blank canvas of this size">New</button>
+  <button id="resize" title="Change the size and keep the pixels, from the top left">Resize</button>
   <button id="open" title="Open a PNG (Cmd+O)">Open</button>
   <button id="save" title="Save (Cmd+S)">Save</button>
   <button id="saveAs" title="Save as (Shift+Cmd+S)">Save as</button>
@@ -369,7 +371,7 @@ $("stage").addEventListener("wheel", (e) => {
 // --- Edit history ----------------------------------------------------------
 
 function snapshot() {
-  return { frames: state.frames.map((f) => f.slice()), cur: state.cur };
+  return { frames: state.frames.map((f) => f.slice()), cur: state.cur, w: W, h: H };
 }
 
 function pushUndo() {
@@ -382,6 +384,7 @@ function restore(snap) {
   state.frames = snap.frames;
   state.cur = snap.cur;
   state.dirty = true;
+  if (snap.w !== W || snap.h !== H) setSize(snap.w, snap.h);
   rebuildThumbs();
   renderAll();
 }
@@ -743,6 +746,33 @@ function newCanvas() {
   resetDocument([new Uint8Array(W * H)], "untitled.png", null);
 }
 
+// Change the canvas size of every frame. Pixels keep their place from the
+// top left: a smaller size crops the right and bottom, a larger one adds
+// background there.
+function resizeCanvas() {
+  const w = Math.round(Number($("sizeW").value));
+  const h = Math.round(Number($("sizeH").value));
+  if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
+    alert("The canvas size must be from 1 to 512 px on each side.");
+    return;
+  }
+  if (w === W && h === H) return;
+  if (state.playTimer !== null) stopPlay();
+  pushUndo();
+  state.frames = state.frames.map((f) => {
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < Math.min(h, H); y++) {
+      for (let x = 0; x < Math.min(w, W); x++) out[y * w + x] = f[y * W + x];
+    }
+    return out;
+  });
+  state.sel = null;
+  state.dirty = true;
+  setSize(w, h);
+  rebuildThumbs();
+  renderAll();
+}
+
 async function loadFile(file, handle) {
   const bitmap = await createImageBitmap(file);
   if (bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
@@ -810,6 +840,7 @@ function setTool(tool) {
 function toggle(key) { state[key] = !state[key]; renderAll(); }
 
 $("new").onclick = newCanvas;
+$("resize").onclick = resizeCanvas;
 $("open").onclick = openFile;
 $("save").onclick = () => save(false);
 $("saveAs").onclick = () => save(true);
