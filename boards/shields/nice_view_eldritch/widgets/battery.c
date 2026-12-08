@@ -29,7 +29,7 @@ static void draw_charging_level(lv_obj_t *canvas, const struct status_state *sta
 void draw_battery_status(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_label_dsc_t label_left_dsc;
     init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
-    canvas_draw_text(canvas, 0, 18, 25, &label_left_dsc, "bat");
+    canvas_draw_text(canvas, 0, 18, 25, &label_left_dsc, "BAT");
 
     if (state->charging) {
         draw_charging_level(canvas, state);

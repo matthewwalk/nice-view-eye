@@ -117,6 +117,9 @@ class Font:
     def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left") -> None:
         """Draw as lv_draw_label does in the area from x1 to x1 + max_w."""
         area_w = max_w + 1
+        if self.width(text) > area_w:
+            # LVGL breaks a first word that is wider than its area onto a second line.
+            raise SystemExit(f"{text!r} is {self.width(text)} px wide, more than its {area_w} px area: LVGL would wrap it")
         x = {"left": x1, "center": x1 + (area_w - self.width(text)) // 2, "right": x1 + area_w - self.width(text)}[align]
         px = img.load()
         for ch in text:
@@ -276,10 +279,10 @@ def paste_icon(screen: Image.Image, icon: Image.Image, x: int, y: int) -> None:
 
 
 def draw_top(screen: Image.Image, font: Font, icons: dict[str, Image.Image]) -> None:
-    font.draw(screen, 0, 0, 25, "sig")
+    font.draw(screen, 0, 0, 25, "SIG")
     ImageDraw.Draw(screen).rectangle([43, 0, 66, 14], fill=1)
     paste_icon(screen, icons["output_icon_bt"], 49, 0)
-    font.draw(screen, 0, 18, 25, "bat")
+    font.draw(screen, 0, 18, 25, "BAT")
     font.draw(screen, 26, 18, 42, "87%", align="right")
 
 
@@ -308,7 +311,7 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     paste_icon(screen, icons["wpm_grid"], 0, 65)
     wpm = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
     d.line([(round(i * 7.4), 97 - v * 32 // 100) for i, v in enumerate(wpm)], fill=1, width=2)
-    font.draw(screen, 0, 100, 25, "wpm")
+    font.draw(screen, 0, 100, 30, "WPM")
     font.draw(screen, 26, 100, 42, "42", align="right")
     # Bottom canvas: the profile row (as in widgets/profile.c) and the layer name.
     on, off = icons["bt_indicator_icon_enabled"], icons["bt_indicator_icon_disabled"]
