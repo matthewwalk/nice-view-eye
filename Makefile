@@ -7,11 +7,11 @@
 art:
 	uv run --with pillow tools/gen_art.py
 
-# The gothic font from art/font.png, then the art and the previews.
+# The font from art/font.png, then the art and the previews.
 font:
 	uv run --with pillow tools/gen_font.py
 	uv run --with pillow tools/gen_art.py
 
 # Format the C sources (needs clang-format).
 format:
-	find boards -name '*.[ch]' ! -name gothic_lower.c | xargs clang-format -i
+	find boards -name '*.[ch]' ! -name alkhemikal.c | xargs clang-format -i

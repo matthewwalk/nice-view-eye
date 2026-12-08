@@ -30,11 +30,12 @@ paths:
   (`SPACE_ADV`). The font has no fallback, so an empty cell leaves its
   character off the screen. The font has one sparse character map, so a new
   character needs only a cell and an entry in `CHARS`.
-  `tools/gen_font.py` writes `assets/gothic_lower.c`. Run
+  `tools/gen_font.py` writes `assets/alkhemikal.c`. Run
   `uv run --with pillow tools/gen_font.py`, then `gen_art.py`, and commit the
   sheet and both outputs together.
-- The previews use the real font (`assets/gothic_lower.c`) and icons (`assets/images.c` and
-  `assets/profile_eyes.c`), which the script parses from the C sources.
+- The previews use the real font (`assets/alkhemikal.c`) and icons
+  (`assets/images.c` and `assets/profile_eyes.c`), which the script parses
+  from the C sources.
   After a change to a font, the icons or the layout of the top canvas, run
   the script so the README images stay correct. If you change the layout
   in C, change `draw_top` or `preview_central` in the script to match.

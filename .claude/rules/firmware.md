@@ -49,7 +49,7 @@ paths:
 
 ## Style
 
-- Format with `.clang-format`. Do not format `assets/gothic_lower.c`
+- Format with `.clang-format`. Do not format `assets/alkhemikal.c`
   (`tools/gen_font.py` output).
 - Keep the file layout of nice-view-gem (one file per widget, `draw_*_status`
   as the entry point), so later upstream fixes are easy to compare.

@@ -166,6 +166,6 @@ void key_label_from_usage(char *buf, size_t len, uint16_t page, uint32_t id, uin
 void draw_key_status(lv_obj_t *canvas, const struct status_state *state) {
     /* Centered in the space where the gem had its WPM gauge. */
     lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &gothic_lower, LV_TEXT_ALIGN_CENTER);
+    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_CENTER);
     canvas_draw_text(canvas, 0, 3, 68, &label_dsc, state->key_label);
 }

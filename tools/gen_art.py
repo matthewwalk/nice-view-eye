@@ -317,7 +317,7 @@ def main() -> None:
     (ASSETS / "eldritch.h").write_text(to_h(art, art_y))
 
     DOCS.mkdir(exist_ok=True)
-    font = Font(ASSETS / "gothic_lower.c")
+    font = Font(ASSETS / "alkhemikal.c")
     icons = load_icons(ASSETS / "images.c") | load_icons(ASSETS / "profile_eyes.c")
     preview_peripheral(art, art_y, font, icons)
     preview_central(font, icons)
