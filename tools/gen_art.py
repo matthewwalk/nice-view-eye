@@ -226,8 +226,11 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     font.draw(screen, 0, 101, 25, "wpm")
     font.draw(screen, 26, 101, 42, "42", align="right")
     # Bottom canvas: profile eyes and layer name.
+    # Same placement as widgets/profile.c: centered, 12 px apart, on row 130.
+    eye_w, eye_h = icons["eye_open"].size
+    x0 = (SCREEN_W - 4 * 12 - eye_w) // 2
     for i in range(5):
-        paste_icon(screen, icons["eye_open" if i == 0 else "eye_closed"], i * 14, 127)
+        paste_icon(screen, icons["eye_open" if i == 0 else "eye_closed"], x0 + i * 12, 130 - eye_h // 2)
     font.draw(screen, 0, 146, 68, "colemak", align="center")
     show(screen).save(DOCS / "central.png")
 

@@ -5,9 +5,9 @@ LV_IMG_DECLARE(eye_open);
 LV_IMG_DECLARE(eye_closed);
 
 #define PROFILE_COUNT 5
-#define EYE_W 11
+#define EYE_W 9
 #define EYE_H 7
-#define PROFILE_SPACING 14
+#define PROFILE_SPACING 12
 #define PROFILE_X ((CANVAS_SIZE - (PROFILE_COUNT - 1) * PROFILE_SPACING - EYE_W) / 2)
 #define PROFILE_Y (130 - EYE_H / 2) /* centered on screen row 130 */
 
