@@ -229,7 +229,8 @@ static struct key_status_state key_status_get_state(const zmk_event_t *eh) {
     const struct zmk_keycode_state_changed *ev = as_zmk_keycode_state_changed(eh);
 
     if (ev != NULL && ev->state) {
-        uint8_t mods = ev->implicit_modifiers | ev->explicit_modifiers | zmk_hid_get_explicit_mods();
+        uint8_t mods =
+            ev->implicit_modifiers | ev->explicit_modifiers | zmk_hid_get_explicit_mods();
         key_label_from_usage(last.label, sizeof(last.label), ev->usage_page, ev->keycode, mods);
     }
     return last;

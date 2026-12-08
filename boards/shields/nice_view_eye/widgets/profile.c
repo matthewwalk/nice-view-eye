@@ -22,7 +22,7 @@ void draw_profile_status(lv_obj_t *canvas, const struct status_state *state) {
 
     for (int i = 0; i < PROFILE_COUNT; i++) {
         const lv_img_dsc_t *icon = i == state->active_profile_index ? &bt_indicator_icon_enabled
-                                                                     : &bt_indicator_icon_disabled;
+                                                                    : &bt_indicator_icon_disabled;
         canvas_draw_img(canvas, x + i * spacing, y, icon, &img_dsc);
     }
 }
