@@ -126,3 +126,6 @@ uv run --with pillow tools/gen_art.py
   widgets.
 - [Pixel Operator](https://www.dafont.com/pixel-operator.font) font by Jayvee
   Enaguas, CC0.
+- [Pixel Gothic](https://www.fontriver.com/font/pixel_gothic/) font by Kajetan
+  Andrzejak, listed as free. The lowercase letters in `art/font.png` come from
+  it.

@@ -34,13 +34,13 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t gothic_glyph_bitmap[] = {
 
 static const lv_font_fmt_txt_glyph_dsc_t gothic_glyph_dsc[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0}, /* id 0 reserved */
-    {.bitmap_index = 0, .adv_w = 160, .box_w = 9, .box_h = 9, .ofs_x = 0, .ofs_y = 0}, /* a */
+    {.bitmap_index = 0, .adv_w = 176, .box_w = 9, .box_h = 9, .ofs_x = 1, .ofs_y = 0}, /* a */
     {.bitmap_index = 11, .adv_w = 144, .box_w = 8, .box_h = 11, .ofs_x = 0, .ofs_y = 0}, /* b */
-    {.bitmap_index = 22, .adv_w = 112, .box_w = 6, .box_h = 8, .ofs_x = 0, .ofs_y = 0}, /* c */
+    {.bitmap_index = 22, .adv_w = 128, .box_w = 6, .box_h = 8, .ofs_x = 1, .ofs_y = 0}, /* c */
     {.bitmap_index = 28, .adv_w = 144, .box_w = 8, .box_h = 11, .ofs_x = 0, .ofs_y = 0}, /* d */
-    {.bitmap_index = 39, .adv_w = 112, .box_w = 6, .box_h = 8, .ofs_x = 0, .ofs_y = 0}, /* e */
+    {.bitmap_index = 39, .adv_w = 128, .box_w = 6, .box_h = 8, .ofs_x = 1, .ofs_y = 0}, /* e */
     {.bitmap_index = 45, .adv_w = 96, .box_w = 5, .box_h = 11, .ofs_x = 0, .ofs_y = 0}, /* f */
-    {.bitmap_index = 52, .adv_w = 128, .box_w = 7, .box_h = 11, .ofs_x = 0, .ofs_y = -3}, /* g */
+    {.bitmap_index = 52, .adv_w = 144, .box_w = 7, .box_h = 11, .ofs_x = 1, .ofs_y = -3}, /* g */
     {.bitmap_index = 62, .adv_w = 144, .box_w = 8, .box_h = 14, .ofs_x = 0, .ofs_y = -3}, /* h */
     {.bitmap_index = 76, .adv_w = 96, .box_w = 5, .box_h = 11, .ofs_x = 0, .ofs_y = 0}, /* i */
     {.bitmap_index = 83, .adv_w = 80, .box_w = 4, .box_h = 14, .ofs_x = 0, .ofs_y = -3}, /* j */
@@ -50,7 +50,7 @@ static const lv_font_fmt_txt_glyph_dsc_t gothic_glyph_dsc[] = {
     {.bitmap_index = 124, .adv_w = 144, .box_w = 8, .box_h = 8, .ofs_x = 0, .ofs_y = 0}, /* n */
     {.bitmap_index = 132, .adv_w = 160, .box_w = 9, .box_h = 9, .ofs_x = 0, .ofs_y = 0}, /* o */
     {.bitmap_index = 143, .adv_w = 144, .box_w = 8, .box_h = 11, .ofs_x = 0, .ofs_y = -3}, /* p */
-    {.bitmap_index = 154, .adv_w = 144, .box_w = 8, .box_h = 11, .ofs_x = 0, .ofs_y = -3}, /* q */
+    {.bitmap_index = 154, .adv_w = 160, .box_w = 8, .box_h = 11, .ofs_x = 1, .ofs_y = -3}, /* q */
     {.bitmap_index = 165, .adv_w = 112, .box_w = 6, .box_h = 8, .ofs_x = 0, .ofs_y = 0}, /* r */
     {.bitmap_index = 171, .adv_w = 144, .box_w = 8, .box_h = 10, .ofs_x = 0, .ofs_y = 0}, /* s */
     {.bitmap_index = 181, .adv_w = 96, .box_w = 5, .box_h = 11, .ofs_x = 0, .ofs_y = 0}, /* t */
