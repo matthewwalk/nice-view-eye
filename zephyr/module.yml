@@ -1,0 +1,4 @@
+name: "zmk-shield-nice!view-eldritch"
+build:
+  settings:
+    board_root: .
