@@ -1,12 +1,11 @@
 #include <zephyr/kernel.h>
 #include "battery.h"
-#include "../assets/custom_fonts.h"
+#include "../generated/assets.h"
 
-LV_IMG_DECLARE(bolt);
 
 static void draw_level(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_label_dsc_t label_right_dsc;
-    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_RIGHT);
+    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
 
     char text[10] = {};
 
@@ -18,18 +17,18 @@ static void draw_charging_level(lv_obj_t *canvas, const struct status_state *sta
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
     lv_draw_label_dsc_t label_right_dsc;
-    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_RIGHT);
+    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
 
     char text[10] = {};
 
     sprintf(text, "%i%%", state->battery);
     canvas_draw_text(canvas, 26, 18, 35, &label_right_dsc, text);
-    canvas_draw_img(canvas, 62, 21, &bolt, &img_dsc);
+    canvas_draw_img(canvas, 62, 21, &battery_icon_charging, &img_dsc);
 }
 
 void draw_battery_status(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_label_dsc_t label_left_dsc;
-    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_LEFT);
+    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
     canvas_draw_text(canvas, 0, 18, 25, &label_left_dsc, "bat");
 
     if (state->charging) {

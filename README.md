@@ -82,17 +82,33 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 | `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
-## Change the art
+## Change the art, icons and font
 
-The art is `art/eye.png`. It is a 1-bit image, 68 px wide and at most 126 px
-tall, drawn as it looks on the display: white is a lit pixel and black is the
-background.
+All images and the font are in `assets/`. `assets/assets.toml` gives the
+source of each role on the screen, for example:
 
-The Bluetooth profile eyes are `art/bt_indicator_eye_open.png` (the active
-profile) and `art/bt_indicator_eye_closed.png` (the other profiles). They are
-1-bit and must be the same size. Five eyes with 3 px between them must fit in
-68 px, so an eye is at most 11 px wide. The row of eyes stays centered when
-you change the size.
+```toml
+[fonts]
+screen_font = "fonts/alkhemikal"
+
+[icons]
+bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
+bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
+
+[art]
+peripheral_art = "art/eye.png"
+```
+
+To use another image or font, change the path in the manifest and run
+`make assets`. The C code uses only the role names, so it does not change.
+
+- The art (`peripheral_art`) is a 1-bit image, 68 px wide and at most 126 px
+  tall, drawn as it looks on the display: white is a lit pixel and black is
+  the background.
+- The two Bluetooth profile icons are 1-bit and must be the same size. Five
+  of them with 3 px between them must fit in 68 px, so an icon is at most
+  11 px wide. The row stays centered when you change the size.
+- The other icons (`assets/icons/`) are 1-bit PNGs of the same kind.
 
 To draw them, open `tools/pixel_editor.html` in a browser. The editor has a
 pen and an eraser, a selection that you can move (to center the art, select
@@ -103,31 +119,26 @@ The editor saves all frames side by side in one PNG strip. In Chrome and
 Edge, Save writes back to the file that you opened. Other browsers download
 the PNG.
 
-`tools/gen_art.py` converts the art and the eyes to LVGL images in
-`boards/shields/nice_view_eldritch/assets/`. It also writes previews of both
-displays to `docs/`, drawn with the module's own font and icons. Run it after
-you change the art:
+`tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
+`boards/shields/nice_view_eldritch/generated/`. It also writes previews of
+both displays to `docs/`, drawn with the same glyphs and icons. Run it after
+you change a file in `assets/`:
 
 ```sh
-make art   # the same as: uv run --with pillow tools/gen_art.py
+make assets  # the same as: uv run --with pillow tools/gen_assets.py
 ```
 
-## Change the font
+### Fonts
 
-All text uses Alkhemikal, a gothic pixel font, at its native 16 px size. The
-glyphs are in `art/font.png`, a 1-bit sheet of 80 x 323 px that you can edit
-in `tools/pixel_editor.html`. It has all of printable ASCII. Each character
-has a cell of 16 x 17 px, 5 cells for each row, in the order of `CHARS` in
-`tools/gen_font.py`. Draw each character from the left edge of its cell. Rows
-0 to 11 of a cell are above the baseline, and rows 12 to 15 are for
-descenders. The space has no cell. If a cell is empty, the screen does not
-show its character.
-
-After you change the sheet, generate the font and the previews:
-
-```sh
-make font  # runs tools/gen_font.py, then tools/gen_art.py
-```
+All text uses Alkhemikal, a gothic pixel font, at its native 16 px size. A
+font is a folder in `assets/fonts/` with a glyph sheet (`sheet.png`) and a
+`font.toml`. `font.toml` gives the cell size, the baseline, the line metrics,
+the space width, the credit, and `chars`: the characters of the cells in
+reading order. The Alkhemikal sheet is 80 x 323 px, with cells of 16 x 17 px
+and 5 cells for each row, and it has all of printable ASCII. Draw each
+character from the left edge of its cell. Rows 0 to 11 of a cell are above
+the baseline, and rows 12 to 15 are for descenders. The space has no cell.
+If a cell is empty, the screen does not show its character.
 
 ## Credits
 
@@ -136,4 +147,4 @@ make font  # runs tools/gen_font.py, then tools/gen_art.py
   widgets.
 - [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
-  `art/font.png` come from it.
+  `assets/fonts/alkhemikal/sheet.png` come from it.

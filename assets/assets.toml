@@ -1,0 +1,24 @@
+# The source of each asset role. The widgets use only the role names, so a
+# change here needs no change in C. Paths are relative to this folder.
+# Run `make assets` after a change.
+
+[fonts]
+# A font folder holds sheet.png and font.toml.
+screen_font = "fonts/alkhemikal"
+
+[icons]
+# 1-bit PNGs, white = lit pixel.
+battery_icon_charging = "icons/bolt.png"
+output_icon_bt = "icons/bluetooth.png"
+output_icon_bt_no_signal = "icons/bluetooth_no_signal.png"
+output_icon_bt_unbonded = "icons/bluetooth_unbonded.png"
+output_icon_usb = "icons/usb.png"
+wpm_grid = "icons/wpm_grid.png"
+# The profile row: enabled for the active profile, disabled for the others.
+# Both the same size, and five of them with a 3 px gap must fit in 68 px.
+bt_indicator_icon_enabled = "icons/eye_open.png"
+bt_indicator_icon_disabled = "icons/eye_closed.png"
+
+[art]
+# The peripheral image: 68 px wide, at most 126 px tall, drawn in portrait.
+peripheral_art = "art/eye.png"

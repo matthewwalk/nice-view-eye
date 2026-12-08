@@ -1,17 +1,13 @@
 # Regenerate the generated sources and the docs/ previews.
 
-.PHONY: art font format
+.PHONY: assets format
 
-# The peripheral art, the profile eyes, and docs/central.png and
-# docs/peripheral.png. Run it after you change a file in art/.
-art:
-	uv run --with pillow tools/gen_art.py
+# The fonts, icons and art in boards/shields/nice_view_eldritch/generated/,
+# and docs/central.png and docs/peripheral.png. Run it after you change a
+# file in assets/.
+assets:
+	uv run --with pillow tools/gen_assets.py
 
-# The font from art/font.png, then the art and the previews.
-font:
-	uv run --with pillow tools/gen_font.py
-	uv run --with pillow tools/gen_art.py
-
-# Format the C sources (needs clang-format).
+# Format the C sources (needs clang-format). Generated files stay as written.
 format:
-	find boards -name '*.[ch]' ! -name alkhemikal.c | xargs clang-format -i
+	find boards -name '*.[ch]' ! -path '*/generated/*' | xargs clang-format -i

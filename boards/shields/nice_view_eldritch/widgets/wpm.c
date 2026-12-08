@@ -1,14 +1,13 @@
 #include <zephyr/kernel.h>
 #include "wpm.h"
-#include "../assets/custom_fonts.h"
+#include "../generated/assets.h"
 
-LV_IMG_DECLARE(grid);
 
 static void draw_grid(lv_obj_t *canvas) {
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
 
-    canvas_draw_img(canvas, 0, 65 + BUFFER_OFFSET_MIDDLE, &grid, &img_dsc);
+    canvas_draw_img(canvas, 0, 65 + BUFFER_OFFSET_MIDDLE, &wpm_grid, &img_dsc);
 }
 
 static void draw_graph(lv_obj_t *canvas, const struct status_state *state) {
@@ -62,11 +61,11 @@ static void draw_graph(lv_obj_t *canvas, const struct status_state *state) {
 
 static void draw_label(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_label_dsc_t label_left_dsc;
-    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_LEFT);
+    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
     canvas_draw_text(canvas, 0, 100 + BUFFER_OFFSET_MIDDLE, 25, &label_left_dsc, "wpm");
 
     lv_draw_label_dsc_t label_dsc_wpm;
-    init_label_dsc(&label_dsc_wpm, LVGL_FOREGROUND, &alkhemikal, LV_TEXT_ALIGN_RIGHT);
+    init_label_dsc(&label_dsc_wpm, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
 
     char wpm_text[6] = {};
 

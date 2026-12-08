@@ -25,7 +25,7 @@ paths:
   `rotate_canvas(canvas)`.
 - The central screen places its three canvases with `BUFFER_OFFSET_MIDDLE`
   and `BUFFER_OFFSET_BOTTOM` (`widgets/util.h`). If you change a section's
-  height, change these offsets and the preview in `tools/gen_art.py`
+  height, change these offsets and the preview in `tools/gen_assets.py`
   together.
 
 ## Widget listeners
@@ -49,7 +49,9 @@ paths:
 
 ## Style
 
-- Format with `.clang-format`. Do not format `assets/alkhemikal.c`
-  (`tools/gen_font.py` output).
+- Format with `.clang-format`. Do not format the files in `generated/`
+  (`tools/gen_assets.py` output).
+- Use assets only by their role names from `generated/assets.h` (see
+  `assets/assets.toml`). Do not declare an image or a font in a widget.
 - Keep the file layout of nice-view-gem (one file per widget, `draw_*_status`
   as the entry point), so later upstream fixes are easy to compare.
