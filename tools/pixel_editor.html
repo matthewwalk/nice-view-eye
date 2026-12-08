@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>eldritch art editor</title>
+<title>1-bit pixel editor</title>
 <!--
-  1-bit pixel editor for art/eye.png. Open this file in a browser.
+  1-bit pixel editor with animation frames. Open this file in a browser.
 
-  The file format is a horizontal strip of frames: each frame is 68 x 126 px,
-  white = lit pixel, black = background. A strip with one frame is a plain
-  68 x 126 image.
+  The file format is a horizontal strip of frames: each frame is W x H px
+  (set below), white = lit pixel, black = background. A strip with one
+  frame is a plain W x H image.
 
   In Chrome and Edge, Save writes back to the file that you opened. Other
   browsers download the PNG.
@@ -149,8 +149,8 @@
 <footer id="frames"></footer>
 
 <script>
-const W = 68, H = 126;
-const LIT = [230, 230, 230];   // as the nice!view shows a lit pixel
+const W = 68, H = 126;          // the canvas size: change it for another display
+const LIT = [230, 230, 230];   // a lit pixel shows light, as on a memory LCD
 const DARK = [15, 15, 15];
 const ONION = [52, 78, 112];
 const PNG_TYPE = { description: "PNG image", accept: { "image/png": [".png"] } };
@@ -167,7 +167,7 @@ const state = {
   undo: [],
   redo: [],
   fileHandle: null,
-  fileName: "eye.png",
+  fileName: "untitled.png",
   dirty: false,
   scale: 4,
   zoom: null,        // null = fit to the window, else a fixed scale
@@ -286,7 +286,7 @@ function updateChrome() {
   const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
   const sel = state.sel ? `sel ${state.sel.w}x${state.sel.h} at ${state.sel.x},${state.sel.y}   ` : "";
   $("status").textContent = `${where}${sel}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
-  document.title = `${state.dirty ? "* " : ""}${state.fileName} - eldritch art editor`;
+  document.title = `${state.dirty ? "* " : ""}${state.fileName} - 1-bit pixel editor`;
 }
 
 function renderAll() {
