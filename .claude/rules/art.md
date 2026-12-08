@@ -17,10 +17,16 @@ paths:
   `docs/peripheral.png` and `docs/central.png`. Do not edit these files by
   hand. Run `uv run --with pillow tools/gen_art.py` and commit the source and
   the output together.
-- The previews use the real font (`assets/pixel_operator_mono.c`) and icons
-  (`assets/images.c`), which the script parses from the C sources. After a
-  change to the font, the icons or the layout of the top canvas, run the
-  script so the README images stay correct. If you change the layout in C,
+- `art/font.png` is the source of the gothic font: a to z in cells of
+  13 x 16 px, 5 cells for each row, with the baseline under row 10 of a cell.
+  `tools/gen_font.py` writes `assets/gothic_lower.c`. Run
+  `uv run --with pillow tools/gen_font.py`, then `gen_art.py`, and commit the
+  sheet and both outputs together.
+- The previews use the real fonts (`assets/gothic_lower.c` with its fallback
+  `assets/pixel_operator_mono.c`) and icons (`assets/images.c`), which the
+  script parses from the C sources. After a change to a font, the icons or
+  the layout of the top canvas, run the script so the README images stay
+  correct. If you change the layout in C,
   change `draw_top` or `preview_central` in the script to match.
 - The C image uses `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
   bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the art inverts with

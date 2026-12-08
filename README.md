@@ -103,6 +103,22 @@ you change the art:
 uv run --with pillow tools/gen_art.py
 ```
 
+## Change the font
+
+The labels use a gothic font for a to z. Uppercase letters, digits and
+symbols come from Pixel Operator. The glyphs are in `art/font.png`, a 1-bit
+sheet that you can edit in `tools/pixel_editor.html`. Each letter has a cell
+of 13 x 16 px, 5 cells for each row, in the order a to z. Draw each letter
+from the left edge of its cell. Rows 0 to 10 of a cell are above the
+baseline, and rows 11 to 14 are for descenders.
+
+After you change the sheet, generate the font and the previews:
+
+```sh
+uv run --with pillow tools/gen_font.py
+uv run --with pillow tools/gen_art.py
+```
+
 ## Credits
 
 - [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael

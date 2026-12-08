@@ -110,8 +110,12 @@ def c_bytes(text: str) -> list[int]:
 
 
 class Font:
-    def __init__(self, path: Path) -> None:
+    """An LVGL font parsed from its C source. Characters that it does not hold
+    come from `fallback`, placed on this font's baseline, as LVGL does."""
+
+    def __init__(self, path: Path, fallback: "Font | None" = None) -> None:
         src = path.read_text()
+        self.fallback = fallback
         start = src.index("glyph_bitmap[] = {")
         self.bitmap = c_bytes(src[start : src.index("};", start)])
         start = src.index("glyph_dsc[] = {")
@@ -122,12 +126,20 @@ class Font:
         ]
         self.line_height = int(re.findall(r"\.line_height = (\d+)", src)[0])
         self.base_line = int(re.findall(r"\.base_line = (\d+)", src)[0])
+        start = re.findall(r"\.range_start = (\d+|'.')", src)[0]
+        self.range_start = ord(start[1]) if start.startswith("'") else int(start)
+        self.range_length = int(re.findall(r"\.range_length = (\d+)", src)[0])
 
-    def glyph(self, ch: str) -> dict[str, int]:
-        return self.glyphs[ord(ch) - 32 + 1]
+    def glyph(self, ch: str) -> tuple["Font", dict[str, int]]:
+        i = ord(ch) - self.range_start
+        if 0 <= i < self.range_length:
+            return self, self.glyphs[i + 1]
+        if self.fallback is None:
+            raise SystemExit(f"no glyph for {ch!r}")
+        return self.fallback.glyph(ch)
 
     def width(self, text: str) -> int:
-        return sum(self.glyph(c)["adv_w"] // 16 for c in text)
+        return sum(self.glyph(c)[1]["adv_w"] // 16 for c in text)
 
     def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left") -> None:
         area_w = max_w + 1
@@ -135,13 +147,13 @@ class Font:
         x = {"left": x1, "center": x1 + (area_w - line_w) // 2, "right": x1 + area_w - line_w}[align]
         px = img.load()
         for ch in text:
-            g = self.glyph(ch)
+            font, g = self.glyph(ch)
             gx = x + g["ofs_x"]
             gy = y + (self.line_height - self.base_line) - g["box_h"] - g["ofs_y"]
             bit = g["bitmap_index"] * 8
             for row in range(g["box_h"]):
                 for col in range(g["box_w"]):
-                    if (self.bitmap[bit // 8] >> (7 - bit % 8)) & 1:
+                    if (font.bitmap[bit // 8] >> (7 - bit % 8)) & 1:
                         if 0 <= gx + col < img.width and 0 <= gy + row < img.height:
                             px[gx + col, gy + row] = 1
                     bit += 1
@@ -179,10 +191,10 @@ def paste_icon(screen: Image.Image, icon: Image.Image, x: int, y: int) -> None:
 
 
 def draw_top(screen: Image.Image, font: Font, icons: dict[str, Image.Image]) -> None:
-    font.draw(screen, 0, 1, 25, "SIG")
+    font.draw(screen, 0, 1, 25, "sig")
     ImageDraw.Draw(screen).rectangle([43, 0, 66, 14], fill=1)
     paste_icon(screen, icons["bt"], 49, 0)
-    font.draw(screen, 0, 19, 25, "BAT")
+    font.draw(screen, 0, 19, 25, "bat")
     font.draw(screen, 26, 19, 42, "87%", align="right")
 
 
@@ -211,12 +223,12 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     paste_icon(screen, icons["grid"], 0, 65)
     wpm = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
     d.line([(round(i * 7.4), 97 - v * 32 // 100) for i, v in enumerate(wpm)], fill=1, width=2)
-    font.draw(screen, 0, 101, 25, "WPM")
+    font.draw(screen, 0, 101, 25, "wpm")
     font.draw(screen, 26, 101, 42, "42", align="right")
     # Bottom canvas: profile eyes and layer name.
     for i in range(5):
         paste_icon(screen, icons["eye_open" if i == 0 else "eye_closed"], 10 + i * 10, 128)
-    font.draw(screen, 0, 146, 68, "COLEMAK", align="center")
+    font.draw(screen, 0, 146, 68, "colemak", align="center")
     show(screen).save(DOCS / "central.png")
 
 
@@ -228,7 +240,7 @@ def main() -> None:
     (ASSETS / "eldritch.h").write_text(to_h(art, art_y))
 
     DOCS.mkdir(exist_ok=True)
-    font = Font(ASSETS / "pixel_operator_mono.c")
+    font = Font(ASSETS / "gothic_lower.c", fallback=Font(ASSETS / "pixel_operator_mono.c"))
     icons = load_icons(ASSETS / "images.c")
     preview_peripheral(art, art_y, font, icons)
     preview_central(font, icons)
