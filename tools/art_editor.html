@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>eldritch art editor</title>
+<!--
+  1-bit pixel editor for art/eye.png. Open this file in a browser.
+
+  The file format is a horizontal strip of frames: each frame is 68 x 126 px,
+  white = lit pixel, black = background. A strip with one frame is a plain
+  68 x 126 image.
+
+  In Chrome and Edge, Save writes back to the file that you opened. Other
+  browsers download the PNG.
+-->
+<style>
+  :root {
+    --bg: #1b1b1f;
+    --panel: #26262c;
+    --line: #44444c;
+    --fg: #dddddd;
+    --mute: #8a8a93;
+    --accent: #7aa2f7;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.4 ui-monospace, Menlo, monospace;
+  }
+  body { display: flex; flex-direction: column; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  button {
+    background: #33333a;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 3px 9px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #111; }
+  input[type=number] {
+    width: 48px;
+    background: #33333a;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: inherit;
+    padding: 2px 4px;
+  }
+  #status { margin-left: auto; color: var(--mute); white-space: nowrap; }
+  main { flex: 1; display: flex; gap: 16px; padding: 12px; min-height: 0; }
+  #stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+  #editor { cursor: crosshair; touch-action: none; }
+  aside { display: flex; flex-direction: column; gap: 10px; width: 230px; }
+  aside h2 { font-size: 12px; font-weight: normal; color: var(--mute); margin: 0; }
+  .previews { display: flex; gap: 12px; align-items: flex-start; }
+  canvas.px { image-rendering: pixelated; display: block; }
+  .help { color: var(--mute); font-size: 12px; }
+  .help kbd { color: var(--fg); }
+  footer {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--mute); cursor: pointer; }
+  .thumb canvas { border: 2px solid transparent; }
+  .thumb.cur { color: var(--fg); }
+  .thumb.cur canvas { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <button id="open" title="Open a PNG (Cmd+O)">Open</button>
+  <button id="save" title="Save (Cmd+S)">Save</button>
+  <button id="saveAs" title="Save as (Shift+Cmd+S)">Save as</button>
+  <span class="sep"></span>
+  <button id="pen" class="on" title="Pen (B)">Pen</button>
+  <button id="eraser" title="Eraser (E)">Eraser</button>
+  <button id="undo" title="Undo (Cmd+Z)">Undo</button>
+  <button id="redo" title="Redo (Shift+Cmd+Z)">Redo</button>
+  <span class="sep"></span>
+  <button id="dup" title="Duplicate the frame (N)">+ Copy</button>
+  <button id="blank" title="Add a blank frame">+ Blank</button>
+  <button id="left" title="Move the frame left (Shift+Left)">&lt; Move</button>
+  <button id="right" title="Move the frame right (Shift+Right)">Move &gt;</button>
+  <button id="del" title="Delete the frame">Delete</button>
+  <span class="sep"></span>
+  <button id="onion" class="on" title="Show the previous frame (O)">Onion</button>
+  <button id="grid" class="on" title="Show the grid (G)">Grid</button>
+  <span id="status"></span>
+  <input id="fileInput" type="file" accept="image/png" hidden>
+</header>
+
+<main>
+  <div id="stage"><canvas id="editor"></canvas></div>
+  <aside>
+    <h2>Preview (1x and 2x)</h2>
+    <div class="previews">
+      <canvas id="prev1" class="px" width="68" height="126"></canvas>
+      <canvas id="prev2" class="px" width="68" height="126" style="width:136px;height:252px"></canvas>
+    </div>
+    <div>
+      <button id="play" title="Play the animation in the preview (Space)">Play</button>
+      <label><input id="fps" type="number" min="1" max="30" value="8"> fps</label>
+    </div>
+    <div class="help">
+      <kbd>Left drag</kbd> draws with the tool. <kbd>Right drag</kbd> uses the other tool.<br>
+      <kbd>Left</kbd>/<kbd>Right</kbd> select a frame. <kbd>Shift</kbd> with them moves the frame.<br>
+      <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.
+    </div>
+  </aside>
+</main>
+
+<footer id="frames"></footer>
+
+<script>
+const W = 68, H = 126;
+const LIT = [230, 230, 230];   // as the nice!view shows a lit pixel
+const DARK = [15, 15, 15];
+const ONION = [52, 78, 112];
+const PNG_TYPE = { description: "PNG image", accept: { "image/png": [".png"] } };
+const UNDO_LIMIT = 200;
+
+const state = {
+  frames: [new Uint8Array(W * H)],
+  cur: 0,
+  value: 1,          // 1 = pen, 0 = eraser
+  onion: true,
+  grid: true,
+  undo: [],
+  redo: [],
+  fileHandle: null,
+  fileName: "eye.png",
+  dirty: false,
+  scale: 4,
+  hover: null,
+  stroke: null,
+  playTimer: null,
+  playFrame: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+const editor = $("editor");
+const ectx = editor.getContext("2d");
+const buffer = document.createElement("canvas");
+buffer.width = W;
+buffer.height = H;
+const bctx = buffer.getContext("2d");
+
+// --- Rendering -------------------------------------------------------------
+
+function paint(ctx, frame, under) {
+  const img = ctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const c = frame[i] ? LIT : under && under[i] ? ONION : DARK;
+    img.data.set(c, i * 4);
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function onionFrame() {
+  const n = state.frames.length;
+  return state.onion && n > 1 ? state.frames[(state.cur - 1 + n) % n] : null;
+}
+
+function renderEditor() {
+  const s = state.scale;
+  paint(bctx, state.frames[state.cur], onionFrame());
+  ectx.imageSmoothingEnabled = false;
+  ectx.drawImage(buffer, 0, 0, W * s, H * s);
+  if (state.grid && s >= 4) {
+    ectx.lineWidth = 1;
+    ectx.strokeStyle = "rgba(255,255,255,0.07)";
+    ectx.beginPath();
+    for (let x = 1; x < W; x++) { ectx.moveTo(x * s + 0.5, 0); ectx.lineTo(x * s + 0.5, H * s); }
+    for (let y = 1; y < H; y++) { ectx.moveTo(0, y * s + 0.5); ectx.lineTo(W * s, y * s + 0.5); }
+    ectx.stroke();
+    // The center lines help with symmetric art.
+    ectx.strokeStyle = "rgba(122,162,247,0.35)";
+    ectx.beginPath();
+    ectx.moveTo((W / 2) * s + 0.5, 0); ectx.lineTo((W / 2) * s + 0.5, H * s);
+    ectx.moveTo(0, (H / 2) * s + 0.5); ectx.lineTo(W * s, (H / 2) * s + 0.5);
+    ectx.stroke();
+  }
+  if (state.hover) {
+    ectx.strokeStyle = "#7aa2f7";
+    ectx.strokeRect(state.hover.x * s + 0.5, state.hover.y * s + 0.5, s - 1, s - 1);
+  }
+}
+
+function renderPreview(frame) {
+  paint($("prev1").getContext("2d"), frame, null);
+  paint($("prev2").getContext("2d"), frame, null);
+}
+
+function rebuildThumbs() {
+  const strip = $("frames");
+  strip.replaceChildren();
+  state.frames.forEach((frame, k) => {
+    const box = document.createElement("div");
+    box.className = "thumb" + (k === state.cur ? " cur" : "");
+    const c = document.createElement("canvas");
+    c.className = "px";
+    c.width = W;
+    c.height = H;
+    paint(c.getContext("2d"), frame, null);
+    const label = document.createElement("span");
+    label.textContent = k + 1;
+    box.append(c, label);
+    box.addEventListener("click", () => select(k));
+    strip.append(box);
+  });
+}
+
+function refreshCurrentThumb() {
+  const c = $("frames").children[state.cur]?.querySelector("canvas");
+  if (c) paint(c.getContext("2d"), state.frames[state.cur], null);
+}
+
+function updateChrome() {
+  const n = state.frames.length;
+  $("pen").classList.toggle("on", state.value === 1);
+  $("eraser").classList.toggle("on", state.value === 0);
+  $("onion").classList.toggle("on", state.onion);
+  $("grid").classList.toggle("on", state.grid);
+  $("play").classList.toggle("on", state.playTimer !== null);
+  $("play").textContent = state.playTimer !== null ? "Stop" : "Play";
+  $("undo").disabled = !state.undo.length;
+  $("redo").disabled = !state.redo.length;
+  $("del").disabled = n === 1;
+  $("left").disabled = state.cur === 0;
+  $("right").disabled = state.cur === n - 1;
+  const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
+  $("status").textContent = `${where}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
+  document.title = `${state.dirty ? "* " : ""}${state.fileName} - eldritch art editor`;
+}
+
+function renderAll() {
+  renderEditor();
+  if (state.playTimer === null) renderPreview(state.frames[state.cur]);
+  updateChrome();
+}
+
+function fit() {
+  const stage = $("stage");
+  const s = Math.max(1, Math.floor(Math.min(stage.clientWidth / W, stage.clientHeight / H)));
+  if (s !== state.scale || editor.width !== W * s) {
+    state.scale = s;
+    editor.width = W * s;
+    editor.height = H * s;
+  }
+  renderEditor();
+}
+
+// --- Edit history ----------------------------------------------------------
+
+function snapshot() {
+  return { frames: state.frames.map((f) => f.slice()), cur: state.cur };
+}
+
+function pushUndo() {
+  state.undo.push(snapshot());
+  if (state.undo.length > UNDO_LIMIT) state.undo.shift();
+  state.redo = [];
+}
+
+function restore(snap) {
+  state.frames = snap.frames;
+  state.cur = snap.cur;
+  state.dirty = true;
+  rebuildThumbs();
+  renderAll();
+}
+
+function undo() {
+  if (!state.undo.length) return;
+  state.redo.push(snapshot());
+  restore(state.undo.pop());
+}
+
+function redo() {
+  if (!state.redo.length) return;
+  state.undo.push(snapshot());
+  restore(state.redo.pop());
+}
+
+// --- Drawing ---------------------------------------------------------------
+
+function cellAt(e) {
+  const r = editor.getBoundingClientRect();
+  return {
+    x: Math.floor((e.clientX - r.left) / state.scale),
+    y: Math.floor((e.clientY - r.top) / state.scale),
+  };
+}
+
+function plot(x, y) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const frame = state.frames[state.cur];
+  const i = y * W + x;
+  if (frame[i] !== state.stroke.value) {
+    frame[i] = state.stroke.value;
+    state.stroke.changed = true;
+  }
+}
+
+// Bresenham line, so a fast drag leaves no gaps.
+function line(a, b) {
+  let { x, y } = a;
+  const dx = Math.abs(b.x - x), dy = -Math.abs(b.y - y);
+  const sx = x < b.x ? 1 : -1, sy = y < b.y ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    plot(x, y);
+    if (x === b.x && y === b.y) return;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+  }
+}
+
+editor.addEventListener("contextmenu", (e) => e.preventDefault());
+
+editor.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 && e.button !== 2) return;
+  e.preventDefault();
+  editor.setPointerCapture(e.pointerId);
+  pushUndo();
+  const value = e.button === 2 ? 1 - state.value : state.value;
+  const cell = cellAt(e);
+  state.stroke = { value, last: cell, changed: false };
+  plot(cell.x, cell.y);
+  renderEditor();
+  refreshCurrentThumb();
+});
+
+editor.addEventListener("pointermove", (e) => {
+  const cell = cellAt(e);
+  const inside = cell.x >= 0 && cell.y >= 0 && cell.x < W && cell.y < H;
+  state.hover = inside ? cell : null;
+  if (state.stroke) {
+    line(state.stroke.last, cell);
+    state.stroke.last = cell;
+    refreshCurrentThumb();
+    if (state.playTimer === null) renderPreview(state.frames[state.cur]);
+  }
+  renderEditor();
+  updateChrome();
+});
+
+function endStroke() {
+  if (!state.stroke) return;
+  if (state.stroke.changed) state.dirty = true;
+  else state.undo.pop();
+  state.stroke = null;
+  renderAll();
+}
+
+editor.addEventListener("pointerup", endStroke);
+editor.addEventListener("pointercancel", endStroke);
+editor.addEventListener("pointerleave", () => {
+  state.hover = null;
+  renderEditor();
+  updateChrome();
+});
+
+// --- Frames ----------------------------------------------------------------
+
+function select(k) {
+  if (k < 0 || k >= state.frames.length || k === state.cur) return;
+  state.cur = k;
+  rebuildThumbs();
+  renderAll();
+  $("frames").children[k]?.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+
+function changeFrames(fn) {
+  pushUndo();
+  fn();
+  state.dirty = true;
+  rebuildThumbs();
+  renderAll();
+}
+
+function addFrame(copy) {
+  changeFrames(() => {
+    const frame = copy ? state.frames[state.cur].slice() : new Uint8Array(W * H);
+    state.frames.splice(state.cur + 1, 0, frame);
+    state.cur += 1;
+  });
+}
+
+function deleteFrame() {
+  if (state.frames.length === 1) return;
+  changeFrames(() => {
+    state.frames.splice(state.cur, 1);
+    state.cur = Math.min(state.cur, state.frames.length - 1);
+  });
+}
+
+function moveFrame(d) {
+  const to = state.cur + d;
+  if (to < 0 || to >= state.frames.length) return;
+  changeFrames(() => {
+    const f = state.frames;
+    [f[state.cur], f[to]] = [f[to], f[state.cur]];
+    state.cur = to;
+  });
+}
+
+// --- Playback --------------------------------------------------------------
+
+function stopPlay() {
+  clearInterval(state.playTimer);
+  state.playTimer = null;
+  renderAll();
+}
+
+function startPlay() {
+  const fps = Math.min(30, Math.max(1, Number($("fps").value) || 8));
+  state.playFrame = state.cur;
+  state.playTimer = setInterval(() => {
+    state.playFrame = (state.playFrame + 1) % state.frames.length;
+    renderPreview(state.frames[state.playFrame]);
+  }, 1000 / fps);
+  updateChrome();
+}
+
+function togglePlay() {
+  if (state.playTimer !== null) stopPlay();
+  else startPlay();
+}
+
+$("fps").addEventListener("change", () => {
+  if (state.playTimer !== null) { stopPlay(); startPlay(); }
+});
+
+// --- Files -----------------------------------------------------------------
+
+function framesFromImage(bitmap) {
+  const c = document.createElement("canvas");
+  c.width = bitmap.width;
+  c.height = H;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, H).data;
+  const frames = [];
+  for (let k = 0; k < c.width / W; k++) {
+    const f = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * c.width + k * W + x) * 4;
+        const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        f[y * W + x] = d[i + 3] >= 128 && lum >= 128 ? 1 : 0;
+      }
+    }
+    frames.push(f);
+  }
+  return frames;
+}
+
+function stripCanvas() {
+  const c = document.createElement("canvas");
+  c.width = W * state.frames.length;
+  c.height = H;
+  const ctx = c.getContext("2d");
+  const img = ctx.createImageData(c.width, H);
+  state.frames.forEach((f, k) => {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * c.width + k * W + x) * 4;
+        const v = f[y * W + x] ? 255 : 0;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+    }
+  });
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+async function loadFile(file, handle) {
+  const bitmap = await createImageBitmap(file);
+  if (bitmap.width % W !== 0 || bitmap.height !== H) {
+    alert(`${file.name} is ${bitmap.width} x ${bitmap.height} px. It must be ${H} px tall and a multiple of ${W} px wide.`);
+    return;
+  }
+  if (state.playTimer !== null) stopPlay();
+  state.frames = framesFromImage(bitmap);
+  state.cur = 0;
+  state.undo = [];
+  state.redo = [];
+  state.fileHandle = handle ?? null;
+  state.fileName = file.name;
+  state.dirty = false;
+  rebuildThumbs();
+  renderAll();
+}
+
+async function openFile() {
+  if (state.dirty && !confirm("Discard the unsaved changes?")) return;
+  if (!window.showOpenFilePicker) {
+    $("fileInput").click();
+    return;
+  }
+  let handle;
+  try {
+    [handle] = await showOpenFilePicker({ types: [PNG_TYPE] });
+  } catch {
+    return;  // the user closed the picker
+  }
+  await loadFile(await handle.getFile(), handle);
+}
+
+$("fileInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (file) await loadFile(file, null);
+  e.target.value = "";
+});
+
+async function save(saveAs) {
+  const blob = await new Promise((resolve) => stripCanvas().toBlob(resolve, "image/png"));
+  if (window.showSaveFilePicker) {
+    try {
+      if (!state.fileHandle || saveAs) {
+        state.fileHandle = await showSaveFilePicker({ suggestedName: state.fileName, types: [PNG_TYPE] });
+      }
+      const out = await state.fileHandle.createWritable();
+      await out.write(blob);
+      await out.close();
+      state.fileName = state.fileHandle.name;
+    } catch (e) {
+      if (e.name !== "AbortError") alert(`Save failed: ${e.message}`);
+      return;
+    }
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = state.fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  state.dirty = false;
+  updateChrome();
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (state.dirty) e.preventDefault();
+});
+
+// --- Controls --------------------------------------------------------------
+
+function setTool(value) { state.value = value; updateChrome(); }
+function toggle(key) { state[key] = !state[key]; renderAll(); }
+
+$("open").onclick = openFile;
+$("save").onclick = () => save(false);
+$("saveAs").onclick = () => save(true);
+$("pen").onclick = () => setTool(1);
+$("eraser").onclick = () => setTool(0);
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+$("dup").onclick = () => addFrame(true);
+$("blank").onclick = () => addFrame(false);
+$("left").onclick = () => moveFrame(-1);
+$("right").onclick = () => moveFrame(1);
+$("del").onclick = deleteFrame;
+$("onion").onclick = () => toggle("onion");
+$("grid").onclick = () => toggle("grid");
+$("play").onclick = togglePlay;
+// A focused button would also take Space and the arrow keys.
+document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.blur()));
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  if (mod) {
+    if (k === "z") e.shiftKey ? redo() : undo();
+    else if (k === "y") redo();
+    else if (k === "s") save(e.shiftKey);
+    else if (k === "o") openFile();
+    else return;
+  } else if (k === "arrowleft") e.shiftKey ? moveFrame(-1) : select(state.cur - 1);
+  else if (k === "arrowright") e.shiftKey ? moveFrame(1) : select(state.cur + 1);
+  else if (k === " ") togglePlay();
+  else if (k === "b") setTool(1);
+  else if (k === "e") setTool(0);
+  else if (k === "n") addFrame(true);
+  else if (k === "o") toggle("onion");
+  else if (k === "g") toggle("grid");
+  else return;
+  e.preventDefault();
+});
+
+window.addEventListener("resize", fit);
+rebuildThumbs();
+fit();
+renderAll();
+</script>
+</body>
+</html>

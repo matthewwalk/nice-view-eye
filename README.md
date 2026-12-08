@@ -87,6 +87,12 @@ The art is `art/eye.png`. It is a 1-bit image, 68 px wide and at most 126 px
 tall, drawn as it looks on the display: white is a lit pixel and black is the
 background.
 
+To draw it, open `tools/art_editor.html` in a browser. The editor has a fixed
+68 x 126 canvas, a pen and an eraser, frames with onion skin, and a 1x preview
+that plays the frames. It saves all frames side by side in one PNG strip, 68 px
+for each frame. In Chrome and Edge, Save writes back to the file that you
+opened. Other browsers download the PNG.
+
 `tools/gen_art.py` converts the art to an LVGL image in
 `boards/shields/nice_view_eldritch/assets/`. It also writes previews of both
 displays to `docs/`, drawn with the module's own font and icons. Run it after
