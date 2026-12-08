@@ -27,8 +27,9 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   not the LVGL 8 API that older nice!view examples use.
 - **Module wiring:** `zephyr/module.yml` sets `board_root: .`, so Zephyr finds
   the shield in `boards/shields/nice_view_eldritch/`.
-- **Art pipeline:** Python with Pillow (`tools/gen_art.py`, `tools/gen_font.py`), run through
-  `uv run --with pillow`. There is no `pyproject.toml`.
+- **Art pipeline:** Python with Pillow (`tools/gen_art.py`,
+  `tools/gen_font.py`), run through `uv run --with pillow`. There is no
+  `pyproject.toml`.
 - **Format:** `.clang-format` (LLVM base, 4-space indent, 100 columns).
 
 ## Key commands
