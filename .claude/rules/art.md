@@ -1,0 +1,31 @@
+---
+paths:
+  - "art/**"
+  - "tools/**"
+  - "docs/*.png"
+  - "boards/shields/nice_view_eldritch/assets/eldritch.*"
+  - "boards/shields/nice_view_eldritch/assets/images.c"
+---
+
+# Art pipeline
+
+- `art/eye.png` is the source. It is 1-bit, 68 px wide and at most 126 px
+  tall, drawn in portrait as it looks on the display: white is a lit pixel,
+  black is the background. The top 34 rows of the screen are for the SIG
+  and BAT rows, so the art starts below them.
+- `tools/gen_art.py` writes `assets/eldritch.c`, `assets/eldritch.h`,
+  `docs/peripheral.png` and `docs/central.png`. Do not edit these files by
+  hand. Run `uv run --with pillow tools/gen_art.py` and commit the source and
+  the output together.
+- The previews use the real font (`assets/pixel_operator_mono.c`) and icons
+  (`assets/images.c`), which the script parses from the C sources. After a
+  change to the font, the icons or the layout of the top canvas, run the
+  script so the README images stay correct. If you change the layout in C,
+  change `draw_top` or `preview_central` in the script to match.
+- The C image uses `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
+  bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the art inverts with
+  the rest of the screen.
+- The script stores the art rotated by 90 degrees clockwise, ready for the
+  landscape panel. `ELDRITCH_OFFSET_X` in `eldritch.h` places it.
+- The script needs only Pillow. Do not add a `pyproject.toml` or more
+  dependencies for this one script.

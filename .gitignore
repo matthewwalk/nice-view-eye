@@ -1,2 +1,4 @@
 .vscode/
 __pycache__/
+.claude/worktrees/
+.claude/settings.local.json
