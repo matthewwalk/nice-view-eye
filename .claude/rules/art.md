@@ -39,6 +39,12 @@ paths:
   the screen are for the sig and bat rows. The generator stores the art
   rotated by 90 degrees clockwise for the landscape panel, and
   `PERIPHERAL_ART_OFFSET_X` in `assets.h` places it.
+- `peripheral_art` can be a PNG (one frame) or an animated GIF. The generator
+  writes each different frame once, then `peripheral_art_frames` and
+  `peripheral_art_durations` (ms) in play order, and
+  `PERIPHERAL_ART_FRAME_COUNT`. `widgets/art.c` steps through them with an
+  `lv_timer` if `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION` is on. Each frame is
+  about 1.1 KB of flash.
 - The previews draw with the same glyphs and icons that go into the C. If
   you change the layout in C, change `draw_top`, `preview_central` or
   `preview_peripheral` in the script to match.

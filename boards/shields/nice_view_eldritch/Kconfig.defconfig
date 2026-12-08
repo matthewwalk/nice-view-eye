@@ -35,6 +35,10 @@ config NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX
     int "Fixed range maximum for the WPM chart"
     default 100
 
+config NICE_VIEW_ELDRITCH_ANIMATION
+    bool "Animate the peripheral art if its source is an animated GIF"
+    default y
+
 config NICE_VIEW_WIDGET_STATUS
     select LV_USE_LABEL
     select LV_USE_IMAGE

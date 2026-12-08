@@ -15,4 +15,6 @@ LV_IMG_DECLARE(bt_indicator_icon_enabled);
 LV_IMG_DECLARE(bt_indicator_icon_disabled);
 
 #define PERIPHERAL_ART_OFFSET_X 0
-LV_IMG_DECLARE(peripheral_art);
+#define PERIPHERAL_ART_FRAME_COUNT 21
+extern const lv_img_dsc_t *const peripheral_art_frames[];
+extern const uint16_t peripheral_art_durations[];

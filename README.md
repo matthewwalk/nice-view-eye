@@ -80,6 +80,7 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 | --- | --- | --- | --- |
 | `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
 | `CONFIG_NICE_VIEW_ELDRITCH_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
+| `CONFIG_NICE_VIEW_ELDRITCH_ANIMATION` | bool | Play the peripheral art if it is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 ## Change the art, icons and font
@@ -96,7 +97,7 @@ bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
 bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
 
 [art]
-peripheral_art = "art/eye.png"
+peripheral_art = "art/eldritch_eye_wet.gif"
 ```
 
 To use another image or font, change the path in the manifest and run
@@ -104,7 +105,9 @@ To use another image or font, change the path in the manifest and run
 
 - The art (`peripheral_art`) is a 1-bit image, 68 px wide and at most 126 px
   tall, drawn as it looks on the display: white is a lit pixel and black is
-  the background.
+  the background. A PNG gives a still image. An animated GIF plays in a loop,
+  and each frame stays for its duration in the GIF. The preview shows the
+  first frame.
 - The two Bluetooth profile icons are 1-bit and must be the same size. Five
   of them with 3 px between them must fit in 68 px, so an icon is at most
   11 px wide. The row stays centered when you change the size.

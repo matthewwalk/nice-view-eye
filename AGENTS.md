@@ -13,8 +13,8 @@ its layout and widgets.
 
 - **Central half:** signal, battery, last key name, WPM chart, Bluetooth
   profiles (as eyes), and layer name.
-- **Peripheral half:** signal, battery, and a still image of an eye
-  (`peripheral_art`, from `assets/art/eye.png`).
+- **Peripheral half:** signal, battery, and an eye that blinks
+  (`peripheral_art`, an animated GIF in `assets/art/`).
 
 The repo has no firmware build of its own. A user's zmk-config pulls it in
 through `config/west.yml` and builds it with the keyboard (see the README).
@@ -163,7 +163,7 @@ match the files you change:
 │   ├── assets.toml              # role -> source (font, icons, art)
 │   ├── fonts/alkhemikal/        # sheet.png + font.toml
 │   ├── icons/                   # 1-bit PNG icons
-│   └── art/eye.png              # the peripheral art
+│   └── art/                     # the peripheral art (PNG or animated GIF)
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
 ├── tools/pixel_editor.html      # 1-bit editor for the images and the font sheet
 └── docs/                        # central.png and peripheral.png (generated)

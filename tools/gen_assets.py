@@ -7,7 +7,9 @@ names, so a change of source needs no change in C. Writes:
 - boards/shields/nice_view_eldritch/generated/assets.h: declares each role.
 - generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp, no fallback).
 - generated/icon_data.c: the icons (LV_COLOR_FORMAT_I1).
-- generated/art_data.c: the art, rotated for the landscape panel.
+- generated/art_data.c: the art, rotated for the landscape panel. An
+  animated GIF gives one image for each different frame, and a list of the
+  frames in play order with their durations.
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn with the same glyphs and icons.
 
@@ -49,6 +51,23 @@ def load_1bit(path: Path) -> Image.Image:
     if not path.is_file():
         raise SystemExit(f"{path.relative_to(ROOT)} does not exist")
     return Image.open(path).convert("1")
+
+
+Frame = tuple[Image.Image, int]  # the image and its time on the display in ms
+
+
+def load_art(path: Path) -> list[Frame]:
+    """The frames of a still image (one frame) or of an animated GIF."""
+    if not path.is_file():
+        raise SystemExit(f"{path.relative_to(ROOT)} does not exist")
+    src = Image.open(path)
+    frames = []
+    for i in range(getattr(src, "n_frames", 1)):
+        src.seek(i)
+        frames.append((src.convert("1"), src.info.get("duration", 0)))
+    if len(frames) > 1 and not all(0 < ms <= 0xFFFF for _, ms in frames):
+        raise SystemExit(f"{path.relative_to(ROOT)}: each frame needs a duration from 1 to 65535 ms")
+    return frames
 
 
 def pack_rows(img: Image.Image) -> list[int]:
@@ -208,17 +227,17 @@ class Font:
 # --- Images ----------------------------------------------------------------
 
 
-def image_c(name: str, img: Image.Image) -> list[str]:
+def image_c(name: str, img: Image.Image, storage: str = "") -> list[str]:
     """An LV_COLOR_FORMAT_I1 image whose palette follows CONFIG_NICE_VIEW_WIDGET_INVERTED."""
     data = pack_rows(img)
     return [
-        f"const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t {name}_map[] = {{",
+        f"{storage}const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t {name}_map[] = {{",
         *PALETTE,
         "",
         *hex_lines(data),
         "};",
         "",
-        f"const lv_img_dsc_t {name} = {{",
+        f"{storage}const lv_img_dsc_t {name} = {{",
         "    .header.cf = LV_COLOR_FORMAT_I1,",
         f"    .header.w = {img.width},",
         f"    .header.h = {img.height},",
@@ -227,6 +246,26 @@ def image_c(name: str, img: Image.Image) -> list[str]:
         "};",
         "",
     ]
+
+
+def art_c(role: str, frames: list[Frame]) -> list[str]:
+    """Each different frame once, rotated clockwise so that its top points to the
+    sig and bat canvas. Then <role>_frames and <role>_durations in play order."""
+    images: dict[bytes, int] = {}
+    out = []
+    order = []
+    for img, _ in frames:
+        key = img.tobytes()
+        if key not in images:
+            images[key] = len(images)
+            out += image_c(f"{role}_{images[key]}", img.rotate(-90, expand=True), storage="static ")
+        order.append(images[key])
+    durations = [str(ms) for _, ms in frames]
+    out += [f"const lv_img_dsc_t *const {role}_frames[] = {{"]
+    out += ["    " + ", ".join(f"&{role}_{k}" for k in order[i : i + 6]) + "," for i in range(0, len(order), 6)]
+    out += ["};", "", f"const uint16_t {role}_durations[] = {{"]
+    out += ["    " + ", ".join(durations[i : i + 12]) + "," for i in range(0, len(durations), 12)]
+    return out + ["};", ""]
 
 
 def art_row(art: Image.Image) -> int:
@@ -256,13 +295,20 @@ def write_c(name: str, body: list[str]) -> None:
     (OUT / name).write_text("\n".join(C_PRELUDE + body).rstrip("\n") + "\n")
 
 
-def write_header(fonts: dict, icons: dict, art: dict) -> None:
+def write_header(fonts: dict, icons: dict, art: dict[str, list[Frame]]) -> None:
     out = [NOTICE, "#pragma once", "", "#include <lvgl.h>", ""]
     out += [f"LV_FONT_DECLARE({n});" for n in fonts] + [""]
     out += [f"LV_IMG_DECLARE({n});" for n in icons] + [""]
-    for n, img in art.items():
+    for n, frames in art.items():
+        img = frames[0][0]
         # Landscape x of the left edge of the rotated art: portrait row y maps to x = 159 - y.
-        out += [f"#define {n.upper()}_OFFSET_X {SCREEN_H - art_row(img) - img.height}", f"LV_IMG_DECLARE({n});", ""]
+        out += [
+            f"#define {n.upper()}_OFFSET_X {SCREEN_H - art_row(img) - img.height}",
+            f"#define {n.upper()}_FRAME_COUNT {len(frames)}",
+            f"extern const lv_img_dsc_t *const {n}_frames[];",
+            f"extern const uint16_t {n}_durations[];",
+            "",
+        ]
     (OUT / "assets.h").write_text("\n".join(out).rstrip("\n") + "\n")
 
 
@@ -327,20 +373,19 @@ def main() -> None:
     manifest = tomllib.loads((SRC / "assets.toml").read_text())
     fonts = {role: Font(SRC / path) for role, path in manifest["fonts"].items()}
     icons = {role: load_1bit(SRC / path) for role, path in manifest["icons"].items()}
-    art = {role: load_1bit(SRC / path) for role, path in manifest["art"].items()}
-    for role, img in art.items():
-        check_art(role, img)
+    art = {role: load_art(SRC / path) for role, path in manifest["art"].items()}
+    for role, frames in art.items():
+        check_art(role, frames[0][0])
     check_profile_icons(icons)
 
     OUT.mkdir(exist_ok=True)
     write_c("font_data.c", [line for role, font in fonts.items() for line in font.to_c(role)])
     write_c("icon_data.c", [line for role, img in icons.items() for line in image_c(role, img)])
-    # The art is rotated clockwise, so its top points to the sig and bat canvas.
-    write_c("art_data.c", [line for role, img in art.items() for line in image_c(role, img.rotate(-90, expand=True))])
+    write_c("art_data.c", [line for role, frames in art.items() for line in art_c(role, frames)])
     write_header(fonts, icons, art)
 
     DOCS.mkdir(exist_ok=True)
-    preview_peripheral(art["peripheral_art"], fonts["screen_font"], icons)
+    preview_peripheral(art["peripheral_art"][0][0], fonts["screen_font"], icons)
     preview_central(fonts["screen_font"], icons)
     for role, font in fonts.items():
         if font.empty:
