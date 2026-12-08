@@ -115,12 +115,10 @@ def c_bytes(text: str) -> list[int]:
 
 
 class Font:
-    """An LVGL font parsed from its C source. Characters that it does not hold
-    come from `fallback`, placed on this font's baseline, as LVGL does."""
+    """An LVGL font parsed from the C source that tools/gen_font.py writes."""
 
-    def __init__(self, path: Path, fallback: "Font | None" = None) -> None:
+    def __init__(self, path: Path) -> None:
         src = path.read_text()
-        self.fallback = fallback
         start = src.index("glyph_bitmap[] = {")
         self.bitmap = c_bytes(src[start : src.index("};", start)])
         start = src.index("glyph_dsc[] = {")
@@ -135,35 +133,21 @@ class Font:
 
     @staticmethod
     def parse_cmaps(src: str) -> dict[int, int]:
-        """Code point -> glyph id, from FORMAT0_TINY and SPARSE_TINY maps."""
-        cmap: dict[int, int] = {}
-        entries = re.findall(
-            r"\.range_start = (\d+|'.'),\s*\.range_length = (\d+),\s*"
-            r"\.glyph_id_start = (\d+),\s*\.unicode_list = (\w+),",
-            src,
-        )
-        for start_s, length_s, gid_s, ulist in entries:
-            start = ord(start_s[1]) if start_s.startswith("'") else int(start_s)
-            length, gid = int(length_s), int(gid_s)
-            if ulist == "NULL":
-                offsets = list(range(length))
-            else:
-                begin = src.index(f"{ulist}[] = {{") + len(ulist) + 6
-                offsets = [int(v, 0) for v in re.findall(r"0x[0-9a-fA-F]+|\d+", src[begin : src.index("}", begin)])]
-            for k, ofs in enumerate(offsets):
-                cmap.setdefault(start + ofs, gid + k)
-        return cmap
+        """Code point -> glyph id, from the one SPARSE_TINY map."""
+        start = int(re.findall(r"\.range_start = (\d+)", src)[0])
+        gid = int(re.findall(r"\.glyph_id_start = (\d+)", src)[0])
+        begin = src.index("unicode_list[] = {") + len("unicode_list[] = {")
+        offsets = [int(v) for v in re.findall(r"\d+", src[begin : src.index("}", begin)])]
+        return {start + ofs: gid + k for k, ofs in enumerate(offsets)}
 
-    def glyph(self, ch: str) -> tuple["Font", dict[str, int]]:
+    def glyph(self, ch: str) -> dict[str, int]:
         gid = self.cmap.get(ord(ch))
-        if gid is not None:
-            return self, self.glyphs[gid]
-        if self.fallback is None:
+        if gid is None:
             raise SystemExit(f"no glyph for {ch!r}")
-        return self.fallback.glyph(ch)
+        return self.glyphs[gid]
 
     def width(self, text: str) -> int:
-        return sum(self.glyph(c)[1]["adv_w"] // 16 for c in text)
+        return sum(self.glyph(c)["adv_w"] // 16 for c in text)
 
     def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left") -> None:
         area_w = max_w + 1
@@ -171,13 +155,13 @@ class Font:
         x = {"left": x1, "center": x1 + (area_w - line_w) // 2, "right": x1 + area_w - line_w}[align]
         px = img.load()
         for ch in text:
-            font, g = self.glyph(ch)
+            g = self.glyph(ch)
             gx = x + g["ofs_x"]
             gy = y + (self.line_height - self.base_line) - g["box_h"] - g["ofs_y"]
             bit = g["bitmap_index"] * 8
             for row in range(g["box_h"]):
                 for col in range(g["box_w"]):
-                    if (font.bitmap[bit // 8] >> (7 - bit % 8)) & 1:
+                    if (self.bitmap[bit // 8] >> (7 - bit % 8)) & 1:
                         if 0 <= gx + col < img.width and 0 <= gy + row < img.height:
                             px[gx + col, gy + row] = 1
                     bit += 1
@@ -215,11 +199,11 @@ def paste_icon(screen: Image.Image, icon: Image.Image, x: int, y: int) -> None:
 
 
 def draw_top(screen: Image.Image, font: Font, icons: dict[str, Image.Image]) -> None:
-    font.draw(screen, 0, 1, 25, "sig")
+    font.draw(screen, 0, 0, 25, "sig")
     ImageDraw.Draw(screen).rectangle([43, 0, 66, 14], fill=1)
     paste_icon(screen, icons["bt"], 49, 0)
-    font.draw(screen, 0, 19, 25, "bat")
-    font.draw(screen, 26, 19, 42, "87%", align="right")
+    font.draw(screen, 0, 18, 25, "bat")
+    font.draw(screen, 26, 18, 42, "87%", align="right")
 
 
 def show(screen: Image.Image, scale: int = 4) -> Image.Image:
@@ -243,12 +227,12 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     d = ImageDraw.Draw(screen)
     draw_top(screen, font, icons)
     # Middle canvas starts at row 44: key name, WPM grid, chart and value.
-    font.draw(screen, 0, 44 + 4, 68, "g+c", align="center")
+    font.draw(screen, 0, 44 + 3, 68, "g+c", align="center")
     paste_icon(screen, icons["grid"], 0, 65)
     wpm = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
     d.line([(round(i * 7.4), 97 - v * 32 // 100) for i, v in enumerate(wpm)], fill=1, width=2)
-    font.draw(screen, 0, 101, 25, "wpm")
-    font.draw(screen, 26, 101, 42, "42", align="right")
+    font.draw(screen, 0, 100, 25, "wpm")
+    font.draw(screen, 26, 100, 42, "42", align="right")
     # Bottom canvas: profile eyes and layer name.
     # Same placement as widgets/profile.c.
     eye_w, eye_h = icons["eye_open"].size
@@ -257,7 +241,7 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     for i in range(PROFILE_COUNT):
         eye = icons["eye_open" if i == 0 else "eye_closed"]
         paste_icon(screen, eye, x0 + i * spacing, PROFILE_ROW - eye_h // 2)
-    font.draw(screen, 0, 146, 68, "colemak", align="center")
+    font.draw(screen, 0, 145, 68, "colemak", align="center")
     show(screen).save(DOCS / "central.png")
 
 
@@ -333,7 +317,7 @@ def main() -> None:
     (ASSETS / "eldritch.h").write_text(to_h(art, art_y))
 
     DOCS.mkdir(exist_ok=True)
-    font = Font(ASSETS / "gothic_lower.c", fallback=Font(ASSETS / "pixel_operator_mono.c"))
+    font = Font(ASSETS / "gothic_lower.c")
     icons = load_icons(ASSETS / "images.c") | load_icons(ASSETS / "profile_eyes.c")
     preview_peripheral(art, art_y, font, icons)
     preview_central(font, icons)

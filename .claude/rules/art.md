@@ -23,17 +23,17 @@ paths:
   `assets/profile_eyes.c`, `docs/peripheral.png` and `docs/central.png`. Do
   not edit these files by hand. Run `uv run --with pillow tools/gen_art.py`
   and commit the source and the output together.
-- `art/font.png` is the source of the gothic font. It is 68 x 128 px: a to z,
-  0 to 9, then `%` (`CHARS` in `gen_font.py`) in cells of 13 x 16 px, 5 cells
-  for each row, with the baseline under row 10 of a cell. An empty cell
-  leaves its character to the fallback font. The font has one sparse
-  character map, so a new character needs only a cell and an entry in
-  `CHARS`.
+- `art/font.png` is the source of the screen font (Alkhemikal by jeti,
+  CC BY 4.0). It is 80 x 323 px: the characters of `CHARS` in `gen_font.py`
+  (all of printable ASCII but the space) in cells of 16 x 17 px, 5 cells for
+  each row, with the baseline under row 11 of a cell. The space has no cell
+  (`SPACE_ADV`). The font has no fallback, so an empty cell leaves its
+  character off the screen. The font has one sparse character map, so a new
+  character needs only a cell and an entry in `CHARS`.
   `tools/gen_font.py` writes `assets/gothic_lower.c`. Run
   `uv run --with pillow tools/gen_font.py`, then `gen_art.py`, and commit the
   sheet and both outputs together.
-- The previews use the real fonts (`assets/gothic_lower.c` with its fallback
-  `assets/pixel_operator_mono.c`) and icons (`assets/images.c` and
+- The previews use the real font (`assets/gothic_lower.c`) and icons (`assets/images.c` and
   `assets/profile_eyes.c`), which the script parses from the C sources.
   After a change to a font, the icons or the layout of the top canvas, run
   the script so the README images stay correct. If you change the layout

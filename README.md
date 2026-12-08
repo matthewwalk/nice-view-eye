@@ -29,8 +29,8 @@ The peripheral half shows signal, battery level and an eye with tentacles.
 | `s` | Shift, only when the shifted character is not shown |
 | `g` | GUI (Command, Windows or Super) |
 
-Names show in lowercase, so they use the gothic font. Shift alone shows the
-uppercase letter or the shifted symbol, for example `A` for Shift+A and `!`
+Names show in lowercase. Shift alone shows the uppercase letter or the
+shifted symbol, for example `A` for Shift+A and `!`
 for Shift+1.
 
 ## Usage
@@ -114,13 +114,14 @@ make art   # the same as: uv run --with pillow tools/gen_art.py
 
 ## Change the font
 
-The labels use a gothic font for a to z, 0 to 9 and `%`. Uppercase letters
-and other symbols come from Pixel Operator. The glyphs are in `art/font.png`,
-a 1-bit sheet of 68 x 128 px that you can edit in `tools/pixel_editor.html`.
-Each character has a cell of 13 x 16 px, 5 cells for each row, in the order
-a to z, 0 to 9, `%`. Draw each character from the left edge of its cell.
-Rows 0 to 10 of a cell are above the baseline, and rows 11 to 14 are for
-descenders. If a cell is empty, its character comes from Pixel Operator.
+All text uses Alkhemikal, a gothic pixel font, at its native 16 px size. The
+glyphs are in `art/font.png`, a 1-bit sheet of 80 x 323 px that you can edit
+in `tools/pixel_editor.html`. It has all of printable ASCII. Each character
+has a cell of 16 x 17 px, 5 cells for each row, in the order of `CHARS` in
+`tools/gen_font.py`. Draw each character from the left edge of its cell. Rows
+0 to 11 of a cell are above the baseline, and rows 12 to 15 are for
+descenders. The space has no cell. If a cell is empty, the screen does not
+show its character.
 
 After you change the sheet, generate the font and the previews:
 
@@ -133,8 +134,6 @@ make font  # runs tools/gen_font.py, then tools/gen_art.py
 - [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
   Schmidt-Voigt, MIT license. This module keeps its layout and most of its
   widgets.
-- [Pixel Operator](https://www.dafont.com/pixel-operator.font) font by Jayvee
-  Enaguas, CC0.
-- [Pixel Gothic](https://www.fontriver.com/font/pixel_gothic/) font by Kajetan
-  Andrzejak, listed as free. The lowercase letters in `art/font.png` come from
-  it.
+- [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
+  `art/font.png` come from it.

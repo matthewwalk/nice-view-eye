@@ -49,8 +49,7 @@ paths:
 
 ## Style
 
-- Format with `.clang-format`. Do not format `assets/pixel_operator_mono.c`
-  (`lv_font_conv` output, and its header records the command) or
-  `assets/gothic_lower.c` (`tools/gen_font.py` output).
+- Format with `.clang-format`. Do not format `assets/gothic_lower.c`
+  (`tools/gen_font.py` output).
 - Keep the file layout of nice-view-gem (one file per widget, `draw_*_status`
   as the entry point), so later upstream fixes are easy to compare.

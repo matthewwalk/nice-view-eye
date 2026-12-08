@@ -14,4 +14,4 @@ font:
 
 # Format the C sources (needs clang-format).
 format:
-	find boards -name '*.[ch]' ! -name pixel_operator_mono.c ! -name gothic_lower.c | xargs clang-format -i
+	find boards -name '*.[ch]' ! -name gothic_lower.c | xargs clang-format -i
