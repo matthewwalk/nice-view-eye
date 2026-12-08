@@ -227,7 +227,7 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     font.draw(screen, 26, 101, 42, "42", align="right")
     # Bottom canvas: profile eyes and layer name.
     for i in range(5):
-        paste_icon(screen, icons["eye_open" if i == 0 else "eye_closed"], 10 + i * 10, 128)
+        paste_icon(screen, icons["eye_open" if i == 0 else "eye_closed"], i * 14, 127)
     font.draw(screen, 0, 146, 68, "colemak", align="center")
     show(screen).save(DOCS / "central.png")
 

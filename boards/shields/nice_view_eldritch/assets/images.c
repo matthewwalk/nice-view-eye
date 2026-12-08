@@ -174,7 +174,7 @@ const lv_img_dsc_t grid = {
     .data = grid_map,
 };
 
-/* Profile eyes, 7x5: open for the active profile, closed for the others. */
+/* Profile eyes, 11x7: open for the active profile, closed for the others. */
 const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t eye_open_map[] = {
 #if CONFIG_NICE_VIEW_WIDGET_INVERTED
     0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
@@ -184,14 +184,14 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t eye_open_map[] = {
     0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
 #endif
 
-    0x38, 0x54, 0x92, 0x54, 0x38,
+    0x1f, 0x00, 0x64, 0xc0, 0x8e, 0x20, 0x8e, 0x20, 0x8e, 0x20, 0x64, 0xc0, 0x1f, 0x00,
 };
 
 const lv_img_dsc_t eye_open = {
     .header.cf = LV_COLOR_FORMAT_I1,
-    .header.w = 7,
-    .header.h = 5,
-    .data_size = 13,
+    .header.w = 11,
+    .header.h = 7,
+    .data_size = 22,
     .data = eye_open_map,
 };
 
@@ -204,13 +204,13 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t eye_closed_map[] =
     0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
 #endif
 
-    0x00, 0x00, 0x82, 0x7c, 0x28,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x20, 0x60, 0xc0, 0x1f, 0x00, 0x24, 0x80,
 };
 
 const lv_img_dsc_t eye_closed = {
     .header.cf = LV_COLOR_FORMAT_I1,
-    .header.w = 7,
-    .header.h = 5,
-    .data_size = 13,
+    .header.w = 11,
+    .header.h = 7,
+    .data_size = 22,
     .data = eye_closed_map,
 };
