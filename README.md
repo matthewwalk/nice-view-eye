@@ -1,3 +1,5 @@
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mattwalk)
+
 # nice!view eye
 
 A ZMK custom status screen for the nice!view. It is based on
