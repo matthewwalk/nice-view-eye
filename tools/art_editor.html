@@ -67,13 +67,14 @@
   #stage {
     flex: 1;
     display: flex;
-    align-items: center;
-    justify-content: center;
     min-width: 0;
-    overflow: hidden;
+    overflow: auto;
+    scrollbar-color: #55555e transparent;
   }
-  #editor { cursor: crosshair; touch-action: none; }
-  aside { display: flex; flex-direction: column; gap: 10px; width: 230px; }
+  /* margin: auto centers a small canvas and lets a large one scroll fully. */
+  #editor { margin: auto; flex-shrink: 0; cursor: crosshair; touch-action: none; }
+  #zoomLevel { min-width: 56px; text-align: center; color: var(--mute); }
+  aside { display: flex; flex-direction: column; gap: 10px; width: 230px; overflow-y: auto; }
   aside h2 { font-size: 12px; font-weight: normal; color: var(--mute); margin: 0; }
   .previews { display: flex; gap: 12px; align-items: flex-start; }
   canvas.px { image-rendering: pixelated; display: block; }
@@ -113,6 +114,11 @@
   <span class="sep"></span>
   <button id="onion" class="on" title="Show the previous frame (O)">Onion</button>
   <button id="grid" class="on" title="Show the grid (G)">Grid</button>
+  <span class="sep"></span>
+  <button id="zoomOut" title="Zoom out (-)">-</button>
+  <span id="zoomLevel"></span>
+  <button id="zoomIn" title="Zoom in (+)">+</button>
+  <button id="zoomFit" title="Fit the canvas to the window (0)">Fit</button>
   <span id="status"></span>
   <input id="fileInput" type="file" accept="image/png" hidden>
 </header>
@@ -132,7 +138,8 @@
     <div class="help">
       <kbd>Left drag</kbd> draws with the tool. <kbd>Right drag</kbd> uses the other tool.<br>
       <kbd>Left</kbd>/<kbd>Right</kbd> select a frame. <kbd>Shift</kbd> with them moves the frame.<br>
-      <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.
+      <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.<br>
+      <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.
     </div>
   </aside>
 </main>
@@ -159,6 +166,7 @@ const state = {
   fileName: "eye.png",
   dirty: false,
   scale: 4,
+  zoom: null,        // null = fit to the window, else a fixed scale
   hover: null,
   stroke: null,
   playTimer: null,
@@ -257,6 +265,9 @@ function updateChrome() {
   $("del").disabled = n === 1;
   $("left").disabled = state.cur === 0;
   $("right").disabled = state.cur === n - 1;
+  $("zoomLevel").textContent = `${state.scale}x${state.zoom === null ? " fit" : ""}`;
+  $("zoomOut").disabled = state.scale <= ZOOMS[0];
+  $("zoomIn").disabled = state.scale >= ZOOMS[ZOOMS.length - 1];
   const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
   $("status").textContent = `${where}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
   document.title = `${state.dirty ? "* " : ""}${state.fileName} - eldritch art editor`;
@@ -268,16 +279,63 @@ function renderAll() {
   updateChrome();
 }
 
-function fit() {
+// --- Zoom ------------------------------------------------------------------
+
+const ZOOMS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32];
+
+function fitScale() {
   const stage = $("stage");
-  const s = Math.max(1, Math.floor(Math.min(stage.clientWidth / W, stage.clientHeight / H)));
+  return Math.max(1, Math.floor(Math.min(stage.clientWidth / W, stage.clientHeight / H)));
+}
+
+function fit() {
+  const s = state.zoom ?? fitScale();
   if (s !== state.scale || editor.width !== W * s) {
     state.scale = s;
     editor.width = W * s;
     editor.height = H * s;
   }
   renderEditor();
+  updateChrome();
 }
+
+// Keep the art pixel under `anchor` (a client point) in the same place.
+// Without an anchor, keep the center of the stage in place.
+function setZoom(zoom, anchor) {
+  const stage = $("stage");
+  const sr = stage.getBoundingClientRect();
+  const a = anchor ?? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
+  const r = editor.getBoundingClientRect();
+  const fx = (a.x - r.left) / state.scale;
+  const fy = (a.y - r.top) / state.scale;
+  state.zoom = zoom;
+  fit();
+  const r2 = editor.getBoundingClientRect();
+  stage.scrollLeft += r2.left + fx * state.scale - a.x;
+  stage.scrollTop += r2.top + fy * state.scale - a.y;
+}
+
+function zoomStep(dir, anchor) {
+  const s = state.scale;
+  const next = dir > 0 ? ZOOMS.find((z) => z > s) : ZOOMS.findLast((z) => z < s);
+  if (next) setZoom(next, anchor);
+}
+
+function zoomFit() {
+  state.zoom = null;
+  fit();
+}
+
+// Ctrl or Cmd with the wheel zooms. A trackpad pinch sends the same events.
+let wheelSum = 0;
+$("stage").addEventListener("wheel", (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  if (Math.abs(wheelSum) < 40) return;
+  zoomStep(wheelSum < 0 ? 1 : -1, { x: e.clientX, y: e.clientY });
+  wheelSum = 0;
+}, { passive: false });
 
 // --- Edit history ----------------------------------------------------------
 
@@ -595,6 +653,9 @@ $("del").onclick = deleteFrame;
 $("onion").onclick = () => toggle("onion");
 $("grid").onclick = () => toggle("grid");
 $("play").onclick = togglePlay;
+$("zoomIn").onclick = () => zoomStep(1);
+$("zoomOut").onclick = () => zoomStep(-1);
+$("zoomFit").onclick = zoomFit;
 // A focused button would also take Space and the arrow keys.
 document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.blur()));
 
@@ -616,6 +677,9 @@ document.addEventListener("keydown", (e) => {
   else if (k === "n") addFrame(true);
   else if (k === "o") toggle("onion");
   else if (k === "g") toggle("grid");
+  else if (k === "+" || k === "=") zoomStep(1);
+  else if (k === "-") zoomStep(-1);
+  else if (k === "0") zoomFit();
   else return;
   e.preventDefault();
 });
