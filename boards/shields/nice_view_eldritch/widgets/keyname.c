@@ -19,60 +19,60 @@ static const char punct_shifted[] = "_+{}|~:\"~<>?";
 
 static const char *keyboard_name(uint32_t id) {
     switch (id) {
-    case 0x28: return "ENTER";
-    case 0x29: return "ESC";
-    case 0x2A: return "BSPC";
-    case 0x2B: return "TAB";
-    case 0x2C: return "SPACE";
-    case 0x39: return "CAPS";
-    case 0x46: return "PSCR";
-    case 0x47: return "SCRLK";
-    case 0x48: return "PAUSE";
-    case 0x49: return "INS";
-    case 0x4A: return "HOME";
-    case 0x4B: return "PGUP";
-    case 0x4C: return "DEL";
-    case 0x4D: return "END";
-    case 0x4E: return "PGDN";
-    case 0x4F: return "RIGHT";
-    case 0x50: return "LEFT";
-    case 0x51: return "DOWN";
-    case 0x52: return "UP";
-    case 0x53: return "NUMLK";
-    case 0x54: return "KP/";
-    case 0x55: return "KP*";
-    case 0x56: return "KP-";
-    case 0x57: return "KP+";
-    case 0x58: return "KPENT";
-    case 0x63: return "KP.";
-    case 0x65: return "MENU";
-    case 0x7F: return "MUTE";
-    case 0x80: return "VOL+";
-    case 0x81: return "VOL-";
+    case 0x28: return "enter";
+    case 0x29: return "esc";
+    case 0x2A: return "bspc";
+    case 0x2B: return "tab";
+    case 0x2C: return "space";
+    case 0x39: return "caps";
+    case 0x46: return "pscr";
+    case 0x47: return "scrlk";
+    case 0x48: return "pause";
+    case 0x49: return "ins";
+    case 0x4A: return "home";
+    case 0x4B: return "pgup";
+    case 0x4C: return "del";
+    case 0x4D: return "end";
+    case 0x4E: return "pgdn";
+    case 0x4F: return "right";
+    case 0x50: return "left";
+    case 0x51: return "down";
+    case 0x52: return "up";
+    case 0x53: return "numlk";
+    case 0x54: return "kp/";
+    case 0x55: return "kp*";
+    case 0x56: return "kp-";
+    case 0x57: return "kp+";
+    case 0x58: return "kpent";
+    case 0x63: return "kp.";
+    case 0x65: return "menu";
+    case 0x7F: return "mute";
+    case 0x80: return "vol+";
+    case 0x81: return "vol-";
     case 0xE0:
-    case 0xE4: return "CTRL";
+    case 0xE4: return "ctrl";
     case 0xE1:
-    case 0xE5: return "SHIFT";
+    case 0xE5: return "shift";
     case 0xE2:
-    case 0xE6: return "ALT";
+    case 0xE6: return "alt";
     case 0xE3:
-    case 0xE7: return "GUI";
+    case 0xE7: return "gui";
     default: return NULL;
     }
 }
 
 static const char *consumer_name(uint32_t id) {
     switch (id) {
-    case 0x6F: return "BRI+";
-    case 0x70: return "BRI-";
-    case 0xB5: return "NEXT";
-    case 0xB6: return "PREV";
-    case 0xB7: return "STOP";
-    case 0xB8: return "EJECT";
-    case 0xCD: return "PLAY";
-    case 0xE2: return "MUTE";
-    case 0xE9: return "VOL+";
-    case 0xEA: return "VOL-";
+    case 0x6F: return "bri+";
+    case 0x70: return "bri-";
+    case 0xB5: return "next";
+    case 0xB6: return "prev";
+    case 0xB7: return "stop";
+    case 0xB8: return "eject";
+    case 0xCD: return "play";
+    case 0xE2: return "mute";
+    case 0xE9: return "vol+";
+    case 0xEA: return "vol-";
     default: return NULL;
     }
 }
@@ -83,10 +83,11 @@ static bool keyboard_base(char *base, size_t len, uint32_t id, uint8_t mods) {
     const char *name;
 
     if (id >= 0x04 && id <= 0x1D) {
-        /* Letters: lowercase alone, uppercase with any modifier. */
-        char c = (mods ? 'A' : 'a') + (id - 0x04);
+        /* Letters: uppercase with shift as the only modifier, else lowercase. */
+        bool shift_only = shift && (mods & ~MODS_SHIFT) == 0;
+        char c = (shift_only ? 'A' : 'a') + (id - 0x04);
         snprintf(base, len, "%c", c);
-        return shift && (mods & ~MODS_SHIFT) == 0;
+        return shift_only;
     }
     if (id >= 0x1E && id <= 0x27) {
         snprintf(base, len, "%c", (shift ? digits_shifted : digits)[id - 0x1E]);
@@ -97,22 +98,22 @@ static bool keyboard_base(char *base, size_t len, uint32_t id, uint8_t mods) {
         return shift;
     }
     if (id >= 0x3A && id <= 0x45) {
-        snprintf(base, len, "F%d", (int)(id - 0x3A + 1));
+        snprintf(base, len, "f%d", (int)(id - 0x3A + 1));
         return false;
     }
     if (id >= 0x68 && id <= 0x73) {
-        snprintf(base, len, "F%d", (int)(id - 0x68 + 13));
+        snprintf(base, len, "f%d", (int)(id - 0x68 + 13));
         return false;
     }
     if (id >= 0x59 && id <= 0x62) {
-        snprintf(base, len, "KP%c", digits[id - 0x59]);
+        snprintf(base, len, "kp%c", digits[id - 0x59]);
         return false;
     }
     name = keyboard_name(id);
     if (name != NULL) {
         snprintf(base, len, "%s", name);
     } else {
-        snprintf(base, len, "K%02X", (unsigned int)id);
+        snprintf(base, len, "k%02x", (unsigned int)id);
     }
     return false;
 }
@@ -134,25 +135,25 @@ void key_label_from_usage(char *buf, size_t len, uint16_t page, uint32_t id, uin
         if (name != NULL) {
             snprintf(base, sizeof(base), "%s", name);
         } else {
-            snprintf(base, sizeof(base), "C%03X", (unsigned int)id);
+            snprintf(base, sizeof(base), "c%03x", (unsigned int)id);
         }
     } else {
-        snprintf(base, sizeof(base), "%X:%X", page, (unsigned int)id);
+        snprintf(base, sizeof(base), "%x:%x", page, (unsigned int)id);
     }
 
     char prefix[6] = {};
     int n = 0;
     if (mods & MODS_CTRL) {
-        prefix[n++] = 'C';
+        prefix[n++] = 'c';
     }
     if (mods & MODS_ALT) {
-        prefix[n++] = 'A';
+        prefix[n++] = 'a';
     }
     if ((mods & MODS_SHIFT) && !shift_in_base) {
-        prefix[n++] = 'S';
+        prefix[n++] = 's';
     }
     if (mods & MODS_GUI) {
-        prefix[n++] = 'G';
+        prefix[n++] = 'g';
     }
 
     if (n > 0) {

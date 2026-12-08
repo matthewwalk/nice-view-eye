@@ -13,7 +13,7 @@ Schmidt-Voigt.
 The central half (usually the left) shows:
 
 - Signal (USB or Bluetooth) and battery level.
-- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `ENTER`, `VOL+`, `G+C` (GUI and C).
+- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `enter`, `vol+`, `g+c` (GUI and C).
 - The WPM chart and the WPM value.
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.
@@ -24,13 +24,14 @@ The peripheral half shows signal, battery level and an eye with tentacles.
 
 | Prefix | Modifier |
 | --- | --- |
-| `C` | Control |
-| `A` | Alt or Option |
-| `S` | Shift, only when the shifted character is not shown |
-| `G` | GUI (Command, Windows or Super) |
+| `c` | Control |
+| `a` | Alt or Option |
+| `s` | Shift, only when the shifted character is not shown |
+| `g` | GUI (Command, Windows or Super) |
 
-Letters show in lowercase when you press them alone. Shift shows the uppercase
-letter or the shifted symbol, for example `!` for Shift+1.
+Names show in lowercase, so they use the gothic font. Shift alone shows the
+uppercase letter or the shifted symbol, for example `A` for Shift+A and `!`
+for Shift+1.
 
 ## Usage
 
