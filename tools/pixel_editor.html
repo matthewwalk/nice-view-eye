@@ -6,9 +6,11 @@
 <!--
   1-bit pixel editor with animation frames. Open this file in a browser.
 
-  The file format is a horizontal strip of frames: each frame is W x H px
-  (set below), white = lit pixel, black = background. A strip with one
-  frame is a plain W x H image.
+  The file format is a horizontal strip of frames: each frame is W x H px,
+  white = lit pixel, black = background. A strip with one frame is a plain
+  W x H image. Set W and H in the toolbar and click New for a blank canvas.
+  Open reads an image as frames when it is H px tall and a multiple of W px
+  wide, else as one frame at its own size.
 
   In Chrome and Edge, Save writes back to the file that you opened. Other
   browsers download the PNG.
@@ -97,6 +99,10 @@
 </head>
 <body>
 <header>
+  <input id="sizeW" type="number" min="1" max="512" value="68" title="Canvas width">
+  <span>x</span>
+  <input id="sizeH" type="number" min="1" max="512" value="126" title="Canvas height">
+  <button id="new" title="A blank canvas of this size">New</button>
   <button id="open" title="Open a PNG (Cmd+O)">Open</button>
   <button id="save" title="Save (Cmd+S)">Save</button>
   <button id="saveAs" title="Save as (Shift+Cmd+S)">Save as</button>
@@ -149,7 +155,7 @@
 <footer id="frames"></footer>
 
 <script>
-const W = 68, H = 126;          // the canvas size: change it for another display
+let W = 68, H = 126;            // the canvas size, from the toolbar or the opened image
 const LIT = [230, 230, 230];   // a lit pixel shows light, as on a memory LCD
 const DARK = [15, 15, 15];
 const ONION = [52, 78, 112];
@@ -244,6 +250,11 @@ function renderPreview(frame) {
   paint($("prev2").getContext("2d"), frame, null);
 }
 
+// Thumbnails are at least about 60 px tall, in whole steps of the canvas size.
+function thumbScale() {
+  return Math.max(1, Math.min(8, Math.floor(126 / H)));
+}
+
 function rebuildThumbs() {
   const strip = $("frames");
   strip.replaceChildren();
@@ -254,6 +265,8 @@ function rebuildThumbs() {
     c.className = "px";
     c.width = W;
     c.height = H;
+    c.style.width = `${W * thumbScale()}px`;
+    c.style.height = `${H * thumbScale()}px`;
     paint(c.getContext("2d"), frame, null);
     const label = document.createElement("span");
     label.textContent = k + 1;
@@ -686,23 +699,54 @@ function stripCanvas() {
   return c;
 }
 
-async function loadFile(file, handle) {
-  const bitmap = await createImageBitmap(file);
-  if (bitmap.width % W !== 0 || bitmap.height !== H) {
-    alert(`${file.name} is ${bitmap.width} x ${bitmap.height} px. It must be ${H} px tall and a multiple of ${W} px wide.`);
-    return;
+function setSize(w, h) {
+  W = w;
+  H = h;
+  buffer.width = W;
+  buffer.height = H;
+  for (const [id, k] of [["prev1", 1], ["prev2", 2]]) {
+    const c = $(id);
+    c.width = W;
+    c.height = H;
+    c.style.width = `${W * k}px`;
+    c.style.height = `${H * k}px`;
   }
+  $("sizeW").value = W;
+  $("sizeH").value = H;
+  editor.width = 0;  // fit() sets the editor size again
+  fit();
+}
+
+function resetDocument(frames, name, handle) {
   if (state.playTimer !== null) stopPlay();
-  state.frames = framesFromImage(bitmap);
+  state.frames = frames;
   state.sel = null;
   state.cur = 0;
   state.undo = [];
   state.redo = [];
-  state.fileHandle = handle ?? null;
-  state.fileName = file.name;
+  state.fileHandle = handle;
+  state.fileName = name;
   state.dirty = false;
   rebuildThumbs();
   renderAll();
+}
+
+function newCanvas() {
+  const w = Math.round(Number($("sizeW").value));
+  const h = Math.round(Number($("sizeH").value));
+  if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
+    alert("The canvas size must be from 1 to 512 px on each side.");
+    return;
+  }
+  if (state.dirty && !confirm("Discard the unsaved changes?")) return;
+  setSize(w, h);
+  resetDocument([new Uint8Array(W * H)], "untitled.png", null);
+}
+
+async function loadFile(file, handle) {
+  const bitmap = await createImageBitmap(file);
+  if (bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
+  resetDocument(framesFromImage(bitmap), file.name, handle ?? null);
 }
 
 async function openFile() {
@@ -765,6 +809,7 @@ function setTool(tool) {
 }
 function toggle(key) { state[key] = !state[key]; renderAll(); }
 
+$("new").onclick = newCanvas;
 $("open").onclick = openFile;
 $("save").onclick = () => save(false);
 $("saveAs").onclick = () => save(true);

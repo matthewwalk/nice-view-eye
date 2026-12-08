@@ -88,14 +88,22 @@ The art is `art/eye.png`. It is a 1-bit image, 68 px wide and at most 126 px
 tall, drawn as it looks on the display: white is a lit pixel and black is the
 background.
 
-To draw it, open `tools/pixel_editor.html` in a browser. The editor has a fixed
-68 x 126 canvas, a pen and an eraser, a selection that you can move (to center
-the art, select all and nudge it with the arrow keys), zoom, frames with onion
-skin, and a 1x preview that plays the frames. It saves all frames side by side
-in one PNG strip, 68 px for each frame. In Chrome and Edge, Save writes back to
-the file that you opened. Other browsers download the PNG.
+The Bluetooth profile eyes are `art/bt_indicator_eye_open.png` (the active
+profile) and `art/bt_indicator_eye_closed.png` (the other profiles). They are
+1-bit and must be the same size. Five eyes with 3 px between them must fit in
+68 px, so an eye is at most 11 px wide. The row of eyes stays centered when
+you change the size.
 
-`tools/gen_art.py` converts the art to an LVGL image in
+To draw them, open `tools/pixel_editor.html` in a browser. The editor has a
+pen and an eraser, a selection that you can move (to center the art, select
+all and nudge it with the arrow keys), zoom, frames with onion skin, and a 1x
+preview that plays the frames. Set the width and height in the toolbar and
+click New for a blank canvas. Open takes the size of the image that you open.
+The editor saves all frames side by side in one PNG strip. In Chrome and
+Edge, Save writes back to the file that you opened. Other browsers download
+the PNG.
+
+`tools/gen_art.py` converts the art and the eyes to LVGL images in
 `boards/shields/nice_view_eldritch/assets/`. It also writes previews of both
 displays to `docs/`, drawn with the module's own font and icons. Run it after
 you change the art:
