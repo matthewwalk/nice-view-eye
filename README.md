@@ -20,7 +20,7 @@ The central half (usually the left) shows:
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.
 
-The peripheral half shows signal, battery level and an eye with tentacles.
+The peripheral half shows signal, battery level and an eye.
 
 ### Key name prefixes
 
