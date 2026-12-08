@@ -39,8 +39,8 @@ static void draw_ble_connected(lv_obj_t *canvas) {
 
 void draw_output_status(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &pixel_operator_mono, LV_TEXT_ALIGN_LEFT);
-    canvas_draw_text(canvas, 0, 1, 25, &label_dsc, "SIG");
+    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &gothic_lower, LV_TEXT_ALIGN_LEFT);
+    canvas_draw_text(canvas, 0, 1, 25, &label_dsc, "sig");
 
     lv_draw_rect_dsc_t rect_white_dsc;
     init_rect_dsc(&rect_white_dsc, LVGL_FOREGROUND);

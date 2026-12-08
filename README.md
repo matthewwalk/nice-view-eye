@@ -13,7 +13,7 @@ Schmidt-Voigt.
 The central half (usually the left) shows:
 
 - Signal (USB or Bluetooth) and battery level.
-- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `ENTER`, `VOL+`, `G+C` (GUI and C).
+- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `enter`, `vol+`, `g+c` (GUI and C).
 - The WPM chart and the WPM value.
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.
@@ -24,13 +24,14 @@ The peripheral half shows signal, battery level and an eye with tentacles.
 
 | Prefix | Modifier |
 | --- | --- |
-| `C` | Control |
-| `A` | Alt or Option |
-| `S` | Shift, only when the shifted character is not shown |
-| `G` | GUI (Command, Windows or Super) |
+| `c` | Control |
+| `a` | Alt or Option |
+| `s` | Shift, only when the shifted character is not shown |
+| `g` | GUI (Command, Windows or Super) |
 
-Letters show in lowercase when you press them alone. Shift shows the uppercase
-letter or the shifted symbol, for example `!` for Shift+1.
+Names show in lowercase, so they use the gothic font. Shift alone shows the
+uppercase letter or the shifted symbol, for example `A` for Shift+A and `!`
+for Shift+1.
 
 ## Usage
 
@@ -103,6 +104,22 @@ you change the art:
 uv run --with pillow tools/gen_art.py
 ```
 
+## Change the font
+
+The labels use a gothic font for a to z. Uppercase letters, digits and
+symbols come from Pixel Operator. The glyphs are in `art/font.png`, a 1-bit
+sheet that you can edit in `tools/pixel_editor.html`. Each letter has a cell
+of 13 x 16 px, 5 cells for each row, in the order a to z. Draw each letter
+from the left edge of its cell. Rows 0 to 10 of a cell are above the
+baseline, and rows 11 to 14 are for descenders.
+
+After you change the sheet, generate the font and the previews:
+
+```sh
+uv run --with pillow tools/gen_font.py
+uv run --with pillow tools/gen_art.py
+```
+
 ## Credits
 
 - [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
@@ -110,3 +127,6 @@ uv run --with pillow tools/gen_art.py
   widgets.
 - [Pixel Operator](https://www.dafont.com/pixel-operator.font) font by Jayvee
   Enaguas, CC0.
+- [Pixel Gothic](https://www.fontriver.com/font/pixel_gothic/) font by Kajetan
+  Andrzejak, listed as free. The lowercase letters in `art/font.png` come from
+  it.
