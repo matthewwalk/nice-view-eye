@@ -163,19 +163,8 @@ void key_label_from_usage(char *buf, size_t len, uint16_t page, uint32_t id, uin
 }
 
 void draw_key_status(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_line_dsc_t line_dsc;
-    init_line_dsc(&line_dsc, LVGL_FOREGROUND, 1);
-
-    /* A frame with cut corners, in the space where the gem had its WPM gauge. */
-    const int top = 1;
-    const int bottom = 19;
-    lv_point_t frame[] = {
-        {3, top},     {64, top},        {67, top + 3}, {67, bottom - 3}, {64, bottom},
-        {3, bottom}, {0, bottom - 3}, {0, top + 3},  {3, top},
-    };
-    canvas_draw_line(canvas, frame, ARRAY_SIZE(frame), &line_dsc);
-
+    /* Centered in the space where the gem had its WPM gauge. */
     lv_draw_label_dsc_t label_dsc;
     init_label_dsc(&label_dsc, LVGL_FOREGROUND, &pixel_operator_mono, LV_TEXT_ALIGN_CENTER);
-    canvas_draw_text(canvas, 0, top + 3, 68, &label_dsc, state->key_label);
+    canvas_draw_text(canvas, 0, 4, 68, &label_dsc, state->key_label);
 }

@@ -13,8 +13,7 @@ Schmidt-Voigt.
 The central half (usually the left) shows:
 
 - Signal (USB or Bluetooth) and battery level.
-- The name of the last key that you pressed, in a frame at the top of the WPM
-  area. Examples: `a`, `A`, `!`, `ENTER`, `VOL+`, `G+C` (GUI and C).
+- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `ENTER`, `VOL+`, `G+C` (GUI and C).
 - The WPM chart and the WPM value.
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.

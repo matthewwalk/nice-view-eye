@@ -206,12 +206,8 @@ def preview_central(font: Font, icons: dict[str, Image.Image]) -> None:
     screen = Image.new("1", (SCREEN_W, SCREEN_H), 0)
     d = ImageDraw.Draw(screen)
     draw_top(screen, font, icons)
-    # Middle canvas starts at row 44: key frame, WPM grid, chart and value.
-    top, bottom = 45, 63
-    frame = [(3, top), (64, top), (67, top + 3), (67, bottom - 3), (64, bottom), (3, bottom),
-             (0, bottom - 3), (0, top + 3), (3, top)]  # fmt: skip
-    d.line(frame, fill=1)
-    font.draw(screen, 0, top + 3, 68, "G+C", align="center")
+    # Middle canvas starts at row 44: key name, WPM grid, chart and value.
+    font.draw(screen, 0, 44 + 4, 68, "G+C", align="center")
     paste_icon(screen, icons["grid"], 0, 65)
     wpm = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
     d.line([(round(i * 7.4), 97 - v * 32 // 100) for i, v in enumerate(wpm)], fill=1, width=2)
