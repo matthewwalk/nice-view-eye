@@ -103,6 +103,7 @@
   <span class="sep"></span>
   <button id="pen" class="on" title="Pen (B)">Pen</button>
   <button id="eraser" title="Eraser (E)">Eraser</button>
+  <button id="select" title="Select and move (S)">Select</button>
   <button id="undo" title="Undo (Cmd+Z)">Undo</button>
   <button id="redo" title="Redo (Shift+Cmd+Z)">Redo</button>
   <span class="sep"></span>
@@ -139,6 +140,7 @@
       <kbd>Left drag</kbd> draws with the tool. <kbd>Right drag</kbd> uses the other tool.<br>
       <kbd>Left</kbd>/<kbd>Right</kbd> select a frame. <kbd>Shift</kbd> with them moves the frame.<br>
       <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.<br>
+      <kbd>S</kbd> select: drag to select, drag inside to move. <kbd>Arrows</kbd> nudge 1 px, with <kbd>Shift</kbd> 8 px. <kbd>Cmd+A</kbd> selects all, <kbd>Esc</kbd> ends the selection, <kbd>Delete</kbd> clears it.<br>
       <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.
     </div>
   </aside>
@@ -157,7 +159,9 @@ const UNDO_LIMIT = 200;
 const state = {
   frames: [new Uint8Array(W * H)],
   cur: 0,
-  value: 1,          // 1 = pen, 0 = eraser
+  tool: "pen",       // pen, eraser or select
+  sel: null,         // {x, y, w, h}; also base and float after the first move
+  drag: null,        // a select-tool drag: {move, start or last}
   onion: true,
   grid: true,
   undo: [],
@@ -217,6 +221,18 @@ function renderEditor() {
     ectx.moveTo(0, (H / 2) * s + 0.5); ectx.lineTo(W * s, (H / 2) * s + 0.5);
     ectx.stroke();
   }
+  if (state.sel) {
+    const { x, y, w, h } = state.sel;
+    ectx.lineWidth = 1;
+    ectx.setLineDash([4, 4]);
+    ectx.strokeStyle = "#000";
+    ectx.strokeRect(x * s + 0.5, y * s + 0.5, w * s - 1, h * s - 1);
+    ectx.lineDashOffset = 4;
+    ectx.strokeStyle = "#7aa2f7";
+    ectx.strokeRect(x * s + 0.5, y * s + 0.5, w * s - 1, h * s - 1);
+    ectx.setLineDash([]);
+    ectx.lineDashOffset = 0;
+  }
   if (state.hover) {
     ectx.strokeStyle = "#7aa2f7";
     ectx.strokeRect(state.hover.x * s + 0.5, state.hover.y * s + 0.5, s - 1, s - 1);
@@ -242,7 +258,7 @@ function rebuildThumbs() {
     const label = document.createElement("span");
     label.textContent = k + 1;
     box.append(c, label);
-    box.addEventListener("click", () => select(k));
+    box.addEventListener("click", () => selectFrame(k));
     strip.append(box);
   });
 }
@@ -254,8 +270,7 @@ function refreshCurrentThumb() {
 
 function updateChrome() {
   const n = state.frames.length;
-  $("pen").classList.toggle("on", state.value === 1);
-  $("eraser").classList.toggle("on", state.value === 0);
+  for (const tool of ["pen", "eraser", "select"]) $(tool).classList.toggle("on", state.tool === tool);
   $("onion").classList.toggle("on", state.onion);
   $("grid").classList.toggle("on", state.grid);
   $("play").classList.toggle("on", state.playTimer !== null);
@@ -269,7 +284,8 @@ function updateChrome() {
   $("zoomOut").disabled = state.scale <= ZOOMS[0];
   $("zoomIn").disabled = state.scale >= ZOOMS[ZOOMS.length - 1];
   const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
-  $("status").textContent = `${where}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
+  const sel = state.sel ? `sel ${state.sel.w}x${state.sel.h} at ${state.sel.x},${state.sel.y}   ` : "";
+  $("status").textContent = `${where}${sel}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
   document.title = `${state.dirty ? "* " : ""}${state.fileName} - eldritch art editor`;
 }
 
@@ -359,12 +375,14 @@ function restore(snap) {
 
 function undo() {
   if (!state.undo.length) return;
+  state.sel = null;
   state.redo.push(snapshot());
   restore(state.undo.pop());
 }
 
 function redo() {
   if (!state.redo.length) return;
+  state.sel = null;
   state.undo.push(snapshot());
   restore(state.redo.pop());
 }
@@ -404,16 +422,105 @@ function line(a, b) {
   }
 }
 
+// --- Selection -------------------------------------------------------------
+
+function inSel(c) {
+  const r = state.sel;
+  return r !== null && c.x >= r.x && c.y >= r.y && c.x < r.x + r.w && c.y < r.y + r.h;
+}
+
+function rectFrom(a, b) {
+  const clamp = (v, max) => Math.min(max - 1, Math.max(0, v));
+  const x1 = clamp(Math.min(a.x, b.x), W), x2 = clamp(Math.max(a.x, b.x), W);
+  const y1 = clamp(Math.min(a.y, b.y), H), y2 = clamp(Math.max(a.y, b.y), H);
+  return { x: x1, y: y1, w: x2 - x1 + 1, h: y2 - y1 + 1 };
+}
+
+// The first move lifts the pixels: `float` holds them and `base` is the frame
+// with background where they were. Each move draws the frame again from both,
+// so the frame always shows the result, and pixels moved off the canvas come
+// back while the selection is active. One selection is one undo step.
+function lift() {
+  const r = state.sel;
+  if (r.float) return;
+  pushUndo();
+  const frame = state.frames[state.cur];
+  r.float = new Uint8Array(r.w * r.h);
+  r.base = frame.slice();
+  for (let j = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++) {
+      const k = (r.y + j) * W + r.x + i;
+      r.float[j * r.w + i] = frame[k];
+      r.base[k] = 0;
+    }
+  }
+}
+
+function moveSel(dx, dy) {
+  if (!state.sel || (!dx && !dy)) return;
+  lift();
+  const r = state.sel;
+  r.x += dx;
+  r.y += dy;
+  const frame = state.frames[state.cur];
+  frame.set(r.base);
+  for (let j = 0; j < r.h; j++) {
+    for (let i = 0; i < r.w; i++) {
+      const x = r.x + i, y = r.y + j;
+      if (x >= 0 && y >= 0 && x < W && y < H) frame[y * W + x] = r.float[j * r.w + i];
+    }
+  }
+  state.dirty = true;
+  refreshCurrentThumb();
+  renderAll();
+}
+
+function clearSel() {
+  const r = state.sel;
+  if (!r) return;
+  pushUndo();
+  const frame = state.frames[state.cur];
+  for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++) {
+    for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) frame[y * W + x] = 0;
+  }
+  state.sel = null;
+  state.dirty = true;
+  refreshCurrentThumb();
+  renderAll();
+}
+
+function selectAll() {
+  state.tool = "select";
+  state.sel = { x: 0, y: 0, w: W, h: H };
+  renderAll();
+}
+
+function endSel() {
+  state.sel = null;
+  renderAll();
+}
+
 editor.addEventListener("contextmenu", (e) => e.preventDefault());
 
 editor.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 && e.button !== 2) return;
   e.preventDefault();
   editor.setPointerCapture(e.pointerId);
-  pushUndo();
-  const value = e.button === 2 ? 1 - state.value : state.value;
   const cell = cellAt(e);
-  state.stroke = { value, last: cell, changed: false };
+  if (state.tool === "select") {
+    if (e.button !== 0) return;
+    if (inSel(cell)) state.drag = { move: true, last: cell };
+    else {
+      state.sel = null;
+      state.drag = { move: false, start: cell };
+    }
+    renderAll();
+    return;
+  }
+  state.sel = null;
+  pushUndo();
+  const value = state.tool === "pen" ? 1 : 0;
+  state.stroke = { value: e.button === 2 ? 1 - value : value, last: cell, changed: false };
   plot(cell.x, cell.y);
   renderEditor();
   refreshCurrentThumb();
@@ -423,6 +530,14 @@ editor.addEventListener("pointermove", (e) => {
   const cell = cellAt(e);
   const inside = cell.x >= 0 && cell.y >= 0 && cell.x < W && cell.y < H;
   state.hover = inside ? cell : null;
+  if (state.drag?.move) {
+    moveSel(cell.x - state.drag.last.x, cell.y - state.drag.last.y);
+    state.drag.last = cell;
+  } else if (state.drag) {
+    state.sel = rectFrom(state.drag.start, cell);
+  }
+  const moving = state.tool === "select" && (state.drag?.move || inSel(cell));
+  editor.style.cursor = moving ? "move" : "crosshair";
   if (state.stroke) {
     line(state.stroke.last, cell);
     state.stroke.last = cell;
@@ -434,6 +549,11 @@ editor.addEventListener("pointermove", (e) => {
 });
 
 function endStroke() {
+  if (state.drag) {
+    state.drag = null;
+    renderAll();
+    return;
+  }
   if (!state.stroke) return;
   if (state.stroke.changed) state.dirty = true;
   else state.undo.pop();
@@ -451,8 +571,9 @@ editor.addEventListener("pointerleave", () => {
 
 // --- Frames ----------------------------------------------------------------
 
-function select(k) {
+function selectFrame(k) {
   if (k < 0 || k >= state.frames.length || k === state.cur) return;
+  state.sel = null;
   state.cur = k;
   rebuildThumbs();
   renderAll();
@@ -460,6 +581,7 @@ function select(k) {
 }
 
 function changeFrames(fn) {
+  state.sel = null;
   pushUndo();
   fn();
   state.dirty = true;
@@ -572,6 +694,7 @@ async function loadFile(file, handle) {
   }
   if (state.playTimer !== null) stopPlay();
   state.frames = framesFromImage(bitmap);
+  state.sel = null;
   state.cur = 0;
   state.undo = [];
   state.redo = [];
@@ -635,14 +758,19 @@ window.addEventListener("beforeunload", (e) => {
 
 // --- Controls --------------------------------------------------------------
 
-function setTool(value) { state.value = value; updateChrome(); }
+function setTool(tool) {
+  state.tool = tool;
+  if (tool !== "select") state.sel = null;
+  renderAll();
+}
 function toggle(key) { state[key] = !state[key]; renderAll(); }
 
 $("open").onclick = openFile;
 $("save").onclick = () => save(false);
 $("saveAs").onclick = () => save(true);
-$("pen").onclick = () => setTool(1);
-$("eraser").onclick = () => setTool(0);
+$("pen").onclick = () => setTool("pen");
+$("eraser").onclick = () => setTool("eraser");
+$("select").onclick = () => setTool("select");
 $("undo").onclick = undo;
 $("redo").onclick = redo;
 $("dup").onclick = () => addFrame(true);
@@ -668,12 +796,20 @@ document.addEventListener("keydown", (e) => {
     else if (k === "y") redo();
     else if (k === "s") save(e.shiftKey);
     else if (k === "o") openFile();
+    else if (k === "a") selectAll();
+    else if (k === "d") endSel();
     else return;
-  } else if (k === "arrowleft") e.shiftKey ? moveFrame(-1) : select(state.cur - 1);
-  else if (k === "arrowright") e.shiftKey ? moveFrame(1) : select(state.cur + 1);
+  } else if (state.sel && k.startsWith("arrow")) {
+    const n = e.shiftKey ? 8 : 1;
+    moveSel({ arrowleft: -n, arrowright: n }[k] ?? 0, { arrowup: -n, arrowdown: n }[k] ?? 0);
+  } else if (state.sel && (k === "escape" || k === "enter")) endSel();
+  else if (state.sel && (k === "delete" || k === "backspace")) clearSel();
+  else if (k === "arrowleft") e.shiftKey ? moveFrame(-1) : selectFrame(state.cur - 1);
+  else if (k === "arrowright") e.shiftKey ? moveFrame(1) : selectFrame(state.cur + 1);
   else if (k === " ") togglePlay();
-  else if (k === "b") setTool(1);
-  else if (k === "e") setTool(0);
+  else if (k === "b") setTool("pen");
+  else if (k === "e") setTool("eraser");
+  else if (k === "s") setTool("select");
   else if (k === "n") addFrame(true);
   else if (k === "o") toggle("onion");
   else if (k === "g") toggle("grid");
