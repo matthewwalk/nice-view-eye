@@ -39,7 +39,8 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 ```bash
 # The Makefile has these as `make assets` and `make format`. `make editor`
 # serves the repo on 127.0.0.1 and opens tools/pixel_editor.html. `make`
-# alone lists the targets.
+# alone lists the targets. docs/pixel-editor.md is the user guide for the
+# editor: change it when you change the editor's controls.
 
 # Regenerate the generated C and the README previews after you change a file
 # in assets/ (a font, an icon, the art or assets.toml).

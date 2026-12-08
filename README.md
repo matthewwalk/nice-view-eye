@@ -118,18 +118,7 @@ To use another image or font, change the path in the manifest and run
   11 px wide. The row stays centered when you change the size.
 - The other icons (`assets/icons/`) are 1-bit PNGs of the same kind.
 
-To draw them, run `make editor`. It serves the repo on this computer only
-(`http://127.0.0.1:8000`) and opens `tools/pixel_editor.html` in a browser.
-Stop it with Ctrl+C. You can also open the HTML file directly. The editor has a
-pen and an eraser, a selection that you can move (to center the art, select
-all and nudge it with the arrow keys), zoom, frames with onion skin, and a 1x
-preview that plays the frames. Set the width and height in the toolbar, then
-click New for a blank canvas or Resize to keep the pixels (from the top
-left). Open takes the size of the image that you open.
-Each frame has a duration in ms. Save as `.gif` to keep the frames and
-durations (the format of animated art), or as `.png` for a strip of the
-frames side by side. In Chrome and Edge, Save writes back to the file that
-you opened. Other browsers download the file.
+To draw them, use the [pixel editor](#pixel-editor).
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
 `boards/shields/nice_view_eye/generated/`. It also writes previews of
@@ -139,6 +128,19 @@ you change a file in `assets/`:
 ```sh
 make assets  # the same as: uv run --locked tools/gen_assets.py
 ```
+
+### Pixel editor
+
+![The pixel editor with the frames of the eye art](docs/editor.png)
+
+Run `make editor` to open the 1-bit pixel editor in your browser. It has a pen,
+an eraser, a selection that you can move, undo, zoom, animation frames with
+onion skin, a duration for each frame, and a 1x preview that plays the
+animation. It opens and saves PNG and animated GIF files. In Chrome and Edge,
+Save writes back to the file that you opened.
+
+See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
+eye art, the shortcuts and the file formats.
 
 ### Fonts
 
