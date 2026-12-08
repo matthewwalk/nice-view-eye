@@ -27,9 +27,12 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   not the LVGL 8 API that older nice!view examples use.
 - **Module wiring:** `zephyr/module.yml` sets `board_root: .`, so Zephyr finds
   the shield in `boards/shields/nice_view_eye/`.
-- **Asset pipeline:** Python 3.11+ with Pillow (`tools/gen_assets.py`), run
-  through `uv run --with pillow`. There is no `pyproject.toml`.
-- **Format:** `.clang-format` (LLVM base, 4-space indent, 100 columns).
+- **Asset pipeline:** Python 3.11+ with Pillow (`tools/gen_assets.py`). The
+  script declares its dependency inline (PEP 723), and uv runs it from
+  `tools/gen_assets.py.lock`. There is no `pyproject.toml`.
+- **Format:** `.clang-format` (LLVM base, 4-space indent, 100 columns), run
+  as a pinned clang-format through `uvx`.
+- **Tools:** only uv is needed. The Makefile pins the versions.
 
 ## Key commands
 
@@ -40,10 +43,10 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 
 # Regenerate the generated C and the README previews after you change a file
 # in assets/ (a font, an icon, the art or assets.toml).
-uv run --with pillow tools/gen_assets.py
+uv run --locked tools/gen_assets.py
 
-# Format C code (clang-format is not installed by default: brew install clang-format).
-find boards -name '*.[ch]' ! -path '*/generated/*' | xargs clang-format -i
+# Format C code with the pinned clang-format (version in the Makefile).
+find boards -name '*.[ch]' ! -path '*/generated/*' | xargs uvx clang-format@23.1.5 -i
 
 # Local firmware build from a ZMK checkout (west workspace). Build each half
 # separately. The module path must be absolute.

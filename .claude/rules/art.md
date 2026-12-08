@@ -19,7 +19,7 @@ paths:
   in a widget. `generated/assets.h` declares every role in the manifest.
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
   `icon_data.c`, `art_data.c` and `docs/*.png`. Do not edit these files by
-  hand. Run `make assets` (`uv run --with pillow tools/gen_assets.py`) and
+  hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
 - A font folder holds `sheet.png` and `font.toml`. `font.toml` gives the
   name, author, license and URL (they go into the generated C), the cell
@@ -51,5 +51,7 @@ paths:
 - The C images use `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
   bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the images invert
   with the rest of the screen.
-- The script needs only Pillow and Python 3.11 or later (`tomllib`). Do not
-  add a `pyproject.toml` or more dependencies.
+- The script needs only Pillow and Python 3.11 or later (`tomllib`). Its
+  PEP 723 header declares them, and `tools/gen_assets.py.lock` pins them.
+  After you change the header, run `uv lock --script tools/gen_assets.py`.
+  Do not add a `pyproject.toml` or more dependencies.

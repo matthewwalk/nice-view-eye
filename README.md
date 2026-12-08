@@ -137,7 +137,7 @@ both displays to `docs/`, drawn with the same glyphs and icons. Run it after
 you change a file in `assets/`:
 
 ```sh
-make assets  # the same as: uv run --with pillow tools/gen_assets.py
+make assets  # the same as: uv run --locked tools/gen_assets.py
 ```
 
 ### Fonts

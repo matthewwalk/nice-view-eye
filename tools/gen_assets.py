@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow"]
+# ///
 """Generate the C assets and the display previews from assets/.
 
 assets/assets.toml gives the source of each asset role: the fonts, the
@@ -13,7 +17,7 @@ names, so a change of source needs no change in C. Writes:
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn with the same glyphs and icons.
 
-Usage: uv run --with pillow tools/gen_assets.py
+Usage: uv run --locked tools/gen_assets.py (make assets)
 """
 
 import tomllib
