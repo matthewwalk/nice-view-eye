@@ -90,6 +90,12 @@ Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
 
 ## Customize the screen
 
+The layout, the art and the generated C are in this repo, and your
+zmk-config cannot change them. To customize the screen, fork this repo,
+make your changes in the fork, run `make assets`, and commit the result.
+Then set the `nice-view-eye` project in your `config/west.yml` to your
+fork (`remote` and `revision`).
+
 `assets/layout.toml` gives what shows where on each half. Each line is one
 box on the screen, in portrait px (68 px wide and 160 px tall, as the
 previews show):
