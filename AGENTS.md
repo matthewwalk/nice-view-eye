@@ -41,6 +41,10 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 # serves the repo on 127.0.0.1 and opens tools/pixel_editor.html. `make`
 # alone lists the targets. docs/pixel-editor.md is the user guide for the
 # editor: change it when you change the editor's controls.
+#
+# A push to main that changes tools/pixel_editor.html publishes it on GitHub
+# Pages (.github/workflows/pages.yml). A pushed v* tag makes a GitHub release
+# with the editor attached as pixel-editor.html (.github/workflows/release.yml).
 
 # Regenerate the generated C and the README previews after you change a file
 # in assets/ (a font, an icon, the art or assets.toml).
@@ -162,7 +166,8 @@ match the files you change:
 │   ├── CMakeLists.txt           # selects sources by split role
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
-├── Makefile                     # make assets, make format
+├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
+├── Makefile                     # make assets, make editor, make format
 ├── assets/
 │   ├── assets.toml              # role -> source (font, icons, art)
 │   ├── fonts/alkhemikal/        # sheet.png + font.toml
@@ -170,5 +175,5 @@ match the files you change:
 │   └── art/                     # the peripheral art (PNG or animated GIF)
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
 ├── tools/pixel_editor.html      # 1-bit editor for the images and the font sheet
-└── docs/                        # central.png and peripheral.png (generated)
+└── docs/                        # previews (generated), editor.png, pixel-editor.md
 ```

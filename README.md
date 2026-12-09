@@ -133,11 +133,19 @@ make assets  # the same as: uv run --locked tools/gen_assets.py
 
 ![The pixel editor with the frames of the eye art](docs/editor.png)
 
-Run `make editor` to open the 1-bit pixel editor in your browser. It has a pen,
-an eraser, a selection that you can move, undo, zoom, animation frames with
-onion skin, a duration for each frame, and a 1x preview that plays the
-animation. It opens and saves PNG and animated GIF files. In Chrome and Edge,
-Save writes back to the file that you opened.
+The 1-bit pixel editor runs in your browser. Use one of these:
+
+- Open it online at <https://matthewwalk.github.io/nice-view-eye/>.
+- Download `pixel-editor.html` from the
+  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  and open it.
+- In a clone of this repo, run `make editor`.
+
+It has a pen, an eraser, a selection that you can move, undo, zoom, animation
+frames with onion skin, a duration for each frame, and a 1x preview that plays
+the animation. It opens and saves PNG and animated GIF files. In Chrome and
+Edge, Save writes back to the file that you opened. Other browsers download
+the file.
 
 See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
 eye art, the shortcuts and the file formats.

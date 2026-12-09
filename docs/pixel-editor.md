@@ -8,15 +8,23 @@ and it has no dependencies.
 
 ## Start the editor
 
-```sh
-make editor                    # serves on http://127.0.0.1:8000
-make editor EDITOR_PORT=8080   # use a different port
-```
+Use one of these:
 
-`make editor` serves the repo on this computer only and opens the editor in
-your browser. Stop it with Ctrl+C. You can also open the HTML file directly,
-but use `make editor` with Chrome or Edge if you want Save to write back to
-the file that you opened.
+- **Online:** open <https://matthewwalk.github.io/nice-view-eye/>.
+- **Download:** get `pixel-editor.html` from the
+  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  and open it in a browser. It works offline.
+- **In a clone of this repo:** run `make editor`. It serves the repo on this
+  computer only and opens `tools/pixel_editor.html` in your browser. Stop it
+  with Ctrl+C.
+
+  ```sh
+  make editor                    # serves on http://127.0.0.1:8000
+  make editor EDITOR_PORT=8080   # use a different port
+  ```
+
+All three are the same editor. In Chrome and Edge, Save writes back to the
+file that you opened. Other browsers download the file.
 
 ## The window
 

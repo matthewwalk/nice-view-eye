@@ -1,0 +1,36 @@
+# Publish the pixel editor on GitHub Pages, as the root page of the site.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/pixel_editor.html
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - name: Build the site
+        run: |
+          mkdir _site
+          cp tools/pixel_editor.html _site/index.html
+      - uses: actions/upload-pages-artifact@v5
+      - id: deployment
+        uses: actions/deploy-pages@v5

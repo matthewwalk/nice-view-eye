@@ -18,7 +18,7 @@ help: ## Show this list
 assets: ## Generate the C assets and the docs/ previews from assets/
 	uv run --locked tools/gen_assets.py
 
-# On localhost, Chrome and Edge can save back to the file that you opened.
+# Chrome and Edge can save back to the file that you opened.
 editor: ## Serve the repo on 127.0.0.1 and open the pixel editor (EDITOR_PORT=8000)
 	@echo "Pixel editor: $(EDITOR_URL)"
 	@echo "Stop it with Ctrl+C."
