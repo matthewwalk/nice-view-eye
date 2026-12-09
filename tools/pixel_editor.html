@@ -19,6 +19,11 @@
 
   The file name sets the format. In Chrome and Edge, Save writes back to the
   file that you opened. Other browsers download the file.
+
+  Layout mode (L) moves the boxes of assets/layout.toml: what shows where on
+  the display. Open repo reads assets/layout.toml and the previews in docs/.
+  Save changes only the x and y values of the boxes that moved. Then run
+  make assets.
 -->
 <style>
   :root {
@@ -100,10 +105,24 @@
   .thumb canvas { border: 2px solid transparent; }
   .thumb.cur { color: var(--fg); }
   .thumb.cur canvas { border-color: var(--accent); }
+  .tools { display: contents; }
+  .off { display: none !important; }
+  #layoutStage { flex: 1; display: flex; min-width: 0; overflow: auto; }
+  #layoutCanvas { margin: auto; flex-shrink: 0; touch-action: none; }
+  #layoutMain aside { width: 300px; }
+  #boxList { display: flex; flex-direction: column; gap: 1px; }
+  #boxList div { padding: 1px 4px; border-radius: 3px; cursor: pointer; white-space: pre; }
+  #boxList div:hover { background: #33333a; }
+  #boxList div.cur { background: var(--accent); color: #111; }
+  #boxList div.bad { color: #f7768e; }
+  #boxList div.cur.bad { background: #f7768e; color: #111; }
 </style>
 </head>
 <body>
 <header>
+  <button id="layoutMode" title="Place the boxes of assets/layout.toml (L)">Layout</button>
+  <span class="sep"></span>
+  <span id="pixelTools" class="tools">
   <input id="sizeW" type="number" min="1" max="512" value="68" title="Canvas width">
   <span>x</span>
   <input id="sizeH" type="number" min="1" max="512" value="126" title="Canvas height">
@@ -132,11 +151,40 @@
   <span id="zoomLevel"></span>
   <button id="zoomIn" title="Zoom in (+)">+</button>
   <button id="zoomFit" title="Fit the canvas to the window (0)">Fit</button>
+  </span>
+  <span id="layoutTools" class="tools off">
+  <button id="openRepo" title="Open the nice-view-eye folder (Cmd+O)">Open repo</button>
+  <button id="saveLayout" title="Save assets/layout.toml (Cmd+S)">Save</button>
+  <span class="sep"></span>
+  <button id="central" title="The layout of the central half (C)">Central</button>
+  <button id="peripheral" title="The layout of the peripheral half (P)">Peripheral</button>
+  <span class="sep"></span>
+  <button id="layoutUndo" title="Undo (Cmd+Z)">Undo</button>
+  <button id="layoutRedo" title="Redo (Shift+Cmd+Z)">Redo</button>
+  </span>
   <span id="status"></span>
   <input id="fileInput" type="file" accept="image/png,image/gif" hidden>
+  <input id="dirInput" type="file" webkitdirectory hidden>
 </header>
 
-<main>
+<main id="layoutMain" class="off">
+  <div id="layoutStage"><canvas id="layoutCanvas" class="px"></canvas></div>
+  <aside>
+    <h2>Boxes</h2>
+    <div id="boxList"></div>
+    <div class="help">
+      <kbd>Drag</kbd> a box to move it. <kbd>Arrows</kbd> move the selected box 1 px, with <kbd>Shift</kbd> 8 px.
+      <kbd>Tab</kbd> selects the next box, <kbd>Esc</kbd> none.<br>
+      A red box is off the screen or overlaps another box. Save is possible when no box is red.<br>
+      Each box shows its part of <kbd>docs/central.png</kbd> or <kbd>docs/peripheral.png</kbd>.
+      After a save, run <kbd>make assets</kbd> to update the firmware and the previews.<br>
+      To add, remove or resize a box, change <kbd>assets/layout.toml</kbd>.<br>
+      <kbd>C</kbd> central, <kbd>P</kbd> peripheral, <kbd>L</kbd> back to the pixels.
+    </div>
+  </aside>
+</main>
+
+<main id="pixelMain">
   <div id="stage"><canvas id="editor"></canvas></div>
   <aside>
     <h2>Preview (1x and 2x)</h2>
@@ -154,7 +202,8 @@
       <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.<br>
       <kbd>ms</kbd> is the duration of the selected frame. Save as <kbd>.gif</kbd> to keep the durations.<br>
       <kbd>S</kbd> select: drag to select, drag inside to move. <kbd>Arrows</kbd> nudge 1 px, with <kbd>Shift</kbd> 8 px. <kbd>Cmd+A</kbd> selects all, <kbd>Esc</kbd> ends the selection, <kbd>Delete</kbd> clears it.<br>
-      <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.
+      <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.<br>
+      <kbd>L</kbd> Layout mode: place the boxes of the display.
     </div>
   </aside>
 </main>
@@ -1043,8 +1092,446 @@ async function save(saveAs) {
 }
 
 window.addEventListener("beforeunload", (e) => {
-  if (state.dirty) e.preventDefault();
+  if (state.dirty || layoutDirty()) e.preventDefault();
 });
+
+// --- Layout mode -----------------------------------------------------------
+
+// Layout mode moves the boxes of assets/layout.toml. Each box shows its part of
+// docs/central.png or docs/peripheral.png, which the generator draws from the
+// layout, so a box looks as it does on the display. Save changes only the x
+// and y values of the boxes that moved, each in its own line, so the comments
+// and the other values stay as they are.
+
+const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
+const ROLES = ["central", "peripheral"];
+const BAD = "#f7768e";
+
+const layout = {
+  on: false,
+  text: null,        // assets/layout.toml as opened or last saved
+  boxes: { central: [], peripheral: [] },
+  previews: {},      // role -> {img, scale}: docs/<role>.png
+  role: "central",
+  sel: null,         // the index of the selected box in boxes[role]
+  hover: null,       // the screen pixel under the pointer
+  drag: null,        // {start, x, y, pushed}
+  undo: [],
+  redo: [],
+  dir: null,         // the repo folder (Chrome, Edge): Save writes back to it
+  message: "",
+};
+
+const lcanvas = $("layoutCanvas");
+const lctx = lcanvas.getContext("2d");
+const KINDS = ["widget", "image", "text"];
+
+// The line without its comment. A # in a string is not a comment.
+function codeOf(line) {
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    if (quoted && line[i] === "\\") i++;
+    else if (line[i] === '"') quoted = !quoted;
+    else if (!quoted && line[i] === "#") return line.slice(0, i);
+  }
+  return line;
+}
+
+// Each placement is an inline table on its own line in `central = [` or
+// `peripheral = [`. The generator reads the same file with a full TOML parser.
+function parseLayout(text) {
+  const boxes = { central: [], peripheral: [] };
+  let role = null;
+  text.split("\n").forEach((raw, i) => {
+    const code = codeOf(raw).trim();
+    const start = code.match(/^(central|peripheral)\s*=\s*\[$/);
+    if (start) { role = start[1]; return; }
+    if (role && code === "]") { role = null; return; }
+    if (!role || !code) return;
+    const m = code.match(/^\{(.*)\},?$/);
+    if (!m) throw new Error(`line ${i + 1}: put each placement on one line, for example { widget = "battery", x = 26, y = 18, w = 42, h = 16 },`);
+    const b = { line: i };
+    for (const [, key, value] of m[1].matchAll(/(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|-?\d+)/g)) {
+      b[key] = value.startsWith('"') ? JSON.parse(value) : Number(value);
+    }
+    b.kind = KINDS.find((k) => typeof b[k] === "string");
+    if (!b.kind || ![b.x, b.y, b.w, b.h].every(Number.isInteger)) {
+      throw new Error(`line ${i + 1}: a placement needs widget, image or text, and x, y, w and h`);
+    }
+    b.name = b[b.kind];
+    b.px = b.x; b.py = b.y;  // its place in the preview images
+    b.fx = b.x; b.fy = b.y;  // its place in the file
+    boxes[role].push(b);
+  });
+  return boxes;
+}
+
+// The same checks as tools/gen_assets.py: box index -> the problem.
+function problems(boxes) {
+  const bad = new Map();
+  boxes.forEach((b, i) => {
+    if (b.x < 0 || b.y < 0 || b.x + b.w > SCREEN_W || b.y + b.h > SCREEN_H) bad.set(i, "off the screen");
+    boxes.forEach((o, j) => {
+      if (i !== j && b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h) {
+        bad.set(i, `overlaps ${o.kind} ${o.name}`);
+      }
+    });
+  });
+  return bad;
+}
+
+const layoutDirty = () => ROLES.some((r) => layout.boxes[r].some((b) => b.x !== b.fx || b.y !== b.fy));
+const curBoxes = () => layout.boxes[layout.role];
+const label = (b) => `${b.kind} ${b.name}`;
+
+// --- Layout: open and save
+
+// read(path) gives the file at path, relative to the repo folder, as a Blob.
+async function loadLayout(read, dir, quiet) {
+  try {
+    const text = await (await read("assets/layout.toml")).text();
+    const boxes = parseLayout(text);
+    const previews = {};
+    for (const role of ROLES) {
+      const img = await createImageBitmap(await read(`docs/${role}.png`));
+      previews[role] = { img, scale: img.width / SCREEN_W };
+    }
+    Object.assign(layout, { text, boxes, previews, dir, sel: null, undo: [], redo: [], message: "" });
+  } catch (e) {
+    if (!quiet) alert(`Cannot open the layout: ${e.message}`);
+  }
+  renderLayout();
+}
+
+function dirReader(dir) {
+  return async (path) => {
+    const parts = path.split("/");
+    let d = dir;
+    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+    return (await d.getFileHandle(parts.at(-1))).getFile();
+  };
+}
+
+// make editor serves the repo, so the files are next to tools/.
+async function fetchReader(path) {
+  const r = await fetch(`../${path}`);
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return r.blob();
+}
+
+async function openRepo() {
+  if (layoutDirty() && !confirm("Discard the unsaved layout changes?")) return;
+  if (!window.showDirectoryPicker) {
+    $("dirInput").click();
+    return;
+  }
+  let dir;
+  try {
+    dir = await showDirectoryPicker({ id: "repo", mode: "readwrite" });
+  } catch {
+    return;  // the user closed the picker
+  }
+  await loadLayout(dirReader(dir), dir, false);
+}
+
+// Other browsers: the files of the folder, read only. Save downloads.
+$("dirInput").addEventListener("change", async (e) => {
+  const files = new Map([...e.target.files].map((f) => [f.webkitRelativePath.split("/").slice(1).join("/"), f]));
+  e.target.value = "";
+  await loadLayout(async (path) => {
+    if (!files.has(path)) throw new Error(`the folder has no ${path}. Select the nice-view-eye folder.`);
+    return files.get(path);
+  }, null, false);
+});
+
+// Set the number of `key = <number>` in one placement line. Text in quotes,
+// for example a label "a, x = 1", and the comment stay as they are.
+function setNumber(line, key, value) {
+  const re = new RegExp(`^(${key}\\s*=\\s*)-?\\d+`);
+  let quoted = false, prev = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === "#") break;
+    else if (prev === "{" || prev === ",") {
+      const m = line.slice(i).match(re);
+      if (m) return line.slice(0, i) + m[1] + value + line.slice(i + m[0].length);
+    }
+    if (c !== " " && c !== "\t") prev = c;
+  }
+  return line;
+}
+
+function layoutText() {
+  const lines = layout.text.split("\n");
+  for (const role of ROLES) {
+    for (const b of layout.boxes[role]) {
+      if (b.x === b.fx && b.y === b.fy) continue;
+      lines[b.line] = setNumber(setNumber(lines[b.line], "x", b.x), "y", b.y);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function saveLayout() {
+  if (layout.text === null) return;
+  const bad = ROLES.find((r) => problems(layout.boxes[r]).size);
+  if (bad) {
+    alert(`Move the red boxes of the ${bad} layout first: the generator does not accept them.`);
+    return;
+  }
+  const text = layoutText();
+  try {
+    if (layout.dir) {
+      const file = await (await layout.dir.getDirectoryHandle("assets")).getFileHandle("layout.toml");
+      const out = await file.createWritable();
+      await out.write(text);
+      await out.close();
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      a.download = "layout.toml";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+  } catch (e) {
+    alert(`Save failed: ${e.message}`);
+    return;
+  }
+  layout.text = text;
+  for (const role of ROLES) for (const b of layout.boxes[role]) { b.fx = b.x; b.fy = b.y; }
+  layout.message = layout.dir
+    ? "Saved assets/layout.toml. Run make assets."
+    : "Downloaded layout.toml. Put it in assets/ and run make assets.";
+  renderLayout();
+}
+
+// --- Layout: edit
+
+const positions = () => ROLES.map((r) => layout.boxes[r].map((b) => [b.x, b.y]));
+
+function setPositions(p) {
+  ROLES.forEach((r, k) => layout.boxes[r].forEach((b, i) => { [b.x, b.y] = p[k][i]; }));
+}
+
+function layoutPush() {
+  layout.undo.push(positions());
+  if (layout.undo.length > UNDO_LIMIT) layout.undo.shift();
+  layout.redo = [];
+  layout.message = "";
+}
+
+function layoutUndo() {
+  if (!layout.undo.length) return;
+  layout.redo.push(positions());
+  setPositions(layout.undo.pop());
+  renderLayout();
+}
+
+function layoutRedo() {
+  if (!layout.redo.length) return;
+  layout.undo.push(positions());
+  setPositions(layout.redo.pop());
+  renderLayout();
+}
+
+function moveBox(dx, dy) {
+  const b = curBoxes()[layout.sel];
+  if (!b || (!dx && !dy)) return;
+  layoutPush();
+  b.x += dx;
+  b.y += dy;
+  renderLayout();
+}
+
+function selectBox(i) {
+  layout.sel = i;
+  renderLayout();
+}
+
+function setRole(role) {
+  layout.role = role;
+  layout.sel = null;
+  renderLayout();
+}
+
+function layoutCell(e) {
+  const r = lcanvas.getBoundingClientRect();
+  return {
+    x: Math.floor((e.clientX - r.left) / layout.scale),
+    y: Math.floor((e.clientY - r.top) / layout.scale),
+  };
+}
+
+// The last box that contains c, as the last one draws on top.
+function boxAt(c) {
+  const boxes = curBoxes();
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    const b = boxes[i];
+    if (c.x >= b.x && c.y >= b.y && c.x < b.x + b.w && c.y < b.y + b.h) return i;
+  }
+  return null;
+}
+
+lcanvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const c = layoutCell(e);
+  layout.sel = boxAt(c);
+  if (layout.sel !== null) {
+    lcanvas.setPointerCapture(e.pointerId);
+    const b = curBoxes()[layout.sel];
+    layout.drag = { start: c, x: b.x, y: b.y, pushed: false };
+  }
+  renderLayout();
+});
+
+lcanvas.addEventListener("pointermove", (e) => {
+  const c = layoutCell(e);
+  layout.hover = c.x >= 0 && c.y >= 0 && c.x < SCREEN_W && c.y < SCREEN_H ? c : null;
+  const d = layout.drag;
+  if (d) {
+    const b = curBoxes()[layout.sel];
+    const x = d.x + c.x - d.start.x, y = d.y + c.y - d.start.y;
+    if ((x !== b.x || y !== b.y) && !d.pushed) {
+      layoutPush();
+      d.pushed = true;
+    }
+    b.x = x;
+    b.y = y;
+  }
+  lcanvas.style.cursor = d || boxAt(c) !== null ? "move" : "default";
+  renderLayout();
+});
+
+function endDrag() {
+  layout.drag = null;
+  renderLayout();
+}
+
+lcanvas.addEventListener("pointerup", endDrag);
+lcanvas.addEventListener("pointercancel", endDrag);
+lcanvas.addEventListener("pointerleave", () => {
+  layout.hover = null;
+  renderLayout();
+});
+
+// --- Layout: rendering
+
+function renderLayout() {
+  const stage = $("layoutStage");
+  const s = Math.max(1, Math.floor(Math.min(stage.clientWidth / SCREEN_W, stage.clientHeight / SCREEN_H)));
+  if (s !== layout.scale || lcanvas.width !== SCREEN_W * s) {
+    layout.scale = s;
+    lcanvas.width = SCREEN_W * s;
+    lcanvas.height = SCREEN_H * s;
+  }
+  const boxes = curBoxes();
+  const bad = problems(boxes);
+  const preview = layout.previews[layout.role];
+
+  lctx.imageSmoothingEnabled = false;
+  lctx.fillStyle = `rgb(${DARK})`;
+  lctx.fillRect(0, 0, lcanvas.width, lcanvas.height);
+  for (const b of boxes) {
+    if (!preview) continue;
+    const p = preview.scale;
+    lctx.drawImage(preview.img, b.px * p, b.py * p, b.w * p, b.h * p, b.x * s, b.y * s, b.w * s, b.h * s);
+  }
+  boxes.forEach((b, i) => {
+    const cur = i === layout.sel;
+    lctx.lineWidth = cur ? 2 : 1;
+    lctx.strokeStyle = bad.has(i) ? BAD : cur ? "#7aa2f7" : "rgba(255,255,255,0.3)";
+    const o = cur ? 1 : 0.5;
+    lctx.strokeRect(b.x * s + o, b.y * s + o, b.w * s - 2 * o, b.h * s - 2 * o);
+  });
+  const sel = boxes[layout.sel];
+  if (sel) {
+    lctx.font = "11px ui-monospace, Menlo, monospace";
+    const text = label(sel);
+    const ty = sel.y > 0 ? sel.y * s - 15 : (sel.y + sel.h) * s + 1;
+    lctx.fillStyle = "#7aa2f7";
+    lctx.fillRect(sel.x * s, ty, lctx.measureText(text).width + 8, 14);
+    lctx.fillStyle = "#111";
+    lctx.fillText(text, sel.x * s + 4, ty + 11);
+  }
+
+  const list = $("boxList");
+  list.replaceChildren(...boxes.map((b, i) => {
+    const row = document.createElement("div");
+    row.className = (i === layout.sel ? "cur " : "") + (bad.has(i) ? "bad" : "");
+    row.textContent = `${label(b).padEnd(20)} ${b.x},${b.y} ${b.w}x${b.h}`;
+    row.title = bad.get(i) ?? "";
+    row.addEventListener("click", () => selectBox(i));
+    return row;
+  }));
+
+  for (const role of ROLES) $(role).classList.toggle("on", layout.role === role);
+  $("layoutUndo").disabled = !layout.undo.length;
+  $("layoutRedo").disabled = !layout.redo.length;
+  $("saveLayout").disabled = layout.text === null;
+  let status;
+  if (layout.text === null) {
+    status = "Open repo: select the nice-view-eye folder";
+  } else {
+    const where = layout.hover ? `x ${layout.hover.x} y ${layout.hover.y}   ` : "";
+    const what = sel ? `${label(sel)} at ${sel.x},${sel.y}${bad.has(layout.sel) ? ": " + bad.get(layout.sel) : ""}   ` : "";
+    status = `${where}${what}${layout.message || "layout.toml"}${layoutDirty() ? " *" : ""}`;
+  }
+  $("status").textContent = status;
+  document.title = `${layoutDirty() ? "* " : ""}layout.toml - 1-bit pixel editor`;
+}
+
+function setMode(on) {
+  layout.on = on;
+  if (on && state.playTimer !== null) stopPlay();
+  $("layoutMode").classList.toggle("on", on);
+  for (const id of ["pixelTools", "pixelMain", "frames"]) $(id).classList.toggle("off", on);
+  for (const id of ["layoutTools", "layoutMain"]) $(id).classList.toggle("off", !on);
+  if (!on) {
+    fit();
+    renderAll();
+    return;
+  }
+  renderLayout();
+  // Served by make editor: open the layout of this repo without a picker.
+  if (layout.text === null && location.protocol.startsWith("http")) loadLayout(fetchReader, null, true);
+}
+
+function layoutKey(e) {
+  // A drag moves the selected box until the pointer goes up. A key that
+  // changes the selection or the half would move another box.
+  if (layout.drag) {
+    e.preventDefault();
+    return;
+  }
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  if (mod) {
+    if (k === "z") e.shiftKey ? layoutRedo() : layoutUndo();
+    else if (k === "y") layoutRedo();
+    else if (k === "s") saveLayout();
+    else if (k === "o") openRepo();
+    else return;
+  } else if (layout.sel !== null && k.startsWith("arrow")) {
+    const n = e.shiftKey ? 8 : 1;
+    moveBox({ arrowleft: -n, arrowright: n }[k] ?? 0, { arrowup: -n, arrowdown: n }[k] ?? 0);
+  } else if (k === "tab") {
+    const n = curBoxes().length;
+    const cur = layout.sel ?? (e.shiftKey ? 0 : -1);
+    if (n) selectBox((cur + (e.shiftKey ? n - 1 : 1)) % n);
+  } else if (k === "escape") selectBox(null);
+  else if (k === "c") setRole("central");
+  else if (k === "p") setRole("peripheral");
+  else if (k === "l") setMode(false);
+  else return;
+  e.preventDefault();
+}
 
 // --- Controls --------------------------------------------------------------
 
@@ -1076,11 +1563,22 @@ $("play").onclick = togglePlay;
 $("zoomIn").onclick = () => zoomStep(1);
 $("zoomOut").onclick = () => zoomStep(-1);
 $("zoomFit").onclick = zoomFit;
+$("layoutMode").onclick = () => setMode(!layout.on);
+$("openRepo").onclick = openRepo;
+$("saveLayout").onclick = saveLayout;
+$("central").onclick = () => setRole("central");
+$("peripheral").onclick = () => setRole("peripheral");
+$("layoutUndo").onclick = layoutUndo;
+$("layoutRedo").onclick = layoutRedo;
 // A focused button would also take Space and the arrow keys.
 document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.blur()));
 
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
+  if (layout.on) {
+    layoutKey(e);
+    return;
+  }
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
   if (mod) {
@@ -1105,6 +1603,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "n") addFrame(true);
   else if (k === "o") toggle("onion");
   else if (k === "g") toggle("grid");
+  else if (k === "l") setMode(true);
   else if (k === "+" || k === "=") zoomStep(1);
   else if (k === "-") zoomStep(-1);
   else if (k === "0") zoomFit();
@@ -1112,7 +1611,7 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 
-window.addEventListener("resize", fit);
+window.addEventListener("resize", () => (layout.on ? renderLayout() : fit()));
 rebuildThumbs();
 fit();
 renderAll();

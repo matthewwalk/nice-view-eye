@@ -9,5 +9,3 @@ struct battery_status_state {
     bool usb_present;
 #endif
 };
-
-void draw_battery_status(lv_obj_t *canvas, const struct status_state *state);

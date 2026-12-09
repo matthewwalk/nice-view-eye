@@ -5,6 +5,8 @@
 #define LV_ATTRIBUTE_MEM_ALIGN
 #endif
 
+#include "assets.h"
+
 static const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t peripheral_art_0_map[] = {
 #if CONFIG_NICE_VIEW_WIDGET_INVERTED
     0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
@@ -1049,14 +1051,20 @@ static const lv_img_dsc_t peripheral_art_11 = {
     .data = peripheral_art_11_map,
 };
 
-const lv_img_dsc_t *const peripheral_art_frames[] = {
+static const lv_img_dsc_t *const peripheral_art_frames[] = {
     &peripheral_art_0, &peripheral_art_1, &peripheral_art_2, &peripheral_art_3, &peripheral_art_4, &peripheral_art_5,
     &peripheral_art_6, &peripheral_art_7, &peripheral_art_0, &peripheral_art_8, &peripheral_art_9, &peripheral_art_4,
     &peripheral_art_10, &peripheral_art_11, &peripheral_art_0, &peripheral_art_8, &peripheral_art_9, &peripheral_art_4,
     &peripheral_art_10, &peripheral_art_11, &peripheral_art_0,
 };
 
-const uint16_t peripheral_art_durations[] = {
+static const uint16_t peripheral_art_durations[] = {
     990, 40, 40, 30, 60, 40, 40, 40, 1260, 30, 40, 50,
     40, 40, 160, 30, 40, 50, 40, 40, 1440,
+};
+
+const struct art peripheral_art = {
+    .frames = peripheral_art_frames,
+    .durations = peripheral_art_durations,
+    .count = 21,
 };

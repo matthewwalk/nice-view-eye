@@ -6,69 +6,105 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/usb_conn_state_changed.h>
+#include <zmk/battery.h>
+#include <zmk/ble.h>
+#include <zmk/display.h>
+#include <zmk/usb.h>
+
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
-#include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/events/wpm_state_changed.h>
-#include <zmk/battery.h>
-#include <zmk/ble.h>
-#include <zmk/display.h>
 #include <zmk/endpoints.h>
 #include <zmk/hid.h>
 #include <zmk/keymap.h>
-#include <zmk/usb.h>
 #include <zmk/wpm.h>
+#else
+#include <zmk/events/split_peripheral_status_changed.h>
+#include <zmk/split/bluetooth/peripheral.h>
+#endif
 
 #include "battery.h"
+#include "image.h"
 #include "keyname.h"
 #include "layer.h"
 #include "output.h"
-#include "profile.h"
 #include "screen.h"
+#include "widget.h"
 #include "wpm.h"
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
+/* The scratch canvas buffer: big enough for the largest box of the layout. */
+static uint8_t
+    scratch_buf[LV_CANVAS_BUF_SIZE(LAYOUT_MAX_W, LAYOUT_MAX_H, 8,
+                                   LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN);
+
 /**
- * Draw buffers
+ * Layout
  **/
 
-static void draw_top(lv_obj_t *widget, const struct status_state *state) {
-    lv_obj_t *canvas = lv_obj_get_child(widget, 0);
-    fill_background(canvas);
+/* Draw placement i in portrait on the scratch canvas, then turn it into the
+ * landscape canvas of its box. */
+static void draw_box(struct zmk_widget_screen *screen, int i) {
+    const struct placement *p = &layout[i];
 
-    // Draw widgets
-    draw_output_status(canvas, state);
-    draw_battery_status(canvas, state);
+    lv_canvas_set_buffer(screen->scratch, scratch_buf, p->w, p->h, CANVAS_COLOR_FORMAT);
+    fill_background(screen->scratch);
 
-    // Rotate for horizontal display
-    rotate_canvas(canvas);
+    if (p->kind == PLACEMENT_TEXT) {
+        lv_draw_label_dsc_t label_dsc;
+        init_label_dsc(&label_dsc, LVGL_FOREGROUND, &screen_font, p->align);
+        canvas_draw_text(screen->scratch, 0, 0, p->w, &label_dsc, p->text);
+    } else {
+        p->widget->draw(screen->scratch, p->w, p->h, &screen->state);
+    }
+
+    rotate_into(scratch_buf, p->w, p->h, p->buf);
+    lv_obj_invalidate(screen->boxes[i]);
 }
 
-static void draw_middle(lv_obj_t *widget, const struct status_state *state) {
-    lv_obj_t *canvas = lv_obj_get_child(widget, 1);
-    fill_background(canvas);
-
-    // Draw widgets
-    draw_key_status(canvas, state);
-    draw_wpm_status(canvas, state);
-
-    // Rotate for horizontal display
-    rotate_canvas(canvas);
+/* Draw again each widget that shows one of the changed STATE_* parts. */
+static void redraw(struct zmk_widget_screen *screen, uint32_t changed) {
+    for (int i = 0; i < LAYOUT_COUNT; i++) {
+        if (layout[i].kind == PLACEMENT_WIDGET && (layout[i].widget->redraw_on & changed)) {
+            draw_box(screen, i);
+        }
+    }
 }
 
-static void draw_bottom(lv_obj_t *widget, const struct status_state *state) {
-    lv_obj_t *canvas = lv_obj_get_child(widget, 2);
-    fill_background(canvas);
+/* The timer of a widget with a period_ms. */
+static void redraw_on_timer(lv_timer_t *timer) {
+    const struct placement *p = lv_timer_get_user_data(timer);
+    struct zmk_widget_screen *screen;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, screen, node) { draw_box(screen, p - layout); }
+}
 
-    // Draw widgets
-    draw_profile_status(canvas, state);
-    draw_layer_status(canvas, state);
+static void create_layout(struct zmk_widget_screen *screen) {
+    screen->scratch = lv_canvas_create(screen->obj);
+    lv_obj_add_flag(screen->scratch, LV_OBJ_FLAG_HIDDEN);
 
-    // Rotate for horizontal display
-    rotate_canvas(canvas);
+    for (int i = 0; i < LAYOUT_COUNT; i++) {
+        const struct placement *p = &layout[i];
+
+        if (p->kind == PLACEMENT_IMAGE) {
+            image_create(screen->obj, p);
+            continue;
+        }
+
+        /* The landscape canvas: portrait row y is landscape column 159 - y. */
+        screen->boxes[i] = lv_canvas_create(screen->obj);
+        lv_canvas_set_buffer(screen->boxes[i], p->buf, p->h, p->w, CANVAS_COLOR_FORMAT);
+        lv_obj_set_pos(screen->boxes[i], SCREEN_HEIGHT - p->y - p->h, p->x);
+        draw_box(screen, i);
+
+        if (p->kind == PLACEMENT_WIDGET && p->widget->period_ms > 0) {
+            lv_timer_create(redraw_on_timer, p->widget->period_ms, (void *)p);
+        }
+    }
 }
 
 /**
@@ -82,7 +118,7 @@ static void set_battery_status(struct zmk_widget_screen *widget,
 #endif /* IS_ENABLED(CONFIG_USB_DEVICE_STACK) */
     widget->state.battery = state.level;
 
-    draw_top(widget->obj, &widget->state);
+    redraw(widget, STATE_BATTERY);
 }
 
 static void battery_status_update_cb(struct battery_status_state state) {
@@ -109,6 +145,8 @@ ZMK_SUBSCRIPTION(widget_battery_status, zmk_battery_state_changed);
 ZMK_SUBSCRIPTION(widget_battery_status, zmk_usb_conn_state_changed);
 #endif /* IS_ENABLED(CONFIG_USB_DEVICE_STACK) */
 
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+
 /**
  * Layer status
  **/
@@ -117,7 +155,7 @@ static void set_layer_status(struct zmk_widget_screen *widget, struct layer_stat
     widget->state.layer_index = state.index;
     widget->state.layer_label = state.label;
 
-    draw_bottom(widget->obj, &widget->state);
+    redraw(widget, STATE_LAYER);
 }
 
 static void layer_status_update_cb(struct layer_status_state state) {
@@ -146,8 +184,7 @@ static void set_output_status(struct zmk_widget_screen *widget,
     widget->state.active_profile_connected = state->active_profile_connected;
     widget->state.active_profile_bonded = state->active_profile_bonded;
 
-    draw_top(widget->obj, &widget->state);
-    draw_bottom(widget->obj, &widget->state);
+    redraw(widget, STATE_OUTPUT);
 }
 
 static void output_status_update_cb(struct output_status_state state) {
@@ -180,12 +217,11 @@ ZMK_SUBSCRIPTION(widget_output_status, zmk_ble_active_profile_changed);
  **/
 
 static void set_wpm_status(struct zmk_widget_screen *widget, struct wpm_status_state state) {
-    for (int i = 0; i < 9; i++) {
-        widget->state.wpm[i] = widget->state.wpm[i + 1];
-    }
-    widget->state.wpm[9] = state.wpm;
+    const size_t n = ARRAY_SIZE(widget->state.wpm);
+    memmove(widget->state.wpm, widget->state.wpm + 1, n - 1);
+    widget->state.wpm[n - 1] = state.wpm;
 
-    draw_middle(widget->obj, &widget->state);
+    redraw(widget, STATE_WPM);
 }
 
 static void wpm_status_update_cb(struct wpm_status_state state) {
@@ -211,7 +247,7 @@ static void set_key_status(struct zmk_widget_screen *widget, const struct key_st
     }
     strncpy(widget->state.key_label, state->label, sizeof(widget->state.key_label) - 1);
 
-    draw_middle(widget->obj, &widget->state);
+    redraw(widget, STATE_KEY);
 }
 
 static void key_status_update_cb(struct key_status_state state) {
@@ -240,6 +276,34 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_key_status, struct key_status_state, key_stat
                             key_status_get_state)
 ZMK_SUBSCRIPTION(widget_key_status, zmk_keycode_state_changed);
 
+#else /* the peripheral */
+
+/**
+ * Peripheral status
+ **/
+
+static struct peripheral_status_state peripheral_status_get_state(const zmk_event_t *_eh) {
+    return (struct peripheral_status_state){.connected = zmk_split_bt_peripheral_is_connected()};
+}
+
+static void set_connection_status(struct zmk_widget_screen *widget,
+                                  struct peripheral_status_state state) {
+    widget->state.connected = state.connected;
+
+    redraw(widget, STATE_OUTPUT);
+}
+
+static void peripheral_status_update_cb(struct peripheral_status_state state) {
+    struct zmk_widget_screen *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) { set_connection_status(widget, state); }
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(widget_peripheral_status, struct peripheral_status_state,
+                            peripheral_status_update_cb, peripheral_status_get_state)
+ZMK_SUBSCRIPTION(widget_peripheral_status, zmk_split_peripheral_status_changed);
+
+#endif
+
 /**
  * Initialization
  **/
@@ -250,24 +314,18 @@ int zmk_widget_screen_init(struct zmk_widget_screen *widget, lv_obj_t *parent) {
     lv_obj_set_style_bg_color(widget->obj, LVGL_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(widget->obj, LV_OPA_COVER, LV_PART_MAIN);
 
-    lv_obj_t *top = lv_canvas_create(widget->obj);
-    lv_obj_align(top, LV_ALIGN_TOP_RIGHT, 0, 0);
-    lv_canvas_set_buffer(top, widget->cbuf, CANVAS_SIZE, CANVAS_SIZE, CANVAS_COLOR_FORMAT);
-
-    lv_obj_t *middle = lv_canvas_create(widget->obj);
-    lv_obj_align(middle, LV_ALIGN_TOP_RIGHT, BUFFER_OFFSET_MIDDLE, 0);
-    lv_canvas_set_buffer(middle, widget->cbuf2, CANVAS_SIZE, CANVAS_SIZE, CANVAS_COLOR_FORMAT);
-
-    lv_obj_t *bottom = lv_canvas_create(widget->obj);
-    lv_obj_align(bottom, LV_ALIGN_TOP_RIGHT, BUFFER_OFFSET_BOTTOM, 0);
-    lv_canvas_set_buffer(bottom, widget->cbuf3, CANVAS_SIZE, CANVAS_SIZE, CANVAS_COLOR_FORMAT);
+    create_layout(widget);
 
     sys_slist_append(&widgets, &widget->node);
     widget_battery_status_init();
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     widget_layer_status_init();
     widget_output_status_init();
     widget_wpm_status_init();
     widget_key_status_init();
+#else
+    widget_peripheral_status_init();
+#endif
 
     return 0;
 }

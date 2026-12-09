@@ -114,8 +114,12 @@ canvas, or **Resize** to keep the pixels (from the top left).
 
 | Image | Size |
 | --- | --- |
-| Peripheral art | 68 px wide, at most 126 px tall |
+| Peripheral art | the size of its box in the layout, 68 x 126 px now |
+| Output icons (the signal badge) | 24 x 15 px, the size of the `output` box |
 | Bluetooth profile icons | at most 11 px wide, and both icons the same size |
+
+If you change the size of an image, also change `w` and `h` of its box in
+`assets/layout.toml`.
 
 The file name sets the format:
 
@@ -127,3 +131,43 @@ The file name sets the format:
   tall and its width is a multiple of W. Other PNGs open as one frame at
   their own size. A PNG does not keep the durations. Use a PNG for still art
   and for the icons.
+
+## Layout mode
+
+![Layout mode with the central layout](editor-layout.png)
+
+Layout mode places the boxes of `assets/layout.toml`: what shows where on
+the display. Click **Layout** (L) to go into it and again to go back to the
+pixels.
+
+1. Run `make editor` and press L. The editor opens the layout of the repo.
+   To save in place in Chrome or Edge, click **Open repo** (Cmd+O) and
+   select the `nice-view-eye` folder. In other browsers, Open repo reads the
+   folder, and Save downloads `layout.toml`.
+2. Click **Central** (C) or **Peripheral** (P).
+3. Drag a box to move it, or select it and use the arrow keys.
+4. Click **Save** (Cmd+S). Save changes only the `x` and `y` values of the
+   boxes that moved, so your comments stay.
+5. Run `make assets`. Then look at `docs/central.png` and
+   `docs/peripheral.png`, and build the firmware.
+
+| Control | Shortcut | What it does |
+| --- | --- | --- |
+| Drag | | Moves a box, in whole pixels. |
+| Arrow keys | | Move the selected box 1 px. Shift with an arrow key moves it 8 px. |
+| Tab / Shift+Tab | | Selects the next or previous box. Esc selects none. |
+| Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
+| Boxes list | | Click a row to select its box. |
+
+Each box shows its part of `docs/central.png` or `docs/peripheral.png`, so
+it looks as on the display. These previews come from the layout at the last
+`make assets`, so run `make assets` before you open the layout if you
+changed `layout.toml` by hand.
+
+A red box is off the screen or overlaps another box. The status bar and the
+boxes list give the reason. Save is not possible while a box is red, because
+`make assets` would stop.
+
+To add or remove a box, or to change its size, change `assets/layout.toml`
+in a text editor. Keep each placement on one line: Layout mode reads and
+writes the file one line at a time.

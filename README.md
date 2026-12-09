@@ -82,11 +82,95 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 | --- | --- | --- | --- |
 | `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
 | `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
-| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the peripheral art if it is an animated GIF. Set to `n` to show only its first frame. | y |
+| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the images of the layout that are animated GIFs. Set to `n` to show only their first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 The shield sets `CONFIG_ZMK_DISPLAY_BLANK_ON_IDLE=n`, so the screen stays on.
 Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
+
+## Customize the screen
+
+The layout, the art and the generated C are in this repo, and your
+zmk-config cannot change them. To customize the screen, fork this repo,
+make your changes in the fork, run `make assets`, and commit the result.
+Then set the `nice-view-eye` project in your `config/west.yml` to your
+fork (`remote` and `revision`).
+
+`assets/layout.toml` gives what shows where on each half. Each line is one
+box on the screen, in portrait px (68 px wide and 160 px tall, as the
+previews show):
+
+```toml
+central = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 43, y = 0, w = 24, h = 15 },
+  { widget = "wpm_chart", x = 0, y = 64, w = 68, h = 35 },
+  # ...
+]
+peripheral = [
+  # ...
+  { image = "peripheral_art", x = 0, y = 34, w = 68, h = 126 },
+]
+```
+
+A box shows one of these:
+
+- **widget**: live state, drawn by C code in `boards/shields/nice_view_eye/widgets/`.
+- **image**: an art role of `assets/assets.toml`. A PNG is a still image, and
+  an animated GIF plays. `w` and `h` are the size of the image.
+- **text**: a fixed label in the screen font. Add `align = "center"` or
+  `align = "right"` to align it in the box.
+
+| Widget | Shows | Halves |
+| --- | --- | --- |
+| `output` | The USB or Bluetooth badge. On the peripheral, the link to the central. | both |
+| `battery` | The battery level, with a bolt when it charges. | both |
+| `keyname` | The name of the last key that you pressed. | central |
+| `wpm_chart` | The WPM of the last 10 updates as a line on the grid. | central |
+| `wpm` | The current WPM. | central |
+| `profiles` | The 5 Bluetooth profiles, and which one is active. | central |
+| `layer` | The name of the highest active layer. | central |
+
+The peripheral half gets only its battery and its link to the central. A
+central widget on the peripheral shows no data.
+
+To move, add or remove something, change `assets/layout.toml` and run
+`make assets`. The script stops with a message if a box is off the screen,
+if two boxes overlap, or if a widget's icons do not fit in its box. Then look
+at the previews in `docs/` and build the firmware. To move the boxes with
+the mouse, use the Layout mode of the [pixel editor](#pixel-editor).
+
+### Add a widget
+
+A widget is a draw function in a new file in
+`boards/shields/nice_view_eye/widgets/`. It draws from the top left of its
+box and stays inside `w` x `h`. `WIDGET_DEFINE` gives it a name for the
+layout and the parts of the state that make it draw again:
+
+```c
+#include "widget.h"
+
+static void draw_charge_bar(lv_obj_t *canvas, int32_t w, int32_t h,
+                            const struct status_state *state) {
+    lv_draw_rect_dsc_t rect_dsc;
+    init_rect_dsc(&rect_dsc, LVGL_FOREGROUND);
+    canvas_draw_rect(canvas, 0, 0, w * state->battery / 100, h, &rect_dsc);
+}
+
+WIDGET_DEFINE(charge_bar, draw_charge_bar, STATE_BATTERY, 0);
+```
+
+Then put `{ widget = "charge_bar", x = 0, y = 36, w = 68, h = 4 }` in the
+layout. The last argument of `WIDGET_DEFINE` is a period in ms: if it is
+more than 0, the widget also draws again at that interval, for an animation
+that the code makes. `widgets/widget.h` lists the state parts, and
+`widgets/util.h` has the drawing helpers and `struct status_state`. A widget
+for other state needs a field in `struct status_state` and a listener in
+`widgets/screen.c` that sets it.
+
+The previews show a widget that has no preview function as an outline of
+its box. To show sample data, add a function to `PREVIEWS` in
+`tools/gen_assets.py`.
 
 ## Change the art, icons and font
 
@@ -108,15 +192,17 @@ peripheral_art = "art/eye.gif"
 To use another image or font, change the path in the manifest and run
 `make assets`. The C code uses only the role names, so it does not change.
 
-- The art (`peripheral_art`) is a 1-bit image, 68 px wide and at most 126 px
-  tall, drawn as it looks on the display: white is a lit pixel and black is
-  the background. A PNG gives a still image. An animated GIF plays in a loop,
-  and each frame stays for its duration in the GIF. The preview shows the
-  first frame.
+- The art (`[art]`) is 1-bit, drawn as it looks on the display: white is a
+  lit pixel and black is the background. A PNG gives a still image. An
+  animated GIF plays in a loop, and each frame stays for its duration in the
+  GIF. The preview shows the first frame. The layout gives its place, and its
+  box has the size of the image.
 - The two Bluetooth profile icons are 1-bit and must be the same size. Five
-  of them with 3 px between them must fit in 68 px, so an icon is at most
-  11 px wide. The row stays centered when you change the size.
-- The other icons (`assets/icons/`) are 1-bit PNGs of the same kind.
+  of them with 3 px between them must fit in the width of the `profiles`
+  box. The row stays centered in the box.
+- The output icons are the full badge (24 x 15 px), and the widget centers
+  them in its box. The other icons (`assets/icons/`) are 1-bit PNGs of the
+  same kind.
 
 To draw them, use the [pixel editor](#pixel-editor).
 
@@ -145,7 +231,8 @@ It has a pen, an eraser, a selection that you can move, undo, zoom, animation
 frames with onion skin, a duration for each frame, and a 1x preview that plays
 the animation. It opens and saves PNG and animated GIF files. In Chrome and
 Edge, Save writes back to the file that you opened. Other browsers download
-the file.
+the file. Its Layout mode moves the boxes of `assets/layout.toml` with the
+mouse.
 
 See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
 eye art, the shortcuts and the file formats.

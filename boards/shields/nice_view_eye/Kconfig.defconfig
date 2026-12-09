@@ -36,7 +36,7 @@ config NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX
     default 100
 
 config NICE_VIEW_EYE_ANIMATION
-    bool "Animate the peripheral art if its source is an animated GIF"
+    bool "Play the image boxes of the layout whose art is an animated GIF"
     default y
 
 config NICE_VIEW_WIDGET_STATUS

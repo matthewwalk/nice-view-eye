@@ -1,67 +1,36 @@
 #include <zephyr/kernel.h>
 #include "output.h"
-#include "../generated/assets.h"
+#include "widget.h"
 
-#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-static void draw_usb_connected(lv_obj_t *canvas) {
-    lv_draw_image_dsc_t img_dsc;
-    lv_draw_image_dsc_init(&img_dsc);
-
-    canvas_draw_img(canvas, 45, 2, &output_icon_usb, &img_dsc);
-}
-
-static void draw_ble_unbonded(lv_obj_t *canvas) {
-    lv_draw_image_dsc_t img_dsc;
-    lv_draw_image_dsc_init(&img_dsc);
-
-    canvas_draw_img(canvas, 44, 0, &output_icon_bt_unbonded, &img_dsc);
-}
-#endif
-
-static void draw_ble_disconnected(lv_obj_t *canvas) {
-    lv_draw_image_dsc_t img_dsc;
-    lv_draw_image_dsc_init(&img_dsc);
-
-    canvas_draw_img(canvas, 49, 0, &output_icon_bt_no_signal, &img_dsc);
-}
-
-static void draw_ble_connected(lv_obj_t *canvas) {
-    lv_draw_image_dsc_t img_dsc;
-    lv_draw_image_dsc_init(&img_dsc);
-
-    canvas_draw_img(canvas, 49, 0, &output_icon_bt, &img_dsc);
-}
-
-void draw_output_status(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
-    canvas_draw_text(canvas, 0, 0, 25, &label_dsc, "SIG");
-
-    lv_draw_rect_dsc_t rect_white_dsc;
-    init_rect_dsc(&rect_white_dsc, LVGL_FOREGROUND);
-    canvas_draw_rect(canvas, 43, 0, 24, 15, &rect_white_dsc);
-
+/* The badge of the output: USB, or Bluetooth connected, not connected or not
+ * bonded. On the peripheral, the Bluetooth badge shows the link to the
+ * central. */
+static const lv_img_dsc_t *output_icon(const struct status_state *state) {
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     switch (state->selected_endpoint.transport) {
-    case ZMK_TRANSPORT_USB: draw_usb_connected(canvas); break;
-
+    case ZMK_TRANSPORT_USB: return &output_icon_usb;
     case ZMK_TRANSPORT_BLE:
-        if (state->active_profile_bonded) {
-            if (state->active_profile_connected) {
-                draw_ble_connected(canvas);
-            } else {
-                draw_ble_disconnected(canvas);
-            }
-        } else {
-            draw_ble_unbonded(canvas);
+        if (!state->active_profile_bonded) {
+            return &output_icon_bt_unbonded;
         }
-        break;
+        return state->active_profile_connected ? &output_icon_bt : &output_icon_bt_no_signal;
+    default: return NULL; /* no output: an empty box */
     }
 #else
-    if (state->connected) {
-        draw_ble_connected(canvas);
-    } else {
-        draw_ble_disconnected(canvas);
-    }
+    return state->connected ? &output_icon_bt : &output_icon_bt_no_signal;
 #endif
 }
+
+/* The badge, centered in the box. */
+static void draw_output(lv_obj_t *canvas, int32_t w, int32_t h, const struct status_state *state) {
+    const lv_img_dsc_t *icon = output_icon(state);
+    if (icon == NULL) {
+        return;
+    }
+
+    lv_draw_image_dsc_t img_dsc;
+    lv_draw_image_dsc_init(&img_dsc);
+    canvas_draw_img(canvas, (w - icon->header.w) / 2, (h - icon->header.h) / 2, icon, &img_dsc);
+}
+
+WIDGET_DEFINE(output, draw_output, STATE_OUTPUT, 0);

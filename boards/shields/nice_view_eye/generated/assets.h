@@ -2,6 +2,7 @@
 #pragma once
 
 #include <lvgl.h>
+#include <zephyr/kernel.h>
 
 LV_FONT_DECLARE(screen_font);
 
@@ -14,7 +15,23 @@ LV_IMG_DECLARE(wpm_grid);
 LV_IMG_DECLARE(bt_indicator_icon_enabled);
 LV_IMG_DECLARE(bt_indicator_icon_disabled);
 
-#define PERIPHERAL_ART_OFFSET_X 0
-#define PERIPHERAL_ART_FRAME_COUNT 21
-extern const lv_img_dsc_t *const peripheral_art_frames[];
-extern const uint16_t peripheral_art_durations[];
+/* The frames of an art role, rotated for the landscape panel. A still image
+ * has one frame. */
+struct art {
+    const lv_img_dsc_t *const *frames;
+    const uint16_t *durations; /* ms, in play order */
+    uint16_t count;
+};
+
+extern const struct art peripheral_art;
+
+/* The placements of assets/layout.toml for this split role (layout.c). */
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#define LAYOUT_COUNT 10
+#define LAYOUT_MAX_W 68
+#define LAYOUT_MAX_H 35
+#else
+#define LAYOUT_COUNT 5
+#define LAYOUT_MAX_W 42
+#define LAYOUT_MAX_H 16
+#endif

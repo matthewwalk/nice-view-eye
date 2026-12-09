@@ -11,6 +11,10 @@ LCD, 160 x 68 px, 1 bit per pixel). It is a fork of
 [nice-view-gem](https://github.com/M165437/nice-view-gem) and keeps most of
 its layout and widgets.
 
+The screen is a framework: `assets/layout.toml` places widgets, images and
+text labels in boxes, and a user changes the screen with no C change, or with
+one new widget file. The default layout:
+
 - **Central half:** signal, battery, last key name, WPM chart, Bluetooth
   profiles (as eyes), and layer name.
 - **Peripheral half:** signal, battery, and an eye that blinks
@@ -47,7 +51,7 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 # with the editor attached as pixel-editor.html (.github/workflows/release.yml).
 
 # Regenerate the generated C and the README previews after you change a file
-# in assets/ (a font, an icon, the art or assets.toml).
+# in assets/ (a font, an icon, the art, assets.toml or layout.toml).
 uv run --locked tools/gen_assets.py
 
 # Format C code with the pinned clang-format (version in the Makefile).
@@ -68,14 +72,29 @@ Their GitHub Actions also build the firmware.
 
 ## Architecture
 
-### Screen layout and rotation
+### Layout, boxes and rotation
 
 The display is landscape (160 x 68), but all drawing is in portrait (68 px
-wide, 160 px tall). Each section is a 68 x 68 `L8` canvas. The code draws in
-portrait, then `rotate_canvas()` (`widgets/util.c`) rotates the canvas by
-270 degrees. The central screen has three canvases (top, middle, bottom) at
-the offsets in `widgets/util.h`. The peripheral screen has one canvas (top)
-and the art as an `lv_img`, which `gen_assets.py` stores already rotated.
+wide, 160 px tall). `assets/layout.toml` lists the placements of each half.
+Each placement has a box (x, y, w, h) in portrait px and is one of these:
+
+- **widget:** a draw function in `widgets/`, named with `WIDGET_DEFINE`
+  (`widgets/widget.h`).
+- **image:** an `[art]` role, an `lv_img` with frames that the generator
+  stores already rotated. `widgets/image.c` plays a GIF.
+- **text:** a fixed label in `screen_font`.
+
+`tools/gen_assets.py` checks the layout (boxes on the screen, no overlap,
+known widgets and art, icons that fit) and writes `generated/layout.c`: the
+`layout[]` table for each split role and an `L8` canvas buffer for each text
+and widget box. `LAYOUT_COUNT`, `LAYOUT_MAX_W` and `LAYOUT_MAX_H` are in
+`generated/assets.h`.
+
+`widgets/screen.c` makes a landscape canvas (h x w) for each box at
+`(160 - y - h, x)`. To draw a box, it sets a hidden scratch canvas to w x h,
+fills the background, calls the widget's draw function (or draws the text),
+then `rotate_into()` (`widgets/util.c`) turns the result by 270 degrees into
+the canvas of the box.
 
 LVGL white is the dark background on the display, and LVGL black is a lit
 pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
@@ -84,28 +103,28 @@ pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
 
 ### Central and peripheral builds
 
-`CMakeLists.txt` selects the source files by split role. `screen.c`,
-`keyname.c`, `layer.c`, `profile.c` and `wpm.c` compile only for the central
-(or a keyboard that is not split). `screen_peripheral.c`, `art.c` and
-`generated/art_data.c` compile only for the peripheral. `struct status_state`
-(`widgets/util.h`) has different fields for each role. Code that is shared
-must compile in both configurations.
+Both roles compile all of `widgets/*.c` and `generated/*.c`, and
+`struct status_state` (`widgets/util.h`) has the same fields in both. The
+`layout[]` table of a role refers only to the widgets and art that it uses,
+and the linker removes the rest (the eye art is not in the central
+firmware). Only the listeners in `screen.c` and the code that reads ZMK
+state are inside
+`#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 
 ### Widget update flow
 
-Each status (battery, output, layer, WPM, key) in `screen.c` and
-`screen_peripheral.c` follows the same ZMK pattern:
+Each status (battery, output, layer, WPM, key, and the peripheral link) in
+`screen.c` follows the same ZMK pattern:
 
 1. `ZMK_DISPLAY_WIDGET_LISTENER` and `ZMK_SUBSCRIPTION` connect a ZMK event
    to a `*_get_state` function (it runs in the event context) and an
    `*_update_cb` function (it runs on the display work queue).
 2. The update callback copies the state into `widget->state`.
-3. It redraws the whole canvas that shows that state (`draw_top`,
-   `draw_middle` or `draw_bottom`): fill the background, draw each widget,
-   rotate.
+3. It calls `redraw()` with the `STATE_*` part that changed. `redraw()`
+   draws again each widget box whose `redraw_on` has that part. A widget
+   with a `period_ms` also draws again on an `lv_timer`.
 
-The `widgets/*.c` files (other than the two screen files) only draw. They do
-not subscribe to events.
+The widget files only draw. They do not subscribe to events.
 
 ### Assets
 
@@ -113,12 +132,13 @@ not subscribe to events.
   `assets/assets.toml` maps each role to a source.
 - The widgets use assets only by role name (`screen_font`,
   `battery_icon_charging`, `output_icon_*`, `wpm_grid`,
-  `bt_indicator_icon_enabled` and `_disabled`, `peripheral_art`), declared
-  in `generated/assets.h`. To use another font or icon, change the manifest
-  and run `make assets`. No C changes.
+  `bt_indicator_icon_enabled` and `_disabled`), declared in
+  `generated/assets.h`. The layout uses art roles (`peripheral_art`) by name.
+  To use another font or icon, change the manifest and run `make assets`. No
+  C changes.
 - `generated/` holds the output of `tools/gen_assets.py`: `assets.h`,
-  `font_data.c`, `icon_data.c` and `art_data.c`. Do not edit them.
-  `CMakeLists.txt` compiles them, and `art_data.c` only for the peripheral.
+  `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
+  them.
 - The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII. It
   has no fallback font.
 
@@ -151,7 +171,9 @@ different and most examples online use LVGL 8.
 Path-scoped rule files hold the detailed conventions. Read the ones that
 match the files you change:
 
-- `firmware.md`: C sources in the shield (LVGL 9, rotation, split roles).
+- `code-style.md`: C module design (small headers, `static` by default),
+  types, constants, memory, includes and comments.
+- `firmware.md`: C sources in the shield (LVGL 9, boxes, widgets, split roles).
 - `build-config.md`: Kconfig, `.conf`, overlay, CMake and module metadata.
 - `art.md`: the asset pipeline and the generated files.
 
@@ -161,19 +183,20 @@ match the files you change:
 /
 ├── boards/shields/nice_view_eye/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
-│   ├── widgets/                 # screen.c (central), screen_peripheral.c, one file per widget
-│   ├── generated/               # assets.h and the C data (generated)
-│   ├── CMakeLists.txt           # selects sources by split role
+│   ├── widgets/                 # screen.c (both roles), widget.h, image.c, one file per widget
+│   ├── generated/               # assets.h, the C data and layout.c (generated)
+│   ├── CMakeLists.txt           # compiles widgets/ and generated/ for both roles
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format
 ├── assets/
 │   ├── assets.toml              # role -> source (font, icons, art)
+│   ├── layout.toml              # the boxes of each half: widgets, images, text
 │   ├── fonts/alkhemikal/        # sheet.png + font.toml
 │   ├── icons/                   # 1-bit PNG icons
-│   └── art/                     # the peripheral art (PNG or animated GIF)
+│   └── art/                     # the art for image boxes (PNG or animated GIF)
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
-├── tools/pixel_editor.html      # 1-bit editor for the images and the font sheet
-└── docs/                        # previews (generated), editor.png, pixel-editor.md
+├── tools/pixel_editor.html      # 1-bit editor for the images, and Layout mode for layout.toml
+└── docs/                        # previews (generated), editor screenshots, pixel-editor.md
 ```
