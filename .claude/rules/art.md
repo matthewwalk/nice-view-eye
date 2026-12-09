@@ -11,7 +11,10 @@ paths:
 
 - `assets/` holds the sources: `fonts/<name>/` (a glyph sheet and its
   `font.toml`), `icons/*.png` and `art/*.png`. All images are 1-bit, white
-  is a lit pixel, drawn in portrait as they look on the display.
+  is a lit pixel, drawn in portrait as they look on the display. A pixel is
+  lit when its alpha is 128 or more and the mean of R, G and B is 128 or
+  more: `to_1bit` in the generator and the pixel editor use the same rule.
+  Keep them in step.
 - `assets/assets.toml` maps each role to a source. The C code uses only the
   role names (`screen_font`, `output_icon_bt`, `bt_indicator_icon_enabled`,
   `peripheral_art` and the others), so a new source needs only a change in
@@ -79,7 +82,9 @@ paths:
   into the C. Each widget has a function in `PREVIEWS` that draws sample
   data in its box as the C does. If you change how a widget draws, change
   its preview function to match. A widget with no preview function shows as
-  the outline of its box.
+  the outline of its box. A widget preview skips a character that
+  `screen_font` does not have (`strict=False`), because the firmware draws
+  it from the fallback font.
 - The C images use `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
   bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the images invert
   with the rest of the screen.

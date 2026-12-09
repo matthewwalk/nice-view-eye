@@ -63,10 +63,23 @@ PALETTE = [
 ]
 
 
+def to_1bit(img: Image.Image) -> Image.Image:
+    """Lit where alpha >= 128 and the mean of R, G and B >= 128: the rule of the pixel editor."""
+    rgba = img.convert("RGBA")
+    out = Image.new("1", rgba.size, 0)
+    src, px = rgba.load(), out.load()
+    for y in range(rgba.height):
+        for x in range(rgba.width):
+            r, g, b, a = src[x, y]
+            if a >= 128 and r + g + b >= 3 * 128:
+                px[x, y] = 1
+    return out
+
+
 def load_1bit(path: Path) -> Image.Image:
     if not path.is_file():
         raise SystemExit(f"{path.relative_to(ROOT)} does not exist")
-    return Image.open(path).convert("1")
+    return to_1bit(Image.open(path))
 
 
 Frame = tuple[Image.Image, int]  # the image and its time on the display in ms
@@ -80,7 +93,7 @@ def load_art(path: Path) -> list[Frame]:
     frames = []
     for i in range(getattr(src, "n_frames", 1)):
         src.seek(i)
-        frames.append((src.convert("1"), src.info.get("duration", 0)))
+        frames.append((to_1bit(src), src.info.get("duration", 0)))
     if len(frames) > 1 and not all(0 < ms <= 0xFFFF for _, ms in frames):
         raise SystemExit(f"{path.relative_to(ROOT)}: each frame needs a duration from 1 to 65535 ms")
     return frames
@@ -150,8 +163,14 @@ class Font:
     def width(self, text: str) -> int:
         return sum(self.glyph(c).adv for c in text)
 
-    def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left") -> None:
-        """Draw as lv_draw_label does in the area from x1 to x1 + max_w."""
+    def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left", strict: bool = True) -> None:
+        """Draw as lv_draw_label does in the area from x1 to x1 + max_w.
+
+        With strict False, skip each character that the font does not have.
+        The firmware draws it from the fallback font, which the previews do not have.
+        """
+        if not strict:
+            text = "".join(c for c in text if c in self.glyphs)
         area_w = max_w + 1
         if self.width(text) > area_w:
             # LVGL breaks a first word that is wider than its area onto a second line.
@@ -579,14 +598,14 @@ def preview_output(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) 
 
 def preview_battery(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
     box = Image.new("1", (w, h), 0)
-    font.draw(box, 0, 0, w, "87%", align="right")
+    font.draw(box, 0, 0, w, "87%", align="right", strict=False)
     return box
 
 
 def preview_text(sample: str) -> Preview:
     def draw(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
         box = Image.new("1", (w, h), 0)
-        font.draw(box, 0, 0, w, sample, align="center")
+        font.draw(box, 0, 0, w, sample, align="center", strict=False)
         return box
 
     return draw
@@ -597,7 +616,7 @@ WPM_SAMPLE = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
 
 def preview_wpm(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
     box = Image.new("1", (w, h), 0)
-    font.draw(box, 0, 0, w, str(WPM_SAMPLE[-1]), align="right")
+    font.draw(box, 0, 0, w, str(WPM_SAMPLE[-1]), align="right", strict=False)
     return box
 
 
