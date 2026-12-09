@@ -344,9 +344,8 @@ def load_layout(art: dict[str, list[Frame]]) -> Layout:
                 if name not in art:
                     raise SystemExit(f"layout.toml: {role}: no art role {name!r} in assets.toml")
                 img = art[name][0][0]
-                for key, size in (("w", img.width), ("h", img.height)):
-                    if entry.setdefault(key, size) != size:
-                        raise SystemExit(f"layout.toml: {role}: image {name!r} is {img.width} x {img.height} px, so {key} must be {size}")
+                if (entry.get("w"), entry.get("h")) != img.size:
+                    raise SystemExit(f"layout.toml: {role}: image {name!r} is {img.width} x {img.height} px: give w = {img.width}, h = {img.height}")
             missing = [k for k in ("x", "y", "w", "h") if k not in entry]
             if missing:
                 raise SystemExit(f"layout.toml: {role}: {kind} {name!r} needs {', '.join(missing)}")

@@ -9,7 +9,7 @@
 #
 #   widget = "<name>"   C code that shows live state (widgets/*.c, WIDGET_DEFINE).
 #   image = "<role>"    an [art] role of assets.toml (a PNG, or a GIF that plays).
-#                       w and h come from the image.
+#                       w and h must be the size of the image.
 #   text = "<label>"    a fixed label in screen_font. align = "left" (the
 #                       default), "center" or "right". The text can use 1 px
 #                       more than w, for the space after the last glyph.
@@ -40,5 +40,5 @@ peripheral = [
   { widget = "output", x = 43, y = 0, w = 24, h = 15 },
   { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
   { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
-  { image = "peripheral_art", x = 0, y = 34 },
+  { image = "peripheral_art", x = 0, y = 34, w = 68, h = 126 },
 ]
