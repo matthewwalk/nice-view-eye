@@ -1252,7 +1252,7 @@ async function loadFile(file, handle, asset = null) {
   }
   const bitmap = await createImageBitmap(file);
   setMode(false);
-  if (bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
+  if (asset || bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
   const frames = framesFromImage(bitmap);
   resetDocument(frames, frames.map(() => FRAME_MS), file.name, handle ?? null, asset);
 }
@@ -1285,6 +1285,8 @@ async function encodeFile(name) {
 }
 
 async function save(saveAs) {
+  // Save writes the asset of a box only to its own file in the repo folder.
+  const toAsset = Boolean(state.asset && state.fileHandle && !saveAs && window.showSaveFilePicker);
   if (window.showSaveFilePicker) {
     try {
       if (!state.fileHandle || saveAs) {
@@ -1308,7 +1310,8 @@ async function save(saveAs) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   state.dirty = false;
-  if (state.asset) await artSaved(state.asset.role);
+  if (toAsset) await artSaved(state.asset.role);
+  else state.asset = null;  // the image is now a file of its own
   updateChrome();
 }
 
@@ -1340,6 +1343,7 @@ const layout = {
   text: null,        // assets/layout.toml as opened or last saved
   lines: [],         // its lines
   ends: {},          // role -> the line of the ] that ends its list
+  empty: {},         // role -> true if its list is "role = []" on one line
   original: { central: [], peripheral: [] },  // role -> the lines of its placements in the file
   boxes: { central: [], peripheral: [] },
   index: null,       // docs/editor.json
@@ -1381,10 +1385,12 @@ const sameFields = (a, b) => FIELDS.every((k) => a[k] === b[k]);
 // A text with no font uses defaultFont, the folder of screen_font.
 function parseLayout(text, defaultFont) {
   const lines = text.split("\n");
-  const boxes = { central: [], peripheral: [] }, ends = {};
+  const boxes = { central: [], peripheral: [] }, ends = {}, empty = {};
   let role = null;
   lines.forEach((raw, i) => {
     const code = codeOf(raw).trim();
+    const none = code.match(/^(central|peripheral)\s*=\s*\[\s*\]$/);
+    if (none) { ends[none[1]] = i; empty[none[1]] = true; return; }
     const start = code.match(/^(central|peripheral)\s*=\s*\[$/);
     if (start) { role = start[1]; return; }
     if (role && code === "]") { ends[role] = i; role = null; return; }
@@ -1408,7 +1414,7 @@ function parseLayout(text, defaultFont) {
   for (const role of ROLES) {
     if (ends[role] === undefined) throw new Error(`the file has no ${role} = [ ... ] list`);
   }
-  return { lines, ends, boxes };
+  return { lines, ends, empty, boxes };
 }
 
 function formatBox(b) {
@@ -1435,7 +1441,14 @@ function layoutText() {
   layout.lines.forEach((raw, i) => {
     const role = ROLES.find((r) => layout.ends[r] === i);
     if (role) {
-      for (const b of layout.boxes[role]) if (b.line === null) out.push(indent[role] + formatBox(b));
+      const added = layout.boxes[role].filter((b) => b.line === null).map((b) => indent[role] + formatBox(b));
+      if (layout.empty[role]) {
+        // An empty list on one line: write it on more lines if it gets boxes.
+        const lead = raw.match(/^\s*/)[0];
+        out.push(...(added.length ? [`${lead}${role} = [`, ...added, lead + "]" + raw.slice(codeOf(raw).trimEnd().length)] : [raw]));
+        return;
+      }
+      out.push(...added);
     }
     const b = current.get(i);
     if (b) {
@@ -1696,6 +1709,9 @@ async function saveLayout() {
   for (const role of ROLES) parsed.boxes[role].forEach((b, i) => { b.shot = layout.boxes[role][i].shot; });
   Object.assign(layout, parsed, { text });
   layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
+  // The undo steps refer to the lines of the file before the save.
+  layout.undo = [];
+  layout.redo = [];
   layout.message = layout.dir
     ? "Saved assets/layout.toml. Run make assets."
     : "Downloaded layout.toml. Put it in assets/ and run make assets.";
@@ -1804,7 +1820,7 @@ function fillAddNames() {
   $("addText").classList.toggle("off", kind !== "text");
   for (const el of document.querySelectorAll(".fontRow")) el.classList.toggle("off", kind !== "text");
   const fonts = Object.keys(layout.index.fonts);
-  if ($("addFont").options.length !== fonts.length) {
+  if ([...$("addFont").options].map((o) => o.value).join() !== fonts.join()) {
     $("addFont").replaceChildren(...fonts.map((f) => new Option(f, f, false, f === layout.index.text_font)));
   }
 }
