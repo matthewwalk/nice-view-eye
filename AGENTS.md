@@ -171,6 +171,8 @@ different and most examples online use LVGL 8.
 Path-scoped rule files hold the detailed conventions. Read the ones that
 match the files you change:
 
+- `code-style.md`: C module design (small headers, `static` by default),
+  types, constants, memory, includes and comments.
 - `firmware.md`: C sources in the shield (LVGL 9, boxes, widgets, split roles).
 - `build-config.md`: Kconfig, `.conf`, overlay, CMake and module metadata.
 - `art.md`: the asset pipeline and the generated files.
