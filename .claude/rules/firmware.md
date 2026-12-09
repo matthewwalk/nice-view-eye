@@ -17,16 +17,25 @@ paths:
 - Use `LVGL_BACKGROUND` and `LVGL_FOREGROUND` for colors. They follow
   `CONFIG_NICE_VIEW_WIDGET_INVERTED`.
 
-## Coordinates
+## Widgets and boxes
 
-- Draw in portrait on a 68 x 68 canvas: x goes across the short side of the
-  display, y goes along the long side. `rotate_canvas()` turns the result
-  for the landscape panel. Every draw function must end with
-  `rotate_canvas(canvas)`.
-- The central screen places its three canvases with `BUFFER_OFFSET_MIDDLE`
-  and `BUFFER_OFFSET_BOTTOM` (`widgets/util.h`). If you change a section's
-  height, change these offsets and the preview in `tools/gen_assets.py`
-  together.
+- A widget is a draw function with the signature of `struct widget` in
+  `widgets/widget.h`, and a `WIDGET_DEFINE(name, draw, redraw_on, period_ms)`
+  at the start of a line (the generator finds the names there).
+- A widget draws in portrait from (0, 0), the top left of its box, and stays
+  inside `w` x `h`. It must not know where its box is: `assets/layout.toml`
+  gives the position, and the box can move. Scale or center the drawing in
+  `w` and `h`, as `wpm.c` and `profile.c` do.
+- A widget draws only its state and its icons. Do not draw a fixed shape (a
+  plate, a frame) in C: put it in the icon, so the icon file shows all of
+  the pixels.
+- Do not rotate or fill the background in a widget. `screen.c` does both.
+- `redraw_on` names the `STATE_*` parts that the widget shows. A listener
+  in `screen.c` calls `redraw()` with the part that it changed, and only
+  those boxes draw again. A redraw of all boxes costs time on the display
+  thread.
+- If you change how a widget draws, change its `PREVIEWS` function in
+  `tools/gen_assets.py` to match.
 
 ## Widget listeners
 
@@ -35,15 +44,16 @@ paths:
 - The listener keeps only the newest state until the display work queue runs.
   If a state is short-lived (a key press that a release follows), keep it in a
   `static` in `*_get_state`, as `key_status_get_state` does.
-- The update callback must redraw only the canvas that shows the changed
-  state. A redraw of the full screen costs time on the display thread.
+- New state: add a field to `struct status_state` (`widgets/util.h`), a
+  `STATE_*` part to `widgets/widget.h`, and a listener in `screen.c`.
 
 ## Split roles
 
-- A new widget file goes in `CMakeLists.txt` under the correct role branch.
-- Put fields that only one role uses inside the existing
-  `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`
-  block of `struct status_state`.
+- `struct status_state` has the same fields for both roles, and both roles
+  compile all widget files. A widget that reads central-only state shows
+  defaults on the peripheral.
+- Put the listeners and the ZMK calls that exist only for one role inside
+  `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 - After a change, build both halves. A change that builds for the central can
   fail for the peripheral.
 
@@ -53,5 +63,5 @@ paths:
   (`tools/gen_assets.py` output).
 - Use assets only by their role names from `generated/assets.h` (see
   `assets/assets.toml`). Do not declare an image or a font in a widget.
-- Keep the file layout of nice-view-gem (one file per widget, `draw_*_status`
-  as the entry point), so later upstream fixes are easy to compare.
+- One file for each widget (or for a small group, as `wpm.c`), with its
+  draw functions `static` and its `WIDGET_DEFINE` at the end.

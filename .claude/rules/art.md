@@ -17,8 +17,15 @@ paths:
   the manifest. Do not name an asset after its source in C.
 - A new role: add it to the manifest, run the generator, then use the name
   in a widget. `generated/assets.h` declares every role in the manifest.
+- `assets/layout.toml` places the widgets, images and text of each half in
+  boxes (portrait px). Keep each placement on one line: the pixel editor's
+  Layout mode reads and writes the file line by line. The generator stops
+  if a box is off the 68 x 160 screen, if two boxes of one half overlap, if
+  a widget or art role does not exist, if an image box is not the size of
+  the image, or if a widget's icons do not fit in its box
+  (`check_widget_icons`).
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
-  `icon_data.c`, `art_data.c` and `docs/*.png`. Do not edit these files by
+  `icon_data.c`, `art_data.c`, `layout.c` and `docs/*.png`. Do not edit these files by
   hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
 - A font folder holds `sheet.png` and `font.toml`. `font.toml` gives the
@@ -28,26 +35,29 @@ paths:
   in reading order. Draw each glyph from the left edge of its cell. The
   advance width is the width of the ink plus 1 px. An empty cell leaves its
   character out of the font, and the font has no fallback.
-- The widgets place text so that the baseline is 12 px below the y that
-  they give (line height 16, base line 4). A font with other metrics moves
-  the text. Then change the y values in the widgets and in the previews.
+- Text in a box has its baseline 12 px below the top of the box (line
+  height 16, base line 4). A text can use 1 px more than the box width, for
+  the space after its last glyph: so a right-aligned text ends at the right
+  edge of the box. A font with other metrics moves the text. Then change the
+  boxes in `layout.toml`.
 - `bt_indicator_icon_enabled` and `bt_indicator_icon_disabled` must be the
-  same size, and five of them with a 3 px gap must fit in 68 px.
-  `PROFILE_GAP` and `PROFILE_ROW` are in both `widgets/profile.c` and
-  `gen_assets.py`. Change them together.
-- `peripheral_art` is 68 px wide and at most 126 px tall. The top 34 rows of
-  the screen are for the sig and bat rows. The generator stores the art
-  rotated by 90 degrees clockwise for the landscape panel, and
-  `PERIPHERAL_ART_OFFSET_X` in `assets.h` places it.
-- `peripheral_art` can be a PNG (one frame) or an animated GIF. The generator
-  writes each different frame once, then `peripheral_art_frames` and
-  `peripheral_art_durations` (ms) in play order, and
-  `PERIPHERAL_ART_FRAME_COUNT`. `widgets/art.c` steps through them with an
-  `lv_timer` if `CONFIG_NICE_VIEW_EYE_ANIMATION` is on. Each frame is
-  about 1.1 KB of flash.
-- The previews draw with the same glyphs and icons that go into the C. If
-  you change the layout in C, change `draw_top`, `preview_central` or
-  `preview_peripheral` in the script to match.
+  same size, and five of them with a 3 px gap must fit in the `profiles`
+  box. `PROFILE_GAP` is in both `widgets/profile.c` and `gen_assets.py`.
+  Change them together.
+- The `output_icon_*` icons are the full badge (24 x 15 px, the lit plate
+  included). The widget centers them in its box.
+- An `[art]` role can be a PNG (one frame) or an animated GIF, of any size.
+  The generator stores it rotated by 90 degrees clockwise for the landscape
+  panel: each different frame once, then a `struct art` with the frames and
+  their durations (ms) in play order. An `image` box in the layout shows it,
+  and `widgets/image.c` steps through the frames with an `lv_timer` if
+  `CONFIG_NICE_VIEW_EYE_ANIMATION` is on. Each 68 x 126 frame is about
+  1.1 KB of flash.
+- The previews draw from the layout with the same glyphs and icons that go
+  into the C. Each widget has a function in `PREVIEWS` that draws sample
+  data in its box as the C does. If you change how a widget draws, change
+  its preview function to match. A widget with no preview function shows as
+  the outline of its box.
 - The C images use `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
   bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the images invert
   with the rest of the screen.
