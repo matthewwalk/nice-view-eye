@@ -82,7 +82,8 @@ Each placement has a box (x, y, w, h) in portrait px and is one of these:
   (`widgets/widget.h`).
 - **image:** an `[art]` role, an `lv_img` with frames that the generator
   stores already rotated. `widgets/image.c` plays a GIF.
-- **text:** a fixed label in `screen_font`.
+- **text:** a fixed label in a font folder of `assets/fonts/` (`font`, by
+  default the folder of `screen_font`).
 
 `tools/gen_assets.py` checks the layout (boxes on the screen, no overlap,
 known widgets and art, icons that fit) and writes `generated/layout.c`: the

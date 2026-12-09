@@ -72,7 +72,23 @@
   "images": [
     "peripheral_art"
   ],
-  "text": "screen_font",
+  "fonts": {
+    "alkhemikal": {
+      "asset": "fonts/alkhemikal",
+      "name": "Alkhemikal",
+      "cell": [
+        16,
+        17
+      ],
+      "columns": 5,
+      "chars": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+      "baseline": 12,
+      "line_height": 16,
+      "base_line": 4,
+      "space_advance": 5
+    }
+  },
+  "text_font": "alkhemikal",
   "assets": {
     "battery_icon_charging": {
       "path": "assets/icons/bolt.png",
@@ -122,7 +138,14 @@
     "screen_font": {
       "path": "assets/fonts/alkhemikal/sheet.png",
       "w": 80,
-      "h": 323
+      "h": 323,
+      "font": "alkhemikal"
+    },
+    "fonts/alkhemikal": {
+      "path": "assets/fonts/alkhemikal/sheet.png",
+      "w": 80,
+      "h": 323,
+      "font": "alkhemikal"
     }
   }
 }

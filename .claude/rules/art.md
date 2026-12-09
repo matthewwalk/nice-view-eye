@@ -32,11 +32,19 @@ paths:
   `docs/editor.json`. Do not edit these files by hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
 - `docs/editor.json` tells the editor's Layout view what a box can show and
-  which files make it up: the widgets, the art roles, the smallest box of
-  each widget (`widget_min_sizes`, which `check_widget_icons` also uses)
-  and the asset roles of each widget (each role that its `.c` file names).
+  which files make it up: the widgets, the art roles, the fonts with their
+  `font.toml` metrics, the smallest box of each widget (`widget_min_sizes`,
+  which `check_widget_icons` also uses) and the asset roles of each widget
+  (each role that its `.c` file names). The editor draws text from the font
+  sheets as `Font.draw` does: if you change how the generator draws text,
+  change `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
   The editor has no list of its own, so a new widget or asset shows in it
   after `make assets`.
+- Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
+  `_` (it is part of a C name). A `text` box names its font folder with
+  `font`, and the default is the folder of `screen_font`. The generator
+  compiles each `[fonts]` role, and `font_<folder>` for a font that only
+  text boxes use. A `[fonts]` role must point to a folder in `assets/fonts/`.
 - A font folder holds `sheet.png` and `font.toml`. `font.toml` gives the
   name, author, license and URL (they go into the generated C), the cell
   size, the columns, the baseline row, the LVGL `line_height` and
