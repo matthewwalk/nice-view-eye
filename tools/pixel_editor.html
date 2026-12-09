@@ -4,26 +4,25 @@
 <meta charset="utf-8">
 <title>1-bit pixel editor</title>
 <!--
-  1-bit pixel editor with animation frames. Open this file in a browser.
+  1-bit pixel editor for the nice!view eye display. Open this file in a
+  browser. It has two views:
 
-  White = lit pixel, black = background. Each frame has a duration in ms.
-  Set W and H in the toolbar, then click New for a blank canvas or Resize to
-  change the size and keep the pixels (from the top left).
+  - Layout (the start view) places the boxes of assets/layout.toml: what
+    shows where on the display. File > Open repo reads the layout, the
+    previews in docs/ and docs/editor.json (the widgets, the art and the
+    asset files of each box). Add, delete, move and resize boxes, then save
+    and run make assets. Save writes the lines of the new and changed boxes
+    and keeps all other lines.
+  - Pixels draws a 1-bit image with animation frames. Open an asset from a
+    box in Layout, or any PNG or GIF from the File menu. White = lit pixel,
+    black = background. Each frame has a duration in ms.
 
-  - GIF: Open reads every frame and its duration. Save writes a 1-bit
-    animated GIF that loops. GIF durations are in steps of 10 ms.
-  - PNG: a horizontal strip of frames, each W x H px. A strip with one frame
-    is a plain W x H image. Open reads an image as frames when it is H px
-    tall and a multiple of W px wide, else as one frame at its own size. A
-    PNG does not keep the durations.
-
-  The file name sets the format. In Chrome and Edge, Save writes back to the
-  file that you opened. Other browsers download the file.
-
-  Layout mode (L) moves the boxes of assets/layout.toml: what shows where on
-  the display. Open repo reads assets/layout.toml and the previews in docs/.
-  Save changes only the x and y values of the boxes that moved. Then run
-  make assets.
+  Images: a GIF keeps each frame and its duration (in steps of 10 ms). A PNG
+  is a horizontal strip of frames, each W x H px, and does not keep the
+  durations. An image opens as frames when it is H px tall and a multiple of
+  W px wide, else as one frame at its own size. The file name sets the
+  format. In Chrome and Edge, Save writes back to the file that you opened.
+  Other browsers download the file.
 -->
 <style>
   :root {
@@ -33,6 +32,7 @@
     --fg: #dddddd;
     --mute: #8a8a93;
     --accent: #7aa2f7;
+    --bad: #f7768e;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -43,16 +43,17 @@
     font: 13px/1.4 ui-monospace, Menlo, monospace;
   }
   body { display: flex; flex-direction: column; }
+  body.layout .px, body.pixels .lay { display: none !important; }
+  .off { display: none !important; }
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 6px 12px;
     align-items: center;
-    padding: 6px 8px;
+    padding: 4px 8px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
-  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
   button {
     background: #33333a;
     color: var(--fg);
@@ -65,8 +66,7 @@
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: 0.4; cursor: default; }
   button.on { background: var(--accent); border-color: var(--accent); color: #111; }
-  input[type=number] {
-    width: 48px;
+  input[type=number], input[type=text], select {
     background: #33333a;
     color: var(--fg);
     border: 1px solid var(--line);
@@ -74,9 +74,55 @@
     font: inherit;
     padding: 2px 4px;
   }
-  #status { margin-left: auto; color: var(--mute); white-space: nowrap; }
+  input[type=number] { width: 56px; }
+
+  /* Menus: a title button and a list of actions with their keys. */
+  nav { display: flex; gap: 2px; }
+  .menu { position: relative; }
+  .menu > button { background: none; border-color: transparent; }
+  .menu.open > button { background: #33333a; border-color: var(--line); }
+  .items {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10;
+    min-width: 220px;
+    padding: 4px;
+    margin-top: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .menu.open .items { display: flex; flex-direction: column; }
+  .items button {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: left;
+    background: none;
+    border-color: transparent;
+  }
+  .items button:hover:not(:disabled) { background: var(--accent); color: #111; }
+  .items button.checked::before { content: "\2713 "; }
+  .items button kbd { color: var(--mute); }
+  .items button:hover kbd { color: #111; }
+  .items hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+
+  /* Tool groups: a small label and the buttons of one kind of work. */
+  .group { display: flex; gap: 4px; align-items: center; padding-left: 12px; border-left: 1px solid var(--line); }
+  .glabel { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .seg { display: flex; }
+  .seg button { border-radius: 0; }
+  .seg button:first-child { border-radius: 4px 0 0 4px; }
+  .seg button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+  #zoomLevel { min-width: 56px; text-align: center; color: var(--mute); }
+  /* The status takes the rest of the row and shortens before it wraps. */
+  #status { flex: 1 1 120px; min-width: 0; text-align: right; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
   main { flex: 1; display: flex; gap: 16px; padding: 12px; min-height: 0; }
-  #stage {
+  #stage, #layoutStage {
     flex: 1;
     display: flex;
     min-width: 0;
@@ -85,13 +131,20 @@
   }
   /* margin: auto centers a small canvas and lets a large one scroll fully. */
   #editor { margin: auto; flex-shrink: 0; cursor: crosshair; touch-action: none; }
-  #zoomLevel { min-width: 56px; text-align: center; color: var(--mute); }
-  aside { display: flex; flex-direction: column; gap: 10px; width: 230px; overflow-y: auto; }
+  #layoutCanvas { margin: auto; flex-shrink: 0; touch-action: none; }
+  aside { display: flex; flex-direction: column; gap: 10px; width: 300px; overflow-y: auto; }
   aside h2 { font-size: 12px; font-weight: normal; color: var(--mute); margin: 0; }
   .previews { display: flex; gap: 12px; align-items: flex-start; }
-  canvas.px { image-rendering: pixelated; display: block; }
-  .help { color: var(--mute); font-size: 12px; }
-  .help kbd { color: var(--fg); }
+  canvas.px-art { image-rendering: pixelated; display: block; }
+
+  /* The keys of a view: one row for each key and what it does. */
+  details.keys { color: var(--mute); font-size: 12px; }
+  details.keys summary { cursor: pointer; }
+  dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 6px 0 0; }
+  dl.keys dt { color: var(--fg); white-space: nowrap; }
+  dl.keys dd { margin: 0; }
+  .note { color: var(--mute); font-size: 12px; }
+
   footer {
     display: flex;
     gap: 8px;
@@ -101,117 +154,218 @@
     overflow-x: auto;
     flex-shrink: 0;
   }
-  .thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--mute); cursor: pointer; }
+  .thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--mute); cursor: pointer; white-space: nowrap; }
   .thumb canvas { border: 2px solid transparent; }
   .thumb.cur { color: var(--fg); }
   .thumb.cur canvas { border-color: var(--accent); }
-  .tools { display: contents; }
-  .off { display: none !important; }
-  #layoutStage { flex: 1; display: flex; min-width: 0; overflow: auto; }
-  #layoutCanvas { margin: auto; flex-shrink: 0; touch-action: none; }
-  #layoutMain aside { width: 300px; }
-  #boxList { display: flex; flex-direction: column; gap: 1px; }
-  #boxList div { padding: 1px 4px; border-radius: 3px; cursor: pointer; white-space: pre; }
-  #boxList div:hover { background: #33333a; }
-  #boxList div.cur { background: var(--accent); color: #111; }
-  #boxList div.bad { color: #f7768e; }
-  #boxList div.cur.bad { background: #f7768e; color: #111; }
+
+  #layoutEmpty { margin: auto; max-width: 360px; text-align: center; color: var(--mute); }
+  #layoutEmpty p { margin: 0 0 12px; }
+  .list { display: flex; flex-direction: column; gap: 1px; }
+  .list div { padding: 1px 4px; border-radius: 3px; cursor: pointer; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  .list div:hover { background: #33333a; }
+  .list div.cur { background: var(--accent); color: #111; }
+  .list div.bad { color: var(--bad); }
+  .list div.cur.bad { background: var(--bad); color: #111; }
+  .list .path { color: var(--mute); }
+  #props { display: grid; grid-template-columns: max-content 1fr; gap: 4px 8px; align-items: center; }
+  #props label { color: var(--mute); }
+  #props .xywh { display: flex; gap: 4px; }
+  #props .xywh input { width: 48px; }
+  #props .problem { grid-column: 1 / -1; color: var(--bad); }
+  #assetInfo button { margin-left: 8px; }
+
+  dialog {
+    background: var(--panel);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 14px;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  dialog form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; }
+  dialog h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+  dialog .buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
 </style>
 </head>
-<body>
+<body class="layout">
 <header>
-  <button id="layoutMode" title="Place the boxes of assets/layout.toml (L)">Layout</button>
-  <span class="sep"></span>
-  <span id="pixelTools" class="tools">
-  <input id="sizeW" type="number" min="1" max="512" value="68" title="Canvas width">
-  <span>x</span>
-  <input id="sizeH" type="number" min="1" max="512" value="126" title="Canvas height">
-  <button id="new" title="A blank canvas of this size">New</button>
-  <button id="resize" title="Change the size and keep the pixels, from the top left">Resize</button>
-  <button id="open" title="Open a PNG or GIF (Cmd+O)">Open</button>
-  <button id="save" title="Save (Cmd+S)">Save</button>
-  <button id="saveAs" title="Save as (Shift+Cmd+S)">Save as</button>
-  <span class="sep"></span>
-  <button id="pen" class="on" title="Pen (B)">Pen</button>
-  <button id="eraser" title="Eraser (E)">Eraser</button>
-  <button id="select" title="Select and move (S)">Select</button>
-  <button id="undo" title="Undo (Cmd+Z)">Undo</button>
-  <button id="redo" title="Redo (Shift+Cmd+Z)">Redo</button>
-  <span class="sep"></span>
-  <button id="dup" title="Duplicate the frame (N)">+ Copy</button>
-  <button id="blank" title="Add a blank frame">+ Blank</button>
-  <button id="left" title="Move the frame left (Shift+Left)">&lt; Move</button>
-  <button id="right" title="Move the frame right (Shift+Right)">Move &gt;</button>
-  <button id="del" title="Delete the frame">Delete</button>
-  <span class="sep"></span>
-  <button id="onion" class="on" title="Show the previous frame (O)">Onion</button>
-  <button id="grid" class="on" title="Show the grid (G)">Grid</button>
-  <span class="sep"></span>
-  <button id="zoomOut" title="Zoom out (-)">-</button>
-  <span id="zoomLevel"></span>
-  <button id="zoomIn" title="Zoom in (+)">+</button>
-  <button id="zoomFit" title="Fit the canvas to the window (0)">Fit</button>
-  </span>
-  <span id="layoutTools" class="tools off">
-  <button id="openRepo" title="Open the nice-view-eye folder (Cmd+O)">Open repo</button>
-  <button id="saveLayout" title="Save assets/layout.toml (Cmd+S)">Save</button>
-  <span class="sep"></span>
-  <button id="central" title="The layout of the central half (C)">Central</button>
-  <button id="peripheral" title="The layout of the peripheral half (P)">Peripheral</button>
-  <span class="sep"></span>
-  <button id="layoutUndo" title="Undo (Cmd+Z)">Undo</button>
-  <button id="layoutRedo" title="Redo (Shift+Cmd+Z)">Redo</button>
-  </span>
+  <nav>
+    <div class="menu">
+      <button>File</button>
+      <div class="items">
+        <button class="lay" data-act="openRepo">Open repo... <kbd>Cmd+O</kbd></button>
+        <button class="lay" data-act="saveLayout">Save layout <kbd>Cmd+S</kbd></button>
+        <hr class="lay">
+        <button data-act="newImage">New image...</button>
+        <button data-act="openImage">Open image... <kbd class="px">Cmd+O</kbd></button>
+        <button class="px" data-act="save">Save image <kbd>Cmd+S</kbd></button>
+        <button class="px" data-act="saveAs">Save image as... <kbd>Shift+Cmd+S</kbd></button>
+      </div>
+    </div>
+    <div class="menu">
+      <button>Edit</button>
+      <div class="items">
+        <button data-act="undo">Undo <kbd>Cmd+Z</kbd></button>
+        <button data-act="redo">Redo <kbd>Shift+Cmd+Z</kbd></button>
+        <hr>
+        <button class="lay" data-act="addBox">Add box... <kbd>A</kbd></button>
+        <button class="lay" data-act="deleteBox">Delete box <kbd>Delete</kbd></button>
+        <button class="lay" data-act="openArt">Edit the art of the box <kbd>Enter</kbd></button>
+        <button class="px" data-act="selectAll">Select all <kbd>Cmd+A</kbd></button>
+        <button class="px" data-act="endSel">Deselect <kbd>Esc</kbd></button>
+        <button class="px" data-act="canvasSize">Canvas size...</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button>View</button>
+      <div class="items">
+        <button data-act="layoutView">Layout <kbd>L</kbd></button>
+        <button data-act="pixelView">Pixels <kbd>L</kbd></button>
+        <hr>
+        <button class="lay" data-act="central">Central half <kbd>C</kbd></button>
+        <button class="lay" data-act="peripheral">Peripheral half <kbd>P</kbd></button>
+        <button class="px" data-act="zoomIn">Zoom in <kbd>+</kbd></button>
+        <button class="px" data-act="zoomOut">Zoom out <kbd>-</kbd></button>
+        <button class="px" data-act="zoomFit">Fit to window <kbd>0</kbd></button>
+        <button class="px" data-act="grid">Grid <kbd>G</kbd></button>
+        <button class="px" data-act="onion">Onion skin <kbd>O</kbd></button>
+      </div>
+    </div>
+  </nav>
+  <div class="seg">
+    <button data-act="layoutView" title="Place the boxes of the display (L)">Layout</button>
+    <button data-act="pixelView" title="Draw the pixels of an image (L)">Pixels</button>
+  </div>
+
+  <div class="group lay">
+    <span class="glabel">Half</span>
+    <button data-act="central" title="The layout of the central half (C)">Central</button>
+    <button data-act="peripheral" title="The layout of the peripheral half (P)">Peripheral</button>
+  </div>
+  <div class="group lay">
+    <span class="glabel">Box</span>
+    <button data-act="addBox" title="Add a widget, image or text (A)">Add</button>
+    <button data-act="deleteBox" title="Delete the selected box (Delete)">Delete</button>
+    <button data-act="openArt" title="Edit the art of the selected box (Enter)">Edit art</button>
+  </div>
+
+  <div class="group px">
+    <span class="glabel">Draw</span>
+    <button data-act="pen" title="Pen (B)">Pen</button>
+    <button data-act="eraser" title="Eraser (E)">Eraser</button>
+    <button data-act="select" title="Select and move (S)">Select</button>
+  </div>
+  <div class="group px">
+    <span class="glabel">Frame</span>
+    <button data-act="dup" title="Copy the frame (N)">+ Copy</button>
+    <button data-act="blank" title="Add a blank frame">+ Blank</button>
+    <button data-act="frameLeft" title="Move the frame left (Shift+Left)">&lt;</button>
+    <button data-act="frameRight" title="Move the frame right (Shift+Right)">&gt;</button>
+    <button data-act="deleteFrame" title="Delete the frame">Delete</button>
+  </div>
+  <div class="group px">
+    <span class="glabel">Zoom</span>
+    <button data-act="zoomOut" title="Zoom out (-)">-</button>
+    <span id="zoomLevel"></span>
+    <button data-act="zoomIn" title="Zoom in (+)">+</button>
+    <button data-act="zoomFit" title="Fit the canvas to the window (0)">Fit</button>
+  </div>
   <span id="status"></span>
   <input id="fileInput" type="file" accept="image/png,image/gif" hidden>
   <input id="dirInput" type="file" webkitdirectory hidden>
 </header>
 
-<main id="layoutMain" class="off">
-  <div id="layoutStage"><canvas id="layoutCanvas" class="px"></canvas></div>
+<main id="layoutMain" class="lay">
+  <div id="layoutStage">
+    <canvas id="layoutCanvas" class="px-art"></canvas>
+    <div id="layoutEmpty">
+      <p>Open the nice-view-eye folder to place the boxes of the display and edit their art.</p>
+      <button data-act="openRepo">Open repo</button>
+      <button data-act="newImage">Edit an image</button>
+    </div>
+  </div>
   <aside>
     <h2>Boxes</h2>
-    <div id="boxList"></div>
-    <div class="help">
-      <kbd>Drag</kbd> a box to move it. <kbd>Arrows</kbd> move the selected box 1 px, with <kbd>Shift</kbd> 8 px.
-      <kbd>Tab</kbd> selects the next box, <kbd>Esc</kbd> none.<br>
-      A red box is off the screen or overlaps another box. Save is possible when no box is red.<br>
-      Each box shows its part of <kbd>docs/central.png</kbd> or <kbd>docs/peripheral.png</kbd>.
-      After a save, run <kbd>make assets</kbd> to update the firmware and the previews.<br>
-      To add, remove or resize a box, change <kbd>assets/layout.toml</kbd>.<br>
-      <kbd>C</kbd> central, <kbd>P</kbd> peripheral, <kbd>L</kbd> back to the pixels.
-    </div>
+    <div id="boxList" class="list"></div>
+    <h2>Selected box</h2>
+    <div id="props"></div>
+    <h2>Art</h2>
+    <div id="artList" class="list"></div>
+    <details class="keys" open>
+      <summary>Keys</summary>
+      <dl class="keys">
+        <dt>Drag</dt><dd>move a box</dd>
+        <dt>Drag an edge</dt><dd>resize a box</dd>
+        <dt>Arrows</dt><dd>move 1 px (Shift: 8 px)</dd>
+        <dt>Alt+Arrows</dt><dd>resize 1 px (Shift: 8 px)</dd>
+        <dt>Double-click, Enter</dt><dd>edit the art</dd>
+        <dt>A, Delete</dt><dd>add, delete a box</dd>
+        <dt>Tab, Esc</dt><dd>next box, no box</dd>
+        <dt>C, P</dt><dd>central, peripheral</dd>
+        <dt>L</dt><dd>pixels</dd>
+      </dl>
+    </details>
+    <p class="note">A red box is off the screen, overlaps a box or is too small. A box with a hatch
+      shows its preview after you save and run <kbd>make assets</kbd>.</p>
   </aside>
 </main>
 
-<main id="pixelMain">
+<main id="pixelMain" class="px">
   <div id="stage"><canvas id="editor"></canvas></div>
   <aside>
+    <div id="assetInfo"></div>
     <h2>Preview (1x and 2x)</h2>
     <div class="previews">
-      <canvas id="prev1" class="px" width="68" height="126"></canvas>
-      <canvas id="prev2" class="px" width="68" height="126" style="width:136px;height:252px"></canvas>
+      <canvas id="prev1" class="px-art" width="68" height="126"></canvas>
+      <canvas id="prev2" class="px-art" width="68" height="126" style="width:136px;height:252px"></canvas>
     </div>
     <div>
-      <button id="play" title="Play the animation in the preview (Space)">Play</button>
-      <label title="How long the selected frame stays on the display"><input id="ms" type="number" min="10" max="65530" step="10" value="100"> ms</label>
+      <button data-act="play" title="Play the animation in the preview (Space)">Play</button>
+      <label title="How long the selected frame stays on the display. Save as .gif to keep the durations."><input id="ms" type="number" min="10" max="65530" step="10" value="100"> ms</label>
     </div>
-    <div class="help">
-      <kbd>Left drag</kbd> draws with the tool. <kbd>Right drag</kbd> uses the other tool.<br>
-      <kbd>Left</kbd>/<kbd>Right</kbd> select a frame. <kbd>Shift</kbd> with them moves the frame.<br>
-      <kbd>B</kbd> pen, <kbd>E</kbd> eraser, <kbd>N</kbd> copy frame, <kbd>O</kbd> onion, <kbd>G</kbd> grid, <kbd>Space</kbd> play.<br>
-      <kbd>ms</kbd> is the duration of the selected frame. Save as <kbd>.gif</kbd> to keep the durations.<br>
-      <kbd>S</kbd> select: drag to select, drag inside to move. <kbd>Arrows</kbd> nudge 1 px, with <kbd>Shift</kbd> 8 px. <kbd>Cmd+A</kbd> selects all, <kbd>Esc</kbd> ends the selection, <kbd>Delete</kbd> clears it.<br>
-      <kbd>Cmd</kbd>+wheel or pinch zooms at the cursor. <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>0</kbd> fits. Scroll to pan.<br>
-      <kbd>L</kbd> Layout mode: place the boxes of the display.
-    </div>
+    <details class="keys" open>
+      <summary>Keys</summary>
+      <dl class="keys">
+        <dt>Left drag</dt><dd>draw with the tool</dd>
+        <dt>Right drag</dt><dd>use the other tool</dd>
+        <dt>B, E, S</dt><dd>pen, eraser, select</dd>
+        <dt>Arrows</dt><dd>move the selection (Shift: 8 px)</dd>
+        <dt>Cmd+A, Esc, Delete</dt><dd>select all, deselect, clear</dd>
+        <dt>Left, Right</dt><dd>frame (Shift: move it)</dd>
+        <dt>N, Space, O</dt><dd>copy frame, play, onion</dd>
+        <dt>Cmd+wheel, +, -, 0</dt><dd>zoom, fit</dd>
+        <dt>G, L</dt><dd>grid, layout</dd>
+      </dl>
+    </details>
+    <p class="note">Save as <kbd>.gif</kbd> to keep the frame durations.</p>
   </aside>
 </main>
 
-<footer id="frames"></footer>
+<footer id="frames" class="px"></footer>
+
+<dialog id="sizeDialog">
+  <form method="dialog">
+    <h3 id="sizeTitle"></h3>
+    <label for="sizeW">Width</label><input id="sizeW" type="number" min="1" max="512">
+    <label for="sizeH">Height</label><input id="sizeH" type="number" min="1" max="512">
+    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">OK</button></div>
+  </form>
+</dialog>
+
+<dialog id="addDialog">
+  <form method="dialog">
+    <h3>Add a box</h3>
+    <label for="addKind">Kind</label>
+    <select id="addKind"><option value="widget">widget</option><option value="image">image</option><option value="text">text</option></select>
+    <label for="addName">Name</label>
+    <span><select id="addName"></select><input id="addText" type="text" value="TXT"></span>
+    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Add</button></div>
+  </form>
+</dialog>
 
 <script>
-let W = 68, H = 126;            // the canvas size, from the toolbar or the opened image
+let W = 68, H = 126;            // the canvas size, from New, Canvas size or the opened image
 const LIT = [230, 230, 230];   // a lit pixel shows light, as on a memory LCD
 const DARK = [15, 15, 15];
 const ONION = [52, 78, 112];
@@ -234,6 +388,7 @@ const state = {
   redo: [],
   fileHandle: null,
   fileName: "untitled.png",
+  asset: null,       // {role, path} when the image is an asset that Layout opened
   dirty: false,
   scale: 4,
   zoom: null,        // null = fit to the window, else a fixed scale
@@ -322,7 +477,7 @@ function rebuildThumbs() {
     const box = document.createElement("div");
     box.className = "thumb" + (k === state.cur ? " cur" : "");
     const c = document.createElement("canvas");
-    c.className = "px";
+    c.className = "px-art";
     c.width = W;
     c.height = H;
     c.style.width = `${W * thumbScale()}px`;
@@ -343,20 +498,12 @@ function refreshCurrentThumb() {
 
 function updateChrome() {
   const n = state.frames.length;
-  for (const tool of ["pen", "eraser", "select"]) $(tool).classList.toggle("on", state.tool === tool);
-  $("onion").classList.toggle("on", state.onion);
-  $("grid").classList.toggle("on", state.grid);
-  $("play").classList.toggle("on", state.playTimer !== null);
-  $("play").textContent = state.playTimer !== null ? "Stop" : "Play";
-  $("undo").disabled = !state.undo.length;
-  $("redo").disabled = !state.redo.length;
-  $("del").disabled = n === 1;
-  $("left").disabled = state.cur === 0;
-  $("right").disabled = state.cur === n - 1;
+  refreshActions();
+  document.querySelector('[data-act="play"]').textContent = state.playTimer !== null ? "Stop" : "Play";
   if (document.activeElement !== $("ms")) $("ms").value = state.durations[state.cur];
   $("zoomLevel").textContent = `${state.scale}x${state.zoom === null ? " fit" : ""}`;
-  $("zoomOut").disabled = state.scale <= ZOOMS[0];
-  $("zoomIn").disabled = state.scale >= ZOOMS[ZOOMS.length - 1];
+  renderAssetInfo();
+  if (layout.on) return;
   const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
   const sel = state.sel ? `sel ${state.sel.w}x${state.sel.h} at ${state.sel.x},${state.sel.y}   ` : "";
   $("status").textContent = `${where}${sel}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
@@ -943,13 +1090,11 @@ function setSize(w, h) {
     c.style.width = `${W * k}px`;
     c.style.height = `${H * k}px`;
   }
-  $("sizeW").value = W;
-  $("sizeH").value = H;
   editor.width = 0;  // fit() sets the editor size again
   fit();
 }
 
-function resetDocument(frames, durations, name, handle) {
+function resetDocument(frames, durations, name, handle, asset = null) {
   if (state.playTimer !== null) stopPlay();
   state.frames = frames;
   state.durations = durations;
@@ -959,33 +1104,48 @@ function resetDocument(frames, durations, name, handle) {
   state.redo = [];
   state.fileHandle = handle;
   state.fileName = name;
+  state.asset = asset;
   state.dirty = false;
   rebuildThumbs();
   renderAll();
 }
 
-function newCanvas() {
-  const w = Math.round(Number($("sizeW").value));
-  const h = Math.round(Number($("sizeH").value));
-  if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
-    alert("The canvas size must be from 1 to 512 px on each side.");
-    return;
-  }
+// The size dialog: {w, h}, or null if the user cancels or gives a bad size.
+function askSize(title) {
+  const dialog = $("sizeDialog");
+  $("sizeTitle").textContent = title;
+  $("sizeW").value = W;
+  $("sizeH").value = H;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      if (dialog.returnValue !== "ok") return resolve(null);
+      const w = Math.round(Number($("sizeW").value));
+      const h = Math.round(Number($("sizeH").value));
+      if (w >= 1 && w <= 512 && h >= 1 && h <= 512) return resolve({ w, h });
+      alert("The canvas size must be from 1 to 512 px on each side.");
+      resolve(null);
+    }, { once: true });
+  });
+}
+
+async function newImage() {
   if (state.dirty && !confirm("Discard the unsaved changes?")) return;
-  setSize(w, h);
+  const size = await askSize("New image");
+  if (!size) return;
+  setMode(false);
+  setSize(size.w, size.h);
   resetDocument([new Uint8Array(W * H)], [FRAME_MS], "untitled.png", null);
 }
 
 // Change the canvas size of every frame. Pixels keep their place from the
 // top left: a smaller size crops the right and bottom, a larger one adds
 // background there.
-function resizeCanvas() {
-  const w = Math.round(Number($("sizeW").value));
-  const h = Math.round(Number($("sizeH").value));
-  if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
-    alert("The canvas size must be from 1 to 512 px on each side.");
-    return;
-  }
+async function canvasSize() {
+  const size = await askSize("Canvas size");
+  if (!size) return;
+  const { w, h } = size;
   if (w === W && h === H) return;
   if (state.playTimer !== null) stopPlay();
   pushUndo();
@@ -1018,7 +1178,7 @@ function loadGif(buf) {
   return { ...gif, frames };
 }
 
-async function loadFile(file, handle) {
+async function loadFile(file, handle, asset = null) {
   if (isGif(file.name)) {
     let gif;
     try {
@@ -1027,17 +1187,19 @@ async function loadFile(file, handle) {
       alert(`Cannot open ${file.name}: ${e.message}`);
       return;
     }
+    setMode(false);
     setSize(gif.w, gif.h);
-    resetDocument(gif.frames, gif.durations, file.name, handle ?? null);
+    resetDocument(gif.frames, gif.durations, file.name, handle ?? null, asset);
     return;
   }
   const bitmap = await createImageBitmap(file);
+  setMode(false);
   if (bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
   const frames = framesFromImage(bitmap);
-  resetDocument(frames, frames.map(() => FRAME_MS), file.name, handle ?? null);
+  resetDocument(frames, frames.map(() => FRAME_MS), file.name, handle ?? null, asset);
 }
 
-async function openFile() {
+async function openImage() {
   if (state.dirty && !confirm("Discard the unsaved changes?")) return;
   if (!window.showOpenFilePicker) {
     $("fileInput").click();
@@ -1088,6 +1250,7 @@ async function save(saveAs) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   state.dirty = false;
+  if (state.asset) await artSaved(state.asset.role);
   updateChrome();
 }
 
@@ -1095,36 +1258,50 @@ window.addEventListener("beforeunload", (e) => {
   if (state.dirty || layoutDirty()) e.preventDefault();
 });
 
-// --- Layout mode -----------------------------------------------------------
+// --- Layout ----------------------------------------------------------------
 
-// Layout mode moves the boxes of assets/layout.toml. Each box shows its part of
+// Layout places the boxes of assets/layout.toml. A box shows its part of
 // docs/central.png or docs/peripheral.png, which the generator draws from the
-// layout, so a box looks as it does on the display. Save changes only the x
-// and y values of the boxes that moved, each in its own line, so the comments
-// and the other values stay as they are.
+// layout, so it looks as it does on the display. An image box shows its art.
+// A new or resized widget or text box shows a hatch until make assets draws
+// the previews again. docs/editor.json, from the generator, gives the widgets,
+// the art roles, the smallest box of each widget and the asset files of each
+// box. Save writes the lines of the new and changed boxes and keeps all other
+// lines, so the comments stay.
 
 const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
 const ROLES = ["central", "peripheral"];
+const KINDS = ["widget", "image", "text"];
+const ALIGNS = ["left", "center", "right"];
+const FIELDS = ["kind", "name", "x", "y", "w", "h", "align"];
+const EDGE = 5;  // css px around a box edge where a drag resizes the box
 const BAD = "#f7768e";
 
 const layout = {
   on: false,
   text: null,        // assets/layout.toml as opened or last saved
+  lines: [],         // its lines
+  ends: {},          // role -> the line of the ] that ends its list
+  original: { central: [], peripheral: [] },  // role -> the lines of its placements in the file
   boxes: { central: [], peripheral: [] },
+  index: null,       // docs/editor.json
   previews: {},      // role -> {img, scale}: docs/<role>.png
+  art: {},           // art role -> a canvas with its first frame
   role: "central",
   sel: null,         // the index of the selected box in boxes[role]
   hover: null,       // the screen pixel under the pointer
-  drag: null,        // {start, x, y, pushed}
+  drag: null,        // {start, rect, edges, pushed}; edges is null for a move
   undo: [],
   redo: [],
+  read: null,        // path -> Blob in the open repo
   dir: null,         // the repo folder (Chrome, Edge): Save writes back to it
+  fetched: false,    // make editor: the layout of the served repo was tried
   message: "",
+  scale: 1,
 };
 
 const lcanvas = $("layoutCanvas");
 const lctx = lcanvas.getContext("2d");
-const KINDS = ["widget", "image", "text"];
 
 // The line without its comment. A # in a string is not a comment.
 function codeOf(line) {
@@ -1137,80 +1314,208 @@ function codeOf(line) {
   return line;
 }
 
+const fieldsOf = (b) => Object.fromEntries(FIELDS.map((k) => [k, b[k]]));
+const sameFields = (a, b) => FIELDS.every((k) => a[k] === b[k]);
+
 // Each placement is an inline table on its own line in `central = [` or
 // `peripheral = [`. The generator reads the same file with a full TOML parser.
 function parseLayout(text) {
-  const boxes = { central: [], peripheral: [] };
+  const lines = text.split("\n");
+  const boxes = { central: [], peripheral: [] }, ends = {};
   let role = null;
-  text.split("\n").forEach((raw, i) => {
+  lines.forEach((raw, i) => {
     const code = codeOf(raw).trim();
     const start = code.match(/^(central|peripheral)\s*=\s*\[$/);
     if (start) { role = start[1]; return; }
-    if (role && code === "]") { role = null; return; }
+    if (role && code === "]") { ends[role] = i; role = null; return; }
     if (!role || !code) return;
     const m = code.match(/^\{(.*)\},?$/);
     if (!m) throw new Error(`line ${i + 1}: put each placement on one line, for example { widget = "battery", x = 26, y = 18, w = 42, h = 16 },`);
-    const b = { line: i };
+    const v = {};
     for (const [, key, value] of m[1].matchAll(/(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|-?\d+)/g)) {
-      b[key] = value.startsWith('"') ? JSON.parse(value) : Number(value);
+      v[key] = value.startsWith('"') ? JSON.parse(value) : Number(value);
     }
-    b.kind = KINDS.find((k) => typeof b[k] === "string");
-    if (!b.kind || ![b.x, b.y, b.w, b.h].every(Number.isInteger)) {
+    const kind = KINDS.find((k) => typeof v[k] === "string");
+    if (!kind || ![v.x, v.y, v.w, v.h].every(Number.isInteger)) {
       throw new Error(`line ${i + 1}: a placement needs widget, image or text, and x, y, w and h`);
     }
-    b.name = b[b.kind];
-    b.px = b.x; b.py = b.y;  // its place in the preview images
-    b.fx = b.x; b.fy = b.y;  // its place in the file
+    const b = { kind, name: v[kind], x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", line: i };
+    b.file = fieldsOf(b);  // as in the file: a line changes only if the box changes
+    b.shot = fieldsOf(b);  // where the box is in the preview images
     boxes[role].push(b);
   });
-  return boxes;
+  for (const role of ROLES) {
+    if (ends[role] === undefined) throw new Error(`the file has no ${role} = [ ... ] list`);
+  }
+  return { lines, ends, boxes };
 }
 
-// The same checks as tools/gen_assets.py: box index -> the problem.
+function formatBox(b) {
+  const align = b.kind === "text" && b.align !== "left" ? `, align = "${b.align}"` : "";
+  return `{ ${b.kind} = ${JSON.stringify(b.name)}, x = ${b.x}, y = ${b.y}, w = ${b.w}, h = ${b.h}${align} },`;
+}
+
+// The file with the changes: a changed box gets a new line (its comment
+// stays), a deleted box loses its line, and a new box goes at the end of its
+// list. All other lines stay as they are.
+function layoutText() {
+  const current = new Map(), indent = {};
+  for (const role of ROLES) {
+    for (const b of layout.boxes[role]) if (b.line !== null) current.set(b.line, b);
+  }
+  const placements = new Set();
+  for (const role of ROLES) {
+    const lines = layout.original[role];
+    lines.forEach((i) => placements.add(i));
+    indent[role] = lines.length ? layout.lines[lines[0]].match(/^\s*/)[0] : "  ";
+  }
+  const out = [];
+  layout.lines.forEach((raw, i) => {
+    const role = ROLES.find((r) => layout.ends[r] === i);
+    if (role) {
+      for (const b of layout.boxes[role]) if (b.line === null) out.push(indent[role] + formatBox(b));
+    }
+    const b = current.get(i);
+    if (b) {
+      out.push(sameFields(b, b.file) ? raw : raw.match(/^\s*/)[0] + formatBox(b) + raw.slice(codeOf(raw).trimEnd().length));
+    } else if (!placements.has(i)) {
+      out.push(raw);
+    }
+  });
+  return out.join("\n");
+}
+
+const layoutDirty = () => layout.text !== null && layoutText() !== layout.text;
+const curBoxes = () => layout.boxes[layout.role];
+const selBox = () => (layout.on && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
+const label = (b) => `${b.kind} ${b.name}`;
+
+// The asset roles of a box: the files that make up what it shows.
+function boxAssets(b) {
+  const index = layout.index;
+  if (!index || !b) return [];
+  if (b.kind === "image") return index.assets[b.name] ? [b.name] : [];
+  if (b.kind === "text") return [index.text];
+  return index.widgets[b.name]?.assets ?? [];
+}
+
+// The size that a box must have, or null: an image is the size of its art.
+function artSize(name) {
+  const c = layout.art[name];
+  if (c) return { w: c.width, h: c.height };
+  const a = layout.index?.assets[name];
+  return a ? { w: a.w, h: a.h } : null;
+}
+
+// The same checks as tools/gen_assets.py: box index -> the problem. The
+// generator also checks that a text fits in its box.
 function problems(boxes) {
   const bad = new Map();
+  const index = layout.index;
   boxes.forEach((b, i) => {
-    if (b.x < 0 || b.y < 0 || b.x + b.w > SCREEN_W || b.y + b.h > SCREEN_H) bad.set(i, "off the screen");
+    if (b.w < 1 || b.h < 1 || b.x < 0 || b.y < 0 || b.x + b.w > SCREEN_W || b.y + b.h > SCREEN_H) {
+      bad.set(i, "off the screen");
+    } else if (index && b.kind === "widget" && !index.widgets[b.name]) {
+      bad.set(i, `no widget ${b.name}`);
+    } else if (index && b.kind === "widget" && index.widgets[b.name].min) {
+      const [w, h] = index.widgets[b.name].min;
+      if (b.w < w || b.h < h) bad.set(i, `too small: its icons need ${w} x ${h} px`);
+    } else if (index && b.kind === "image") {
+      const size = artSize(b.name);
+      if (!size) bad.set(i, `no art ${b.name}`);
+      else if (b.w !== size.w || b.h !== size.h) bad.set(i, `the art is ${size.w} x ${size.h} px`);
+    } else if (b.kind === "text" && !b.name) {
+      bad.set(i, "no text");
+    }
+  });
+  boxes.forEach((b, i) => {
+    if (bad.has(i)) return;
     boxes.forEach((o, j) => {
       if (i !== j && b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h) {
-        bad.set(i, `overlaps ${o.kind} ${o.name}`);
+        bad.set(i, `overlaps ${label(o)}`);
       }
     });
   });
   return bad;
 }
 
-const layoutDirty = () => ROLES.some((r) => layout.boxes[r].some((b) => b.x !== b.fx || b.y !== b.fy));
-const curBoxes = () => layout.boxes[layout.role];
-const label = (b) => `${b.kind} ${b.name}`;
-
 // --- Layout: open and save
+
+// A 1-bit image as the display shows it.
+function bitsCanvas(bits, w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  paintBits(c.getContext("2d"), bits, w, h);
+  return c;
+}
+
+function paintBits(ctx, bits, w, h) {
+  const img = ctx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    img.data.set(bits[i] ? LIT : DARK, i * 4);
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// The first frame of a PNG or GIF asset.
+async function firstFrame(blob, path) {
+  if (isGif(path)) {
+    const gif = loadGif(await blob.arrayBuffer());
+    return bitsCanvas(gif.frames[0], gif.w, gif.h);
+  }
+  const bitmap = await createImageBitmap(blob);
+  const c = document.createElement("canvas");
+  c.width = bitmap.width;
+  c.height = bitmap.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const bits = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < bits.length; i++) {
+    bits[i] = d[i * 4 + 3] >= 128 && (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 >= 128 ? 1 : 0;
+  }
+  return bitsCanvas(bits, c.width, c.height);
+}
 
 // read(path) gives the file at path, relative to the repo folder, as a Blob.
 async function loadLayout(read, dir, quiet) {
   try {
     const text = await (await read("assets/layout.toml")).text();
-    const boxes = parseLayout(text);
+    const parsed = parseLayout(text);
+    let index;
+    try {
+      index = JSON.parse(await (await read("docs/editor.json")).text());
+    } catch {
+      throw new Error("docs/editor.json is missing or old: run make assets");
+    }
     const previews = {};
     for (const role of ROLES) {
       const img = await createImageBitmap(await read(`docs/${role}.png`));
       previews[role] = { img, scale: img.width / SCREEN_W };
     }
-    Object.assign(layout, { text, boxes, previews, dir, sel: null, undo: [], redo: [], message: "" });
+    const art = {};
+    for (const role of index.images) {
+      const path = index.assets[role].path;
+      art[role] = await firstFrame(await read(path), path);
+    }
+    Object.assign(layout, parsed, { text, index, previews, art, read, dir, sel: null, undo: [], redo: [], message: "" });
+    layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {
     if (!quiet) alert(`Cannot open the layout: ${e.message}`);
   }
   renderLayout();
 }
 
-function dirReader(dir) {
-  return async (path) => {
-    const parts = path.split("/");
-    let d = dir;
-    for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
-    return (await d.getFileHandle(parts.at(-1))).getFile();
-  };
+async function handleAt(dir, path) {
+  const parts = path.split("/");
+  let d = dir;
+  for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+  return d.getFileHandle(parts.at(-1));
 }
+
+const dirReader = (dir) => async (path) => (await handleAt(dir, path)).getFile();
 
 // make editor serves the repo, so the files are next to tools/.
 async function fetchReader(path) {
@@ -1244,52 +1549,17 @@ $("dirInput").addEventListener("change", async (e) => {
   }, null, false);
 });
 
-// Set the number of `key = <number>` in one placement line. Text in quotes,
-// for example a label "a, x = 1", and the comment stay as they are.
-function setNumber(line, key, value) {
-  const re = new RegExp(`^(${key}\\s*=\\s*)-?\\d+`);
-  let quoted = false, prev = "";
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) {
-      if (c === "\\") i++;
-      else if (c === '"') quoted = false;
-      continue;
-    }
-    if (c === '"') quoted = true;
-    else if (c === "#") break;
-    else if (prev === "{" || prev === ",") {
-      const m = line.slice(i).match(re);
-      if (m) return line.slice(0, i) + m[1] + value + line.slice(i + m[0].length);
-    }
-    if (c !== " " && c !== "\t") prev = c;
-  }
-  return line;
-}
-
-function layoutText() {
-  const lines = layout.text.split("\n");
-  for (const role of ROLES) {
-    for (const b of layout.boxes[role]) {
-      if (b.x === b.fx && b.y === b.fy) continue;
-      lines[b.line] = setNumber(setNumber(lines[b.line], "x", b.x), "y", b.y);
-    }
-  }
-  return lines.join("\n");
-}
-
 async function saveLayout() {
   if (layout.text === null) return;
   const bad = ROLES.find((r) => problems(layout.boxes[r]).size);
   if (bad) {
-    alert(`Move the red boxes of the ${bad} layout first: the generator does not accept them.`);
+    alert(`Correct the red boxes of the ${bad} layout first: the generator does not accept them.`);
     return;
   }
   const text = layoutText();
   try {
     if (layout.dir) {
-      const file = await (await layout.dir.getDirectoryHandle("assets")).getFileHandle("layout.toml");
-      const out = await file.createWritable();
+      const out = await (await handleAt(layout.dir, "assets/layout.toml")).createWritable();
       await out.write(text);
       await out.close();
     } else {
@@ -1303,49 +1573,145 @@ async function saveLayout() {
     alert(`Save failed: ${e.message}`);
     return;
   }
-  layout.text = text;
-  for (const role of ROLES) for (const b of layout.boxes[role]) { b.fx = b.x; b.fy = b.y; }
+  // The saved file has the same boxes in the same order. The previews stay
+  // as they are until make assets.
+  const parsed = parseLayout(text);
+  for (const role of ROLES) parsed.boxes[role].forEach((b, i) => { b.shot = layout.boxes[role][i].shot; });
+  Object.assign(layout, parsed, { text });
+  layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   layout.message = layout.dir
     ? "Saved assets/layout.toml. Run make assets."
     : "Downloaded layout.toml. Put it in assets/ and run make assets.";
   renderLayout();
 }
 
-// --- Layout: edit
-
-const positions = () => ROLES.map((r) => layout.boxes[r].map((b) => [b.x, b.y]));
-
-function setPositions(p) {
-  ROLES.forEach((r, k) => layout.boxes[r].forEach((b, i) => { [b.x, b.y] = p[k][i]; }));
+// Open an asset of a box in Pixels. With a repo folder (Chrome, Edge), Save
+// writes back to the asset.
+async function openAsset(role) {
+  const info = layout.index?.assets[role];
+  if (!info) return;
+  if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
+  try {
+    const blob = await layout.read(info.path);
+    const name = info.path.split("/").at(-1);
+    const file = blob instanceof File ? blob : new File([blob], name, { type: blob.type });
+    const handle = layout.dir ? await handleAt(layout.dir, info.path) : null;
+    await loadFile(file, handle, { role, path: info.path });
+  } catch (e) {
+    alert(`Cannot open ${info.path}: ${e.message}`);
+  }
 }
 
+function openArt() {
+  const roles = boxAssets(selBox());
+  if (roles.length) openAsset(roles[0]);
+}
+
+// After a save in Pixels: an image box shows the new art at once, and keeps
+// the size of the art.
+async function artSaved(role) {
+  if (!layout.index?.images.includes(role)) return;
+  layout.art[role] = bitsCanvas(state.frames[0], W, H);
+  const boxes = ROLES.flatMap((r) => layout.boxes[r]).filter((b) => b.kind === "image" && b.name === role);
+  if (boxes.some((b) => b.w !== W || b.h !== H)) {
+    layoutPush();
+    for (const b of boxes) Object.assign(b, { w: W, h: H });
+  }
+}
+
+// --- Layout: edit
+
 function layoutPush() {
-  layout.undo.push(positions());
+  layout.undo.push(structuredClone(layout.boxes));
   if (layout.undo.length > UNDO_LIMIT) layout.undo.shift();
   layout.redo = [];
   layout.message = "";
 }
 
-function layoutUndo() {
-  if (!layout.undo.length) return;
-  layout.redo.push(positions());
-  setPositions(layout.undo.pop());
+function layoutRestore(from, to) {
+  if (!from.length) return;
+  to.push(structuredClone(layout.boxes));
+  layout.boxes = from.pop();
+  if (layout.sel !== null && layout.sel >= curBoxes().length) layout.sel = null;
   renderLayout();
 }
 
-function layoutRedo() {
-  if (!layout.redo.length) return;
-  layout.undo.push(positions());
-  setPositions(layout.redo.pop());
+const layoutUndo = () => layoutRestore(layout.undo, layout.redo);
+const layoutRedo = () => layoutRestore(layout.redo, layout.undo);
+
+function editBox(fn) {
+  const b = selBox();
+  if (!b) return;
+  layoutPush();
+  fn(b);
   renderLayout();
 }
 
 function moveBox(dx, dy) {
-  const b = curBoxes()[layout.sel];
-  if (!b || (!dx && !dy)) return;
+  if (dx || dy) editBox((b) => { b.x += dx; b.y += dy; });
+}
+
+function resizeBox(dw, dh) {
+  const b = selBox();
+  if (!b || b.kind === "image") return;
+  const w = Math.max(1, b.w + dw), h = Math.max(1, b.h + dh);
+  if (w !== b.w || h !== b.h) editBox((x) => { x.w = w; x.h = h; });
+}
+
+function deleteBox() {
+  if (!selBox()) return;
   layoutPush();
-  b.x += dx;
-  b.y += dy;
+  curBoxes().splice(layout.sel, 1);
+  layout.sel = null;
+  renderLayout();
+}
+
+// The first place, from the top left, where a w x h box overlaps no box.
+function freeSpot(w, h) {
+  const boxes = curBoxes();
+  for (let y = 0; y + h <= SCREEN_H; y++) {
+    for (let x = 0; x + w <= SCREEN_W; x++) {
+      if (!boxes.some((o) => x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h)) return { x, y };
+    }
+  }
+  return { x: 0, y: 0 };
+}
+
+function fillAddNames() {
+  const kind = $("addKind").value;
+  const names = kind === "widget" ? Object.keys(layout.index.widgets) : layout.index.images;
+  $("addName").replaceChildren(...names.map((n) => new Option(n, n)));
+  $("addName").classList.toggle("off", kind === "text");
+  $("addText").classList.toggle("off", kind !== "text");
+}
+$("addKind").addEventListener("change", fillAddNames);
+
+// A new box gets the smallest size of its widget, the size of its art, or a
+// line of text. It goes to the first free place.
+async function addBox() {
+  if (!layout.index) return;
+  const dialog = $("addDialog");
+  fillAddNames();
+  dialog.returnValue = "";
+  dialog.showModal();
+  await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+  if (dialog.returnValue !== "ok") return;
+  const kind = $("addKind").value;
+  const name = kind === "text" ? $("addText").value : $("addName").value;
+  if (!name) return;
+  let size = { w: SCREEN_W, h: 16 };
+  if (kind === "widget" && layout.index.widgets[name].min) {
+    const [w, h] = layout.index.widgets[name].min;
+    size = { w, h };
+  } else if (kind === "image") {
+    size = artSize(name);
+  } else if (kind === "text") {
+    size = { w: Math.min(SCREEN_W, 6 * name.length + 1), h: 16 };
+  }
+  layoutPush();
+  const b = { kind, name, ...size, ...freeSpot(size.w, size.h), align: "left", line: null, file: null, shot: null };
+  curBoxes().push(b);
+  layout.sel = curBoxes().length - 1;
   renderLayout();
 }
 
@@ -1378,15 +1744,38 @@ function boxAt(c) {
   return null;
 }
 
+// The edges of the selected box under the pointer, or null. An image box
+// keeps the size of its art.
+function edgesAt(e) {
+  const b = selBox();
+  if (!b || b.kind === "image") return null;
+  const r = lcanvas.getBoundingClientRect(), s = layout.scale;
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const x0 = b.x * s, x1 = (b.x + b.w) * s, y0 = b.y * s, y1 = (b.y + b.h) * s;
+  if (px < x0 - EDGE || px > x1 + EDGE || py < y0 - EDGE || py > y1 + EDGE) return null;
+  const near = (a, z) => Math.abs(a - z) <= EDGE;
+  const edges = { l: near(px, x0), r: near(px, x1), t: near(py, y0), b: near(py, y1) };
+  if (edges.l && edges.r) edges[Math.abs(px - x0) < Math.abs(px - x1) ? "r" : "l"] = false;
+  if (edges.t && edges.b) edges[Math.abs(py - y0) < Math.abs(py - y1) ? "b" : "t"] = false;
+  return edges.l || edges.r || edges.t || edges.b ? edges : null;
+}
+
+function edgeCursor(edges) {
+  if ((edges.l && edges.t) || (edges.r && edges.b)) return "nwse-resize";
+  if ((edges.r && edges.t) || (edges.l && edges.b)) return "nesw-resize";
+  return edges.l || edges.r ? "ew-resize" : "ns-resize";
+}
+
 lcanvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   e.preventDefault();
   const c = layoutCell(e);
-  layout.sel = boxAt(c);
-  if (layout.sel !== null) {
+  const edges = edgesAt(e);
+  if (!edges) layout.sel = boxAt(c);
+  const b = selBox();
+  if (b) {
     lcanvas.setPointerCapture(e.pointerId);
-    const b = curBoxes()[layout.sel];
-    layout.drag = { start: c, x: b.x, y: b.y, pushed: false };
+    layout.drag = { start: c, rect: { x: b.x, y: b.y, w: b.w, h: b.h }, edges, pushed: false };
   }
   renderLayout();
 });
@@ -1396,16 +1785,26 @@ lcanvas.addEventListener("pointermove", (e) => {
   layout.hover = c.x >= 0 && c.y >= 0 && c.x < SCREEN_W && c.y < SCREEN_H ? c : null;
   const d = layout.drag;
   if (d) {
-    const b = curBoxes()[layout.sel];
-    const x = d.x + c.x - d.start.x, y = d.y + c.y - d.start.y;
-    if ((x !== b.x || y !== b.y) && !d.pushed) {
+    const b = selBox();
+    const dx = c.x - d.start.x, dy = c.y - d.start.y;
+    let { x, y, w, h } = d.rect;
+    if (!d.edges) {
+      x += dx;
+      y += dy;
+    } else {
+      if (d.edges.l) { const nx = Math.min(x + dx, x + w - 1); w += x - nx; x = nx; }
+      if (d.edges.r) w = Math.max(1, w + dx);
+      if (d.edges.t) { const ny = Math.min(y + dy, y + h - 1); h += y - ny; y = ny; }
+      if (d.edges.b) h = Math.max(1, h + dy);
+    }
+    if ((x !== b.x || y !== b.y || w !== b.w || h !== b.h) && !d.pushed) {
       layoutPush();
       d.pushed = true;
     }
-    b.x = x;
-    b.y = y;
+    Object.assign(b, { x, y, w, h });
   }
-  lcanvas.style.cursor = d || boxAt(c) !== null ? "move" : "default";
+  const edges = d ? d.edges : edgesAt(e);
+  lcanvas.style.cursor = edges ? edgeCursor(edges) : d || boxAt(c) !== null ? "move" : "default";
   renderLayout();
 });
 
@@ -1420,10 +1819,127 @@ lcanvas.addEventListener("pointerleave", () => {
   layout.hover = null;
   renderLayout();
 });
+lcanvas.addEventListener("dblclick", (e) => {
+  layout.sel = boxAt(layoutCell(e));
+  renderLayout();
+  openArt();
+});
 
 // --- Layout: rendering
 
+// The hatch of a box that has no preview yet.
+const hatch = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 8;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#24242a";
+  ctx.fillRect(0, 0, 8, 8);
+  ctx.strokeStyle = "#3a3a44";
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.lineTo(8, 0);
+  ctx.stroke();
+  return lctx.createPattern(c, "repeat");
+})();
+
+function drawBox(b, s) {
+  const art = b.kind === "image" ? layout.art[b.name] : null;
+  if (art) {
+    lctx.drawImage(art, b.x * s, b.y * s, art.width * s, art.height * s);
+    return;
+  }
+  const preview = layout.previews[layout.role];
+  const shot = b.shot;
+  if (preview && shot && ["kind", "name", "w", "h", "align"].every((k) => shot[k] === b[k])) {
+    const p = preview.scale;
+    lctx.drawImage(preview.img, shot.x * p, shot.y * p, b.w * p, b.h * p, b.x * s, b.y * s, b.w * s, b.h * s);
+    return;
+  }
+  lctx.save();
+  lctx.fillStyle = hatch;
+  lctx.fillRect(b.x * s, b.y * s, b.w * s, b.h * s);
+  lctx.beginPath();
+  lctx.rect(b.x * s, b.y * s, b.w * s, b.h * s);
+  lctx.clip();
+  lctx.fillStyle = "#8a8a93";
+  lctx.font = "11px ui-monospace, Menlo, monospace";
+  lctx.fillText(b.name, b.x * s + 4, b.y * s + Math.min(b.h * s - 3, 14));
+  lctx.restore();
+}
+
+function renderProps(b, problem) {
+  const props = $("props");
+  // Keep the field that the user types in.
+  if (props.contains(document.activeElement)) return;
+  if (!b) {
+    props.replaceChildren(Object.assign(document.createElement("span"), { className: "note", textContent: "Select a box." }));
+    return;
+  }
+  const row = (text, field) => {
+    const l = document.createElement("label");
+    l.textContent = text;
+    props.append(l, field);
+  };
+  const number = (key, disabled) => {
+    const input = Object.assign(document.createElement("input"), { type: "number", value: b[key], disabled });
+    input.title = disabled ? "An image box is the size of its art" : key;
+    input.addEventListener("change", () => {
+      const v = Math.round(Number(input.value));
+      if (Number.isFinite(v) && v !== b[key]) editBox((x) => { x[key] = v; });
+    });
+    return input;
+  };
+  const select = (key, values) => {
+    const s = document.createElement("select");
+    s.append(...values.map((v) => new Option(v, v, false, v === b[key])));
+    s.addEventListener("change", () => editBox((x) => {
+      x[key] = s.value;
+      if (x.kind === "image" && key === "name") Object.assign(x, artSize(x.name));
+    }));
+    return s;
+  };
+  props.replaceChildren();
+  row("kind", Object.assign(document.createElement("span"), { textContent: b.kind }));
+  if (b.kind === "text") {
+    const input = Object.assign(document.createElement("input"), { type: "text", value: b.name });
+    input.addEventListener("change", () => editBox((x) => { x.name = input.value; }));
+    row("text", input);
+  } else {
+    const names = b.kind === "widget" ? Object.keys(layout.index?.widgets ?? {}) : layout.index?.images ?? [];
+    row(b.kind, select("name", names.includes(b.name) ? names : [b.name, ...names]));
+  }
+  const xywh = document.createElement("span");
+  xywh.className = "xywh";
+  const fixed = b.kind === "image";
+  xywh.append(number("x"), number("y"), number("w", fixed), number("h", fixed));
+  row("x y w h", xywh);
+  if (b.kind === "text") row("align", select("align", ALIGNS));
+  if (problem) props.append(Object.assign(document.createElement("span"), { className: "problem", textContent: problem }));
+}
+
+function renderArtList(b) {
+  const list = $("artList");
+  const roles = boxAssets(b);
+  if (!roles.length) {
+    const text = b ? "This box has no asset files." : "Select a box to edit its art.";
+    list.replaceChildren(Object.assign(document.createElement("span"), { className: "note", textContent: text }));
+    return;
+  }
+  list.replaceChildren(...roles.map((role) => {
+    const info = layout.index.assets[role];
+    const row = document.createElement("div");
+    row.title = `Edit ${info.path} (${info.w} x ${info.h} px)`;
+    const path = Object.assign(document.createElement("span"), { className: "path", textContent: `  ${info.path.replace(/^assets\//, "")}` });
+    row.append(role, path);
+    row.addEventListener("click", () => openAsset(role));
+    return row;
+  }));
+}
+
 function renderLayout() {
+  const open = layout.text !== null;
+  lcanvas.classList.toggle("off", !open);
+  $("layoutEmpty").classList.toggle("off", open);
   const stage = $("layoutStage");
   const s = Math.max(1, Math.floor(Math.min(stage.clientWidth / SCREEN_W, stage.clientHeight / SCREEN_H)));
   if (s !== layout.scale || lcanvas.width !== SCREEN_W * s) {
@@ -1433,16 +1949,12 @@ function renderLayout() {
   }
   const boxes = curBoxes();
   const bad = problems(boxes);
-  const preview = layout.previews[layout.role];
+  const sel = selBox();
 
   lctx.imageSmoothingEnabled = false;
   lctx.fillStyle = `rgb(${DARK})`;
   lctx.fillRect(0, 0, lcanvas.width, lcanvas.height);
-  for (const b of boxes) {
-    if (!preview) continue;
-    const p = preview.scale;
-    lctx.drawImage(preview.img, b.px * p, b.py * p, b.w * p, b.h * p, b.x * s, b.y * s, b.w * s, b.h * s);
-  }
+  for (const b of boxes) drawBox(b, s);
   boxes.forEach((b, i) => {
     const cur = i === layout.sel;
     lctx.lineWidth = cur ? 2 : 1;
@@ -1450,19 +1962,19 @@ function renderLayout() {
     const o = cur ? 1 : 0.5;
     lctx.strokeRect(b.x * s + o, b.y * s + o, b.w * s - 2 * o, b.h * s - 2 * o);
   });
-  const sel = boxes[layout.sel];
   if (sel) {
     lctx.font = "11px ui-monospace, Menlo, monospace";
     const text = label(sel);
+    const tw = lctx.measureText(text).width + 8;
+    const tx = Math.max(0, Math.min(sel.x * s, lcanvas.width - tw));
     const ty = sel.y > 0 ? sel.y * s - 15 : (sel.y + sel.h) * s + 1;
     lctx.fillStyle = "#7aa2f7";
-    lctx.fillRect(sel.x * s, ty, lctx.measureText(text).width + 8, 14);
+    lctx.fillRect(tx, ty, tw, 14);
     lctx.fillStyle = "#111";
-    lctx.fillText(text, sel.x * s + 4, ty + 11);
+    lctx.fillText(text, tx + 4, ty + 11);
   }
 
-  const list = $("boxList");
-  list.replaceChildren(...boxes.map((b, i) => {
+  $("boxList").replaceChildren(...boxes.map((b, i) => {
     const row = document.createElement("div");
     row.className = (i === layout.sel ? "cur " : "") + (bad.has(i) ? "bad" : "");
     row.textContent = `${label(b).padEnd(20)} ${b.x},${b.y} ${b.w}x${b.h}`;
@@ -1470,29 +1982,41 @@ function renderLayout() {
     row.addEventListener("click", () => selectBox(i));
     return row;
   }));
+  renderProps(sel, bad.get(layout.sel));
+  renderArtList(sel);
+  refreshActions();
 
-  for (const role of ROLES) $(role).classList.toggle("on", layout.role === role);
-  $("layoutUndo").disabled = !layout.undo.length;
-  $("layoutRedo").disabled = !layout.redo.length;
-  $("saveLayout").disabled = layout.text === null;
+  if (!layout.on) return;
   let status;
-  if (layout.text === null) {
+  if (!open) {
     status = "Open repo: select the nice-view-eye folder";
   } else {
     const where = layout.hover ? `x ${layout.hover.x} y ${layout.hover.y}   ` : "";
-    const what = sel ? `${label(sel)} at ${sel.x},${sel.y}${bad.has(layout.sel) ? ": " + bad.get(layout.sel) : ""}   ` : "";
+    const what = sel ? `${label(sel)} at ${sel.x},${sel.y} ${sel.w}x${sel.h}${bad.has(layout.sel) ? ": " + bad.get(layout.sel) : ""}   ` : "";
     status = `${where}${what}${layout.message || "layout.toml"}${layoutDirty() ? " *" : ""}`;
   }
   $("status").textContent = status;
   document.title = `${layoutDirty() ? "* " : ""}layout.toml - 1-bit pixel editor`;
 }
 
+// Pixels: the asset that Layout opened, and the way back.
+function renderAssetInfo() {
+  const info = $("assetInfo");
+  if (!state.asset) {
+    info.replaceChildren();
+    return;
+  }
+  const back = Object.assign(document.createElement("button"), { textContent: "Back to layout" });
+  back.dataset.act = "layoutView";
+  info.replaceChildren(`${state.asset.role}`, back);
+  info.title = state.asset.path;
+}
+
 function setMode(on) {
   layout.on = on;
   if (on && state.playTimer !== null) stopPlay();
-  $("layoutMode").classList.toggle("on", on);
-  for (const id of ["pixelTools", "pixelMain", "frames"]) $(id).classList.toggle("off", on);
-  for (const id of ["layoutTools", "layoutMain"]) $(id).classList.toggle("off", !on);
+  document.body.classList.toggle("layout", on);
+  document.body.classList.toggle("pixels", !on);
   if (!on) {
     fit();
     renderAll();
@@ -1500,12 +2024,15 @@ function setMode(on) {
   }
   renderLayout();
   // Served by make editor: open the layout of this repo without a picker.
-  if (layout.text === null && location.protocol.startsWith("http")) loadLayout(fetchReader, null, true);
+  if (layout.text === null && !layout.fetched && location.protocol.startsWith("http")) {
+    layout.fetched = true;
+    loadLayout(fetchReader, null, true);
+  }
 }
 
 function layoutKey(e) {
-  // A drag moves the selected box until the pointer goes up. A key that
-  // changes the selection or the half would move another box.
+  // A drag changes the selected box until the pointer goes up. A key that
+  // changes the selection or the half would change another box.
   if (layout.drag) {
     e.preventDefault();
     return;
@@ -1518,10 +2045,14 @@ function layoutKey(e) {
     else if (k === "s") saveLayout();
     else if (k === "o") openRepo();
     else return;
-  } else if (layout.sel !== null && k.startsWith("arrow")) {
+  } else if (selBox() && k.startsWith("arrow")) {
     const n = e.shiftKey ? 8 : 1;
-    moveBox({ arrowleft: -n, arrowright: n }[k] ?? 0, { arrowup: -n, arrowdown: n }[k] ?? 0);
-  } else if (k === "tab") {
+    const dx = { arrowleft: -n, arrowright: n }[k] ?? 0, dy = { arrowup: -n, arrowdown: n }[k] ?? 0;
+    e.altKey ? resizeBox(dx, dy) : moveBox(dx, dy);
+  } else if (k === "delete" || k === "backspace") deleteBox();
+  else if (k === "enter") openArt();
+  else if (k === "a") addBox();
+  else if (k === "tab") {
     const n = curBoxes().length;
     const cur = layout.sel ?? (e.shiftKey ? 0 : -1);
     if (n) selectBox((cur + (e.shiftKey ? n - 1 : 1)) % n);
@@ -1542,39 +2073,97 @@ function setTool(tool) {
 }
 function toggle(key) { state[key] = !state[key]; renderAll(); }
 
-$("new").onclick = newCanvas;
-$("resize").onclick = resizeCanvas;
-$("open").onclick = openFile;
-$("save").onclick = () => save(false);
-$("saveAs").onclick = () => save(true);
-$("pen").onclick = () => setTool("pen");
-$("eraser").onclick = () => setTool("eraser");
-$("select").onclick = () => setTool("select");
-$("undo").onclick = undo;
-$("redo").onclick = redo;
-$("dup").onclick = () => addFrame(true);
-$("blank").onclick = () => addFrame(false);
-$("left").onclick = () => moveFrame(-1);
-$("right").onclick = () => moveFrame(1);
-$("del").onclick = deleteFrame;
-$("onion").onclick = () => toggle("onion");
-$("grid").onclick = () => toggle("grid");
-$("play").onclick = togglePlay;
-$("zoomIn").onclick = () => zoomStep(1);
-$("zoomOut").onclick = () => zoomStep(-1);
-$("zoomFit").onclick = zoomFit;
-$("layoutMode").onclick = () => setMode(!layout.on);
-$("openRepo").onclick = openRepo;
-$("saveLayout").onclick = saveLayout;
-$("central").onclick = () => setRole("central");
-$("peripheral").onclick = () => setRole("peripheral");
-$("layoutUndo").onclick = layoutUndo;
-$("layoutRedo").onclick = layoutRedo;
-// A focused button would also take Space and the arrow keys.
-document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.blur()));
+// The menus and the buttons run these actions by their data-act name.
+// enabled() and on() set the look of each button and menu item.
+const ACTIONS = {
+  openRepo: { run: openRepo },
+  saveLayout: { run: saveLayout, enabled: () => layout.text !== null },
+  newImage: { run: newImage },
+  openImage: { run: openImage },
+  save: { run: () => save(false) },
+  saveAs: { run: () => save(true) },
+  undo: { run: () => (layout.on ? layoutUndo() : undo()), enabled: () => (layout.on ? layout.undo : state.undo).length > 0 },
+  redo: { run: () => (layout.on ? layoutRedo() : redo()), enabled: () => (layout.on ? layout.redo : state.redo).length > 0 },
+  addBox: { run: addBox, enabled: () => layout.index !== null },
+  deleteBox: { run: deleteBox, enabled: () => selBox() !== null },
+  openArt: { run: openArt, enabled: () => boxAssets(selBox()).length > 0 },
+  selectAll: { run: selectAll },
+  endSel: { run: endSel, enabled: () => state.sel !== null },
+  canvasSize: { run: canvasSize },
+  layoutView: { run: () => setMode(true), on: () => layout.on },
+  pixelView: { run: () => setMode(false), on: () => !layout.on },
+  central: { run: () => setRole("central"), on: () => layout.role === "central" },
+  peripheral: { run: () => setRole("peripheral"), on: () => layout.role === "peripheral" },
+  zoomIn: { run: () => zoomStep(1), enabled: () => state.scale < ZOOMS.at(-1) },
+  zoomOut: { run: () => zoomStep(-1), enabled: () => state.scale > ZOOMS[0] },
+  zoomFit: { run: zoomFit },
+  grid: { run: () => toggle("grid"), on: () => state.grid },
+  onion: { run: () => toggle("onion"), on: () => state.onion },
+  pen: { run: () => setTool("pen"), on: () => state.tool === "pen" },
+  eraser: { run: () => setTool("eraser"), on: () => state.tool === "eraser" },
+  select: { run: () => setTool("select"), on: () => state.tool === "select" },
+  dup: { run: () => addFrame(true) },
+  blank: { run: () => addFrame(false) },
+  frameLeft: { run: () => moveFrame(-1), enabled: () => state.cur > 0 },
+  frameRight: { run: () => moveFrame(1), enabled: () => state.cur < state.frames.length - 1 },
+  deleteFrame: { run: deleteFrame, enabled: () => state.frames.length > 1 },
+  play: { run: togglePlay, on: () => state.playTimer !== null },
+};
+
+function refreshActions() {
+  for (const el of document.querySelectorAll("[data-act]")) {
+    const a = ACTIONS[el.dataset.act];
+    el.disabled = a.enabled ? !a.enabled() : false;
+    el.classList.toggle(el.closest(".items") ? "checked" : "on", a.on?.() ?? false);
+  }
+}
+
+function closeMenus() {
+  document.querySelector(".menu.open")?.classList.remove("open");
+}
+
+function openMenu(menu) {
+  closeMenus();
+  refreshActions();
+  menu.classList.add("open");
+}
+
+// One click handler for the menu titles, the menu items and the buttons. A
+// focused button would also take Space and the arrow keys, so each blurs.
+document.addEventListener("click", (e) => {
+  const title = e.target.closest(".menu > button");
+  if (title) {
+    const menu = title.parentElement;
+    menu.classList.contains("open") ? closeMenus() : openMenu(menu);
+    title.blur();
+    return;
+  }
+  closeMenus();
+  const el = e.target.closest("[data-act]");
+  if (el && !el.disabled) {
+    el.blur();
+    ACTIONS[el.dataset.act].run();
+  }
+});
+
+// With a menu open, the pointer on another title opens that menu.
+for (const title of document.querySelectorAll(".menu > button")) {
+  title.addEventListener("pointerenter", () => {
+    const open = document.querySelector(".menu.open");
+    if (open && open !== title.parentElement) openMenu(title.parentElement);
+  });
+}
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
+  if (["INPUT", "SELECT"].includes(e.target.tagName) || document.querySelector("dialog[open]")) return;
+  if (document.querySelector(".menu.open")) {
+    if (e.key === "Escape") {
+      closeMenus();
+      e.preventDefault();
+      return;
+    }
+    closeMenus();
+  }
   if (layout.on) {
     layoutKey(e);
     return;
@@ -1585,7 +2174,7 @@ document.addEventListener("keydown", (e) => {
     if (k === "z") e.shiftKey ? redo() : undo();
     else if (k === "y") redo();
     else if (k === "s") save(e.shiftKey);
-    else if (k === "o") openFile();
+    else if (k === "o") openImage();
     else if (k === "a") selectAll();
     else if (k === "d") endSel();
     else return;
@@ -1615,6 +2204,7 @@ window.addEventListener("resize", () => (layout.on ? renderLayout() : fit()));
 rebuildThumbs();
 fit();
 renderAll();
+setMode(true);
 </script>
 </body>
 </html>

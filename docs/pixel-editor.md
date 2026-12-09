@@ -1,10 +1,16 @@
 # Pixel editor
 
-![The pixel editor with the 21 frames of the eye art](editor.png)
+![The Layout view with the central layout and the output box selected](editor-layout.png)
 
-`tools/pixel_editor.html` is a 1-bit pixel editor with animation frames. Use
-it to draw the peripheral art and the icons in `assets/`. It is one HTML file
-and it has no dependencies.
+`tools/pixel_editor.html` is the editor for the screen. It has two views:
+
+- **Layout** (the start view) places the boxes of `assets/layout.toml`:
+  what shows where on the display. Add, delete, move and resize the boxes,
+  and open the art of a box.
+- **Pixels** draws a 1-bit image with animation frames: the art and the
+  icons in `assets/`.
+
+It is one HTML file and it has no dependencies.
 
 ## Start the editor
 
@@ -23,51 +29,136 @@ Use one of these:
   make editor EDITOR_PORT=8080   # use a different port
   ```
 
-All three are the same editor. In Chrome and Edge, Save writes back to the
-file that you opened. Other browsers download the file.
+All three are the same editor. With `make editor`, Layout opens the layout
+of the repo at once. Otherwise, click **Open repo** and select the
+`nice-view-eye` folder, or click **Edit an image** to draw without a repo.
+
+In Chrome and Edge, Save writes back to the file that you opened. Other
+browsers download the file.
 
 ## The window
 
-- **Toolbar** (top): the canvas size, the file buttons, the tools, the frame
-  buttons, the view toggles and the zoom.
+- **Menu bar** (top left): **File**, **Edit** and **View**. Each item shows
+  its key. A menu shows only the items of the current view.
+- **Layout | Pixels** selects the view. L also changes the view.
+- **Tool groups**: the buttons that you use most, in labeled groups. Layout
+  has **Half** and **Box**. Pixels has **Draw**, **Frame** and **Zoom**.
+- **Status** (top right): the pixel under the pointer, the selected box or
+  frame, and the file.
+- **Side panel** (right): the details of the view, and **Keys**, a short
+  list of the keys. Click **Keys** to close or open the list.
+
+## Layout
+
+1. Run `make editor`. Layout opens the layout of the repo. To save in place
+   in Chrome or Edge, use **File > Open repo** (Cmd+O) and select the
+   `nice-view-eye` folder. In other browsers, Open repo reads the folder,
+   and Save downloads `layout.toml`.
+2. Click **Central** (C) or **Peripheral** (P).
+3. Click a box, or its row in **Boxes**. **Selected box** shows its kind,
+   its name, and `x y w h`.
+4. Change the boxes:
+   - **Move:** drag the box, or use the arrow keys.
+   - **Resize:** drag an edge or a corner, or use Alt with the arrow keys,
+     or type `w` and `h`. An image box keeps the size of its art.
+   - **Add:** click **Add** (A). Select the kind and the widget, the art or
+     the text. The new box goes to the first free place. A widget gets its
+     smallest size, an image the size of its art, and a text one line.
+   - **Delete:** click **Delete** (Delete).
+   - **Change what it shows:** select another widget or art in the panel, or
+     type another text. A text box also has `align`.
+5. Click **File > Save layout** (Cmd+S).
+6. Run `make assets`. Then look at `docs/central.png` and
+   `docs/peripheral.png`, and build the firmware.
+
+| Control | Key | What it does |
+| --- | --- | --- |
+| Drag | | Moves a box, in whole pixels. |
+| Drag an edge or a corner | | Resizes the selected box. |
+| Arrow keys | | Move the selected box 1 px. With Shift, 8 px. |
+| Alt+Arrow keys | | Resize the selected box 1 px. With Shift, 8 px. |
+| Add / Delete | A / Delete | Add a box, delete the selected box. |
+| Edit art | Enter or double-click | Opens the first asset of the box in Pixels. |
+| Tab / Shift+Tab | | Selects the next or previous box. Esc selects none. |
+| Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
+
+A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
+looks as on the display. These previews come from the layout at the last
+`make assets`. A new or resized box, or a box that shows another widget or
+text, has a hatch until you save and run `make assets`. An image box always
+shows its art.
+
+A red box is off the screen, overlaps another box, is too small for the
+icons of its widget, or is not the size of its art. The status bar, the
+panel and the boxes list give the reason. Save is not possible while a box
+is red, because `make assets` would stop. `make assets` also stops if a text
+is wider than its box.
+
+Save writes a new line for each new or changed box and removes the line of
+each deleted box. All other lines, and your comments, stay as they are. Keep
+each placement on one line: the editor reads the file one line at a time.
+
+### Edit the art of a box
+
+**Art** in the side panel lists the asset files of the selected box:
+
+- an image box: its art, for example `peripheral_art` (`art/eye.gif`)
+- a widget: each asset that its C file names, for example the four output
+  badges. The widgets in one file (`wpm` and `wpm_chart`) share the list.
+- a text box: the font sheet, `screen_font`
+
+Click a file to open it in Pixels. A double-click on a box, or Enter, opens
+its first file. The side panel of Pixels shows the asset, and **Back to
+layout** goes back. With **Open repo** in Chrome or Edge, Save writes back
+to the asset file.
+
+After you save the art of an image box, Layout shows the new art at once. If
+the art has a new size, its boxes take that size, and you must save the
+layout. The previews of the widgets change after `make assets`.
+
+`make assets` writes the list of widgets, art and assets to
+`docs/editor.json`. Run it after you add a widget or an asset, so that the
+editor knows about it.
+
+## Pixels
+
+![Pixels with the 21 frames of the eye art](editor.png)
+
 - **Canvas** (center): the selected frame. White is a lit pixel and black is
   the background, as on the display.
 - **Preview** (right): the selected frame at 1x and 2x. The 1x preview is the
-  real size on the display. Below it are Play, the duration of the selected
-  frame, and a list of the shortcuts.
+  real size on the display. Below it are Play and the duration of the
+  selected frame.
 - **Frame strip** (bottom): one thumbnail for each frame, with its number and
   its duration, for example `2: 40 ms`. Click a thumbnail to select the frame.
 
-The title at the top right shows the selected frame and the file name, for
-example `frame 2/21 eye.gif`.
+### Change the eye art
 
-## Change the eye art
-
-1. Run `make editor`.
-2. Click **Open** (Cmd+O) and select `assets/art/eye.gif`. The canvas takes
-   the size of the image, 68 x 126 px.
+1. Run `make editor`. In Chrome or Edge, use **File > Open repo** (Cmd+O)
+   and select the `nice-view-eye` folder, so that Save writes back.
+2. Click **Peripheral** (P) and double-click the eye. Pixels opens
+   `assets/art/eye.gif` at its size, 68 x 126 px.
 3. Select a frame and draw on it. See [Draw](#draw).
 4. Set the duration of each frame in the **ms** field.
    See [Frames and timing](#frames-and-timing).
 5. Click **Play** (Space) to see the animation in the preview.
-6. Click **Save** (Cmd+S). In Chrome and Edge this writes back to
-   `assets/art/eye.gif`. Other browsers download the file. Then you must move
-   it to `assets/art/` yourself.
+6. Click **File > Save image** (Cmd+S). Other browsers download the file.
+   Then you must move it to `assets/art/` yourself.
 7. Run `make assets`. Then look at `docs/peripheral.png` and build the
    firmware.
 
-To use a new file name, click **Save as** (Shift+Cmd+S) and change
-`peripheral_art` in `assets/assets.toml` to the new path.
+To use a new file name, use **File > Save image as** (Shift+Cmd+S) and
+change `peripheral_art` in `assets/assets.toml` to the new path.
 
-## Draw
+### Draw
 
-| Control | Shortcut | What it does |
+| Control | Key | What it does |
 | --- | --- | --- |
 | Pen | B | Left drag sets pixels. |
 | Eraser | E | Left drag clears pixels. |
 | Right drag | | Uses the other tool, so you can draw and erase without a change of tool. |
 | Select | S | Drag to select an area. Drag inside the area to move it. |
-| Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
+| Undo / Redo | Cmd+Z / Shift+Cmd+Z | In the **Edit** menu. |
 
 With a selection:
 
@@ -77,16 +168,16 @@ With a selection:
 
 To center the art, press Cmd+A and move the art with the arrow keys.
 
-## Frames and timing
+### Frames and timing
 
-| Control | Shortcut | What it does |
+| Control | Key | What it does |
 | --- | --- | --- |
 | + Copy | N | Adds a copy of the selected frame after it. The copy gets the same duration. |
 | + Blank | | Adds an empty frame after the selected frame. |
-| < Move / Move > | Shift+Left / Shift+Right | Moves the selected frame in the strip. |
+| < / > | Shift+Left / Shift+Right | Moves the selected frame in the strip. |
 | Delete | | Deletes the selected frame. The last frame stays. |
 | Left / Right | | Selects the previous or next frame. |
-| Onion | O | Shows the previous frame in blue under the selected frame. |
+| Onion skin | O | Shows the previous frame in blue under the selected frame. In the **View** menu. |
 | ms | | The duration of the selected frame, from 10 to 65530 ms. |
 
 Each frame stays on the display for its duration. A long duration makes a
@@ -97,9 +188,9 @@ animation, select a frame, press N, and change the copy.
 The onion skin of frame 1 is the last frame, so you can see where the loop
 starts again.
 
-## View
+### View
 
-| Control | Shortcut |
+| Control | Key |
 | --- | --- |
 | Grid on or off | G |
 | Zoom in / out | + / - |
@@ -107,19 +198,17 @@ starts again.
 | Zoom at the cursor | Cmd+wheel or pinch |
 | Pan | Scroll |
 
-## Size and file format
+### Size and file format
 
-Set the width and height in the toolbar. Then click **New** for a blank
-canvas, or **Resize** to keep the pixels (from the top left).
+**File > New image** asks for the width and height of a blank canvas.
+**Edit > Canvas size** changes the size and keeps the pixels (from the top
+left).
 
 | Image | Size |
 | --- | --- |
-| Peripheral art | the size of its box in the layout, 68 x 126 px now |
-| Output icons (the signal badge) | 24 x 15 px, the size of the `output` box |
-| Bluetooth profile icons | at most 11 px wide, and both icons the same size |
-
-If you change the size of an image, also change `w` and `h` of its box in
-`assets/layout.toml`.
+| Peripheral art | any size: its box in the layout takes the size of the art, 68 x 126 px now |
+| Output icons (the signal badge) | at most the size of the `output` box, 24 x 15 px now |
+| Bluetooth profile icons | both the same size, and five of them with 3 px between them fit in the `profiles` box |
 
 The file name sets the format:
 
@@ -131,43 +220,3 @@ The file name sets the format:
   tall and its width is a multiple of W. Other PNGs open as one frame at
   their own size. A PNG does not keep the durations. Use a PNG for still art
   and for the icons.
-
-## Layout mode
-
-![Layout mode with the central layout](editor-layout.png)
-
-Layout mode places the boxes of `assets/layout.toml`: what shows where on
-the display. Click **Layout** (L) to go into it and again to go back to the
-pixels.
-
-1. Run `make editor` and press L. The editor opens the layout of the repo.
-   To save in place in Chrome or Edge, click **Open repo** (Cmd+O) and
-   select the `nice-view-eye` folder. In other browsers, Open repo reads the
-   folder, and Save downloads `layout.toml`.
-2. Click **Central** (C) or **Peripheral** (P).
-3. Drag a box to move it, or select it and use the arrow keys.
-4. Click **Save** (Cmd+S). Save changes only the `x` and `y` values of the
-   boxes that moved, so your comments stay.
-5. Run `make assets`. Then look at `docs/central.png` and
-   `docs/peripheral.png`, and build the firmware.
-
-| Control | Shortcut | What it does |
-| --- | --- | --- |
-| Drag | | Moves a box, in whole pixels. |
-| Arrow keys | | Move the selected box 1 px. Shift with an arrow key moves it 8 px. |
-| Tab / Shift+Tab | | Selects the next or previous box. Esc selects none. |
-| Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
-| Boxes list | | Click a row to select its box. |
-
-Each box shows its part of `docs/central.png` or `docs/peripheral.png`, so
-it looks as on the display. These previews come from the layout at the last
-`make assets`, so run `make assets` before you open the layout if you
-changed `layout.toml` by hand.
-
-A red box is off the screen or overlaps another box. The status bar and the
-boxes list give the reason. Save is not possible while a box is red, because
-`make assets` would stop.
-
-To add or remove a box, or to change its size, change `assets/layout.toml`
-in a text editor. Keep each placement on one line: Layout mode reads and
-writes the file one line at a time.

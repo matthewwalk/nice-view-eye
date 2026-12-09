@@ -137,8 +137,9 @@ central widget on the peripheral shows no data.
 To move, add or remove something, change `assets/layout.toml` and run
 `make assets`. The script stops with a message if a box is off the screen,
 if two boxes overlap, or if a widget's icons do not fit in its box. Then look
-at the previews in `docs/` and build the firmware. To move the boxes with
-the mouse, use the Layout mode of the [pixel editor](#pixel-editor).
+at the previews in `docs/` and build the firmware. To add, move, resize or
+delete the boxes with the mouse, use the Layout view of the
+[pixel editor](#pixel-editor).
 
 ### Add a widget
 
@@ -227,12 +228,13 @@ The 1-bit pixel editor runs in your browser. Use one of these:
   and open it.
 - In a clone of this repo, run `make editor`.
 
-It has a pen, an eraser, a selection that you can move, undo, zoom, animation
-frames with onion skin, a duration for each frame, and a 1x preview that plays
-the animation. It opens and saves PNG and animated GIF files. In Chrome and
+It opens on the Layout view: add, move, resize and delete the boxes of
+`assets/layout.toml`, and open the art of a box. Its Pixels view has a pen,
+an eraser, a selection that you can move, undo, zoom, animation frames with
+onion skin, a duration for each frame, and a 1x preview that plays the
+animation. It opens and saves PNG and animated GIF files. In Chrome and
 Edge, Save writes back to the file that you opened. Other browsers download
-the file. Its Layout mode moves the boxes of `assets/layout.toml` with the
-mouse.
+the file.
 
 See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
 eye art, the shortcuts and the file formats.

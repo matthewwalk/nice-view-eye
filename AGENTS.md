@@ -138,7 +138,8 @@ The widget files only draw. They do not subscribe to events.
   C changes.
 - `generated/` holds the output of `tools/gen_assets.py`: `assets.h`,
   `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
-  them.
+  them. The generator also writes `docs/editor.json`: the widgets, the art
+  and the asset files of each box, for the editor's Layout view.
 - The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII. It
   has no fallback font.
 
@@ -197,6 +198,6 @@ match the files you change:
 │   ├── icons/                   # 1-bit PNG icons
 │   └── art/                     # the art for image boxes (PNG or animated GIF)
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
-├── tools/pixel_editor.html      # 1-bit editor for the images, and Layout mode for layout.toml
-└── docs/                        # previews (generated), editor screenshots, pixel-editor.md
+├── tools/pixel_editor.html      # the editor: Layout view (layout.toml), Pixels view (the images)
+└── docs/                        # previews and editor.json (generated), editor screenshots, pixel-editor.md
 ```
