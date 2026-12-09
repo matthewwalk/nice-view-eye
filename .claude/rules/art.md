@@ -22,8 +22,9 @@ paths:
   Layout mode reads and writes the file line by line. The generator stops
   if a box is off the 68 x 160 screen, if two boxes of one half overlap, if
   a widget or art role does not exist, if an image box is not the size of
-  the image, or if a widget's icons do not fit in its box
-  (`check_widget_icons`).
+  the image, if a widget's icons do not fit in its box where the C draws
+  them (`check_widget_icons`), or if a section is not `central` or
+  `peripheral`.
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
   `icon_data.c`, `art_data.c`, `layout.c` and `docs/*.png`. Do not edit these files by
   hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
@@ -42,8 +43,9 @@ paths:
   boxes in `layout.toml`.
 - `bt_indicator_icon_enabled` and `bt_indicator_icon_disabled` must be the
   same size, and five of them with a 3 px gap must fit in the `profiles`
-  box. `PROFILE_GAP` is in both `widgets/profile.c` and `gen_assets.py`.
-  Change them together.
+  box. `PROFILE_GAP` is in both `widgets/profile.c` and `gen_assets.py`,
+  and `BOLT_SPACE` is in both `widgets/battery.c` and `gen_assets.py`.
+  Change each pair together.
 - The `output_icon_*` icons are the full badge (24 x 15 px, the lit plate
   included). The widget centers them in its box.
 - An `[art]` role can be a PNG (one frame) or an animated GIF, of any size.

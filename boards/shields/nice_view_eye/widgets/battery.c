@@ -3,7 +3,7 @@
 #include "battery.h"
 #include "widget.h"
 
-#define BOLT_SPACE 7 /* px at the right of the box for the charging icon */
+#define BOLT_SPACE 7 /* px at the right of the box for the charging icon, as in gen_assets.py */
 
 /* The level, right-aligned in the box. When the battery charges, the bolt is at
  * the right edge and the level moves to its left. */

@@ -1244,14 +1244,35 @@ $("dirInput").addEventListener("change", async (e) => {
   }, null, false);
 });
 
+// Set the number of `key = <number>` in one placement line. Text in quotes,
+// for example a label "a, x = 1", and the comment stay as they are.
+function setNumber(line, key, value) {
+  const re = new RegExp(`^(${key}\\s*=\\s*)-?\\d+`);
+  let quoted = false, prev = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === "#") break;
+    else if (prev === "{" || prev === ",") {
+      const m = line.slice(i).match(re);
+      if (m) return line.slice(0, i) + m[1] + value + line.slice(i + m[0].length);
+    }
+    if (c !== " " && c !== "\t") prev = c;
+  }
+  return line;
+}
+
 function layoutText() {
   const lines = layout.text.split("\n");
   for (const role of ROLES) {
     for (const b of layout.boxes[role]) {
       if (b.x === b.fx && b.y === b.fy) continue;
-      lines[b.line] = lines[b.line]
-        .replace(/([{,]\s*x\s*=\s*)-?\d+/, `$1${b.x}`)
-        .replace(/([{,]\s*y\s*=\s*)-?\d+/, `$1${b.y}`);
+      lines[b.line] = setNumber(setNumber(lines[b.line], "x", b.x), "y", b.y);
     }
   }
   return lines.join("\n");
@@ -1483,6 +1504,12 @@ function setMode(on) {
 }
 
 function layoutKey(e) {
+  // A drag moves the selected box until the pointer goes up. A key that
+  // changes the selection or the half would move another box.
+  if (layout.drag) {
+    e.preventDefault();
+    return;
+  }
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
   if (mod) {
