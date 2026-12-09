@@ -61,12 +61,14 @@ browsers download the file.
    - **Move:** drag the box, or use the arrow keys.
    - **Resize:** drag an edge or a corner, or use Alt with the arrow keys,
      or type `w` and `h`. An image box keeps the size of its art.
-   - **Add:** click **Add** (A). Select the kind and the widget, the art or
-     the text. The new box goes to the first free place. A widget gets its
-     smallest size, an image the size of its art, and a text one line.
+   - **Add:** click **Add** (A). Select the kind and the widget, the art, or
+     the text and its font. The new box goes to the first free place. A
+     widget gets its smallest size, an image the size of its art, and a text
+     the size of the text.
    - **Delete:** click **Delete** (Delete).
    - **Change what it shows:** select another widget or art in the panel, or
-     type another text. A text box also has `align`.
+     type another text. A text box also has a **font** (a folder of
+     `assets/fonts/`) and `align`.
 5. Click **File > Save layout** (Cmd+S).
 6. Run `make assets`. Then look at `docs/central.png` and
    `docs/peripheral.png`, and build the firmware.
@@ -84,15 +86,15 @@ browsers download the file.
 
 A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
 looks as on the display. These previews come from the layout at the last
-`make assets`. A new or resized box, or a box that shows another widget or
-text, has a hatch until you save and run `make assets`. An image box always
-shows its art.
+`make assets`. A text box and an image box always show their font and art,
+so a changed text shows at once. A new or resized widget box has a hatch
+until you save and run `make assets`.
 
 A red box is off the screen, overlaps another box, is too small for the
-icons of its widget, or is not the size of its art. The status bar, the
+icons of its widget, is not the size of its art, or has a text that is wider
+than the box or that has a character with no glyph. The status bar, the
 panel and the boxes list give the reason. Save is not possible while a box
-is red, because `make assets` would stop. `make assets` also stops if a text
-is wider than its box.
+is red, because `make assets` would stop.
 
 Save writes a new line for each new or changed box and removes the line of
 each deleted box. All other lines, and your comments, stay as they are. Keep
@@ -105,16 +107,22 @@ each placement on one line: the editor reads the file one line at a time.
 - an image box: its art, for example `peripheral_art` (`art/eye.gif`)
 - a widget: each asset that its C file names, for example the four output
   badges. The widgets in one file (`wpm` and `wpm_chart`) share the list.
-- a text box: the font sheet, `screen_font`
+- a text box: the sheet of its font, for example `fonts/alkhemikal`
 
 Click a file to open it in Pixels. A double-click on a box, or Enter, opens
 its first file. The side panel of Pixels shows the asset, and **Back to
 layout** goes back. With **Open repo** in Chrome or Edge, Save writes back
 to the asset file.
 
+A font sheet opens with its glyph grid: the lines of the cells, the
+baseline of each cell in red, and the character of each cell at its top
+left. The status bar shows the character under the pointer. Draw each glyph
+from the left edge of its cell. G hides the grid.
+
 After you save the art of an image box, Layout shows the new art at once. If
 the art has a new size, its boxes take that size, and you must save the
-layout. The previews of the widgets change after `make assets`.
+layout. After you save a font sheet, the text boxes show the new glyphs at
+once. The previews of the widgets change after `make assets`.
 
 `make assets` writes the list of widgets, art and assets to
 `docs/editor.json`. Run it after you add a widget or an asset, so that the

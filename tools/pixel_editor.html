@@ -48,9 +48,9 @@
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    gap: 6px 0;
     align-items: center;
-    padding: 4px 8px;
+    padding: 5px 4px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
@@ -110,16 +110,21 @@
   .items button:hover kbd { color: #111; }
   .items hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
 
+  /* The menus, the view switch and each tool group have the same space on
+     both sides, with a line between them. */
+  header > nav, header > .seg, header > .group { padding: 0 12px; }
+  header > nav { padding-left: 4px; }
+  header > .seg, header > .group { border-left: 1px solid var(--line); }
   /* Tool groups: a small label and the buttons of one kind of work. */
-  .group { display: flex; gap: 4px; align-items: center; padding-left: 12px; border-left: 1px solid var(--line); }
-  .glabel { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .group { display: flex; gap: 4px; align-items: center; }
+  .glabel { color: var(--mute); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; margin-right: 4px; }
   .seg { display: flex; }
   .seg button { border-radius: 0; }
   .seg button:first-child { border-radius: 4px 0 0 4px; }
   .seg button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
   #zoomLevel { min-width: 56px; text-align: center; color: var(--mute); }
   /* The status takes the rest of the row and shortens before it wraps. */
-  #status { flex: 1 1 120px; min-width: 0; text-align: right; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status { flex: 1 1 60px; min-width: 0; text-align: right; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   main { flex: 1; display: flex; gap: 16px; padding: 12px; min-height: 0; }
   #stage, #layoutStage {
@@ -167,7 +172,10 @@
   .list div.cur { background: var(--accent); color: #111; }
   .list div.bad { color: var(--bad); }
   .list div.cur.bad { background: var(--bad); color: #111; }
-  .list .path { color: var(--mute); }
+  .list .path, .list .kind, .list .where { color: var(--mute); }
+  .list .kind { display: inline-block; width: 7ch; }
+  .list .where { float: right; }
+  .list div.cur span { color: #111; }
   #props { display: grid; grid-template-columns: max-content 1fr; gap: 4px 8px; align-items: center; }
   #props label { color: var(--mute); }
   #props .xywh { display: flex; gap: 4px; }
@@ -338,7 +346,8 @@
         <dt>G, L</dt><dd>grid, layout</dd>
       </dl>
     </details>
-    <p class="note">Save as <kbd>.gif</kbd> to keep the frame durations.</p>
+    <p class="note">Save as <kbd>.gif</kbd> to keep the frame durations. A font sheet that you open
+      from a box shows its cells, the baseline and the character of each cell.</p>
   </aside>
 </main>
 
@@ -360,6 +369,8 @@
     <select id="addKind"><option value="widget">widget</option><option value="image">image</option><option value="text">text</option></select>
     <label for="addName">Name</label>
     <span><select id="addName"></select><input id="addText" type="text" value="TXT"></span>
+    <label for="addFont" class="fontRow">Font</label>
+    <select id="addFont" class="fontRow"></select>
     <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Add</button></div>
   </form>
 </dialog>
@@ -428,6 +439,7 @@ function renderEditor() {
   paint(bctx, state.frames[state.cur], onionFrame());
   ectx.imageSmoothingEnabled = false;
   ectx.drawImage(buffer, 0, 0, W * s, H * s);
+  const font = state.grid ? glyphGrid() : null;
   if (state.grid && s >= 4) {
     ectx.lineWidth = 1;
     ectx.strokeStyle = "rgba(255,255,255,0.07)";
@@ -435,13 +447,17 @@ function renderEditor() {
     for (let x = 1; x < W; x++) { ectx.moveTo(x * s + 0.5, 0); ectx.lineTo(x * s + 0.5, H * s); }
     for (let y = 1; y < H; y++) { ectx.moveTo(0, y * s + 0.5); ectx.lineTo(W * s, y * s + 0.5); }
     ectx.stroke();
-    // The center lines help with symmetric art.
-    ectx.strokeStyle = "rgba(122,162,247,0.35)";
-    ectx.beginPath();
-    ectx.moveTo((W / 2) * s + 0.5, 0); ectx.lineTo((W / 2) * s + 0.5, H * s);
-    ectx.moveTo(0, (H / 2) * s + 0.5); ectx.lineTo(W * s, (H / 2) * s + 0.5);
-    ectx.stroke();
+    if (!font) {
+      // The center lines help with symmetric art.
+      ectx.strokeStyle = "rgba(122,162,247,0.35)";
+      ectx.beginPath();
+      ectx.moveTo((W / 2) * s + 0.5, 0); ectx.lineTo((W / 2) * s + 0.5, H * s);
+      ectx.moveTo(0, (H / 2) * s + 0.5); ectx.lineTo(W * s, (H / 2) * s + 0.5);
+      ectx.stroke();
+    }
   }
+  // The glyph grid shows at each zoom, so you can find a glyph from far out.
+  if (font && s >= 2) drawGlyphGrid(font, s);
   if (state.sel) {
     const { x, y, w, h } = state.sel;
     ectx.lineWidth = 1;
@@ -460,14 +476,55 @@ function renderEditor() {
   }
 }
 
+// The font of the open image, if it is a font sheet that Layout opened, at
+// the size that its font.toml gives. Else null.
+function glyphGrid() {
+  const info = state.asset && layout.index?.assets[state.asset.role];
+  const font = info?.font && layout.index.fonts[info.font];
+  if (!font) return null;
+  const [cw, ch] = font.cell;
+  return W === font.columns * cw && H === Math.ceil([...font.chars].length / font.columns) * ch ? font : null;
+}
+
+// The cells of the font, the baseline of each cell, and the character of
+// each cell at its top left.
+function drawGlyphGrid(font, s) {
+  const [cw, ch] = font.cell;
+  ectx.lineWidth = 1;
+  ectx.strokeStyle = "rgba(122,162,247,0.7)";
+  ectx.beginPath();
+  for (let x = cw; x < W; x += cw) { ectx.moveTo(x * s + 0.5, 0); ectx.lineTo(x * s + 0.5, H * s); }
+  for (let y = ch; y < H; y += ch) { ectx.moveTo(0, y * s + 0.5); ectx.lineTo(W * s, y * s + 0.5); }
+  ectx.stroke();
+  ectx.strokeStyle = "rgba(247,118,142,0.45)";
+  ectx.beginPath();
+  for (let y = 0; y < H; y += ch) { ectx.moveTo(0, (y + font.baseline) * s + 0.5); ectx.lineTo(W * s, (y + font.baseline) * s + 0.5); }
+  ectx.stroke();
+  const size = Math.min(14, Math.max(9, s * 2));
+  ectx.font = `${size}px ui-monospace, Menlo, monospace`;
+  ectx.fillStyle = "rgba(122,162,247,0.9)";
+  [...font.chars].forEach((c, k) => {
+    ectx.fillText(c, (k % font.columns) * cw * s + 2, Math.floor(k / font.columns) * ch * s + size);
+  });
+}
+
+// The character of the cell under the pointer, in the glyph grid.
+function glyphAt(c) {
+  const font = glyphGrid();
+  if (!font || !c) return null;
+  const [cw, ch] = font.cell;
+  return [...font.chars][Math.floor(c.y / ch) * font.columns + Math.floor(c.x / cw)] ?? null;
+}
+
 function renderPreview(frame) {
   paint($("prev1").getContext("2d"), frame, null);
   paint($("prev2").getContext("2d"), frame, null);
 }
 
-// Thumbnails are at least about 60 px tall, in whole steps of the canvas size.
+// Thumbnails are at least about 60 px tall, in whole steps of the canvas
+// size. A canvas taller than 126 px, as a font sheet, shows 126 px tall.
 function thumbScale() {
-  return Math.max(1, Math.min(8, Math.floor(126 / H)));
+  return H > 126 ? 126 / H : Math.min(8, Math.floor(126 / H));
 }
 
 function rebuildThumbs() {
@@ -504,7 +561,8 @@ function updateChrome() {
   $("zoomLevel").textContent = `${state.scale}x${state.zoom === null ? " fit" : ""}`;
   renderAssetInfo();
   if (layout.on) return;
-  const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}   ` : "";
+  const glyph = glyphAt(state.hover);
+  const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}${glyph ? ` glyph ${glyph}` : ""}   ` : "";
   const sel = state.sel ? `sel ${state.sel.w}x${state.sel.h} at ${state.sel.x},${state.sel.y}   ` : "";
   $("status").textContent = `${where}${sel}frame ${state.cur + 1}/${n}   ${state.fileName}${state.dirty ? " *" : ""}`;
   document.title = `${state.dirty ? "* " : ""}${state.fileName} - 1-bit pixel editor`;
@@ -1273,7 +1331,7 @@ const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
 const ROLES = ["central", "peripheral"];
 const KINDS = ["widget", "image", "text"];
 const ALIGNS = ["left", "center", "right"];
-const FIELDS = ["kind", "name", "x", "y", "w", "h", "align"];
+const FIELDS = ["kind", "name", "x", "y", "w", "h", "align", "font"];
 const EDGE = 5;  // css px around a box edge where a drag resizes the box
 const BAD = "#f7768e";
 
@@ -1287,6 +1345,7 @@ const layout = {
   index: null,       // docs/editor.json
   previews: {},      // role -> {img, scale}: docs/<role>.png
   art: {},           // art role -> a canvas with its first frame
+  fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
   role: "central",
   sel: null,         // the index of the selected box in boxes[role]
   hover: null,       // the screen pixel under the pointer
@@ -1319,7 +1378,8 @@ const sameFields = (a, b) => FIELDS.every((k) => a[k] === b[k]);
 
 // Each placement is an inline table on its own line in `central = [` or
 // `peripheral = [`. The generator reads the same file with a full TOML parser.
-function parseLayout(text) {
+// A text with no font uses defaultFont, the folder of screen_font.
+function parseLayout(text, defaultFont) {
   const lines = text.split("\n");
   const boxes = { central: [], peripheral: [] }, ends = {};
   let role = null;
@@ -1339,7 +1399,8 @@ function parseLayout(text) {
     if (!kind || ![v.x, v.y, v.w, v.h].every(Number.isInteger)) {
       throw new Error(`line ${i + 1}: a placement needs widget, image or text, and x, y, w and h`);
     }
-    const b = { kind, name: v[kind], x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", line: i };
+    const font = kind === "text" ? v.font ?? defaultFont : "";
+    const b = { kind, name: v[kind], x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", font, line: i };
     b.file = fieldsOf(b);  // as in the file: a line changes only if the box changes
     b.shot = fieldsOf(b);  // where the box is in the preview images
     boxes[role].push(b);
@@ -1352,7 +1413,8 @@ function parseLayout(text) {
 
 function formatBox(b) {
   const align = b.kind === "text" && b.align !== "left" ? `, align = "${b.align}"` : "";
-  return `{ ${b.kind} = ${JSON.stringify(b.name)}, x = ${b.x}, y = ${b.y}, w = ${b.w}, h = ${b.h}${align} },`;
+  const font = b.kind === "text" && b.font !== layout.index.text_font ? `, font = ${JSON.stringify(b.font)}` : "";
+  return `{ ${b.kind} = ${JSON.stringify(b.name)}, x = ${b.x}, y = ${b.y}, w = ${b.w}, h = ${b.h}${align}${font} },`;
 }
 
 // The file with the changes: a changed box gets a new line (its comment
@@ -1388,14 +1450,14 @@ function layoutText() {
 const layoutDirty = () => layout.text !== null && layoutText() !== layout.text;
 const curBoxes = () => layout.boxes[layout.role];
 const selBox = () => (layout.on && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
-const label = (b) => `${b.kind} ${b.name}`;
+const label = (b) => `${b.kind}: ${b.name}`;
 
 // The asset roles of a box: the files that make up what it shows.
 function boxAssets(b) {
   const index = layout.index;
   if (!index || !b) return [];
   if (b.kind === "image") return index.assets[b.name] ? [b.name] : [];
-  if (b.kind === "text") return [index.text];
+  if (b.kind === "text") return index.fonts[b.font] ? [index.fonts[b.font].asset] : [];
   return index.widgets[b.name]?.assets ?? [];
 }
 
@@ -1407,8 +1469,7 @@ function artSize(name) {
   return a ? { w: a.w, h: a.h } : null;
 }
 
-// The same checks as tools/gen_assets.py: box index -> the problem. The
-// generator also checks that a text fits in its box.
+// The same checks as tools/gen_assets.py: box index -> the problem.
 function problems(boxes) {
   const bad = new Map();
   const index = layout.index;
@@ -1426,6 +1487,11 @@ function problems(boxes) {
       else if (b.w !== size.w || b.h !== size.h) bad.set(i, `the art is ${size.w} x ${size.h} px`);
     } else if (b.kind === "text" && !b.name) {
       bad.set(i, "no text");
+    } else if (index && b.kind === "text" && !index.fonts[b.font]) {
+      bad.set(i, `no font ${b.font}`);
+    } else if (b.kind === "text" && layout.fonts[b.font]) {
+      const problem = textBits(layout.fonts[b.font], b.name, b.w, b.h, b.align).problem;
+      if (problem) bad.set(i, problem);
     }
   });
   boxes.forEach((b, i) => {
@@ -1459,11 +1525,11 @@ function paintBits(ctx, bits, w, h) {
   ctx.putImageData(img, 0, 0);
 }
 
-// The first frame of a PNG or GIF asset.
+// The first frame of a PNG or GIF asset: {bits, w, h}.
 async function firstFrame(blob, path) {
   if (isGif(path)) {
     const gif = loadGif(await blob.arrayBuffer());
-    return bitsCanvas(gif.frames[0], gif.w, gif.h);
+    return { bits: gif.frames[0], w: gif.w, h: gif.h };
   }
   const bitmap = await createImageBitmap(blob);
   const c = document.createElement("canvas");
@@ -1476,31 +1542,82 @@ async function firstFrame(blob, path) {
   for (let i = 0; i < bits.length; i++) {
     bits[i] = d[i * 4 + 3] >= 128 && (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 >= 128 ? 1 : 0;
   }
-  return bitsCanvas(bits, c.width, c.height);
+  return { bits, w: c.width, h: c.height };
+}
+
+// A font of assets/fonts/, as Font in tools/gen_assets.py reads it: the
+// glyph of a character is the ink of its cell, drawn from the left edge of
+// the cell. Its advance is the width from that edge to the right of the ink,
+// plus 1 px. An empty cell has no glyph. meta is the font in docs/editor.json.
+function makeFont(meta, bits, sheetW) {
+  const [cw, ch] = meta.cell;
+  const glyphs = new Map([[" ", { adv: meta.space_advance, cx: -1, cy: -1 }]]);
+  [...meta.chars].forEach((c, k) => {
+    const cx = (k % meta.columns) * cw, cy = Math.floor(k / meta.columns) * ch;
+    let right = -1;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) if (bits[(cy + y) * sheetW + cx + x] && x > right) right = x;
+    }
+    if (right >= 0) glyphs.set(c, { adv: right + 2, cx, cy });
+  });
+  return { meta, bits, sheetW, glyphs };
+}
+
+// A text in a w x h box as LVGL draws it: {bits}, or {problem} when the
+// generator would stop. The area of a label is 1 px wider than its box.
+function textBits(font, text, w, h, align) {
+  const chars = [...text];
+  const missing = chars.find((c) => !font.glyphs.has(c));
+  if (missing !== undefined) return { problem: `the font has no glyph for "${missing}"` };
+  const width = chars.reduce((n, c) => n + font.glyphs.get(c).adv, 0);
+  const area = w + 1;
+  if (width > area) return { problem: `"${text}" is ${width} px wide, more than its ${area} px area`, width };
+  const m = font.meta, [cw, ch] = m.cell;
+  const dy = m.line_height - m.base_line - m.baseline;  // from the top of the box to the top of a cell
+  let x = align === "center" ? Math.floor((area - width) / 2) : align === "right" ? area - width : 0;
+  const bits = new Uint8Array(w * h);
+  for (const c of chars) {
+    const g = font.glyphs.get(c);
+    for (let y = 0; g.cx >= 0 && y < ch; y++) {
+      for (let i = 0; i < cw; i++) {
+        const px = x + i, py = dy + y;
+        if (font.bits[(g.cy + y) * font.sheetW + g.cx + i] && px >= 0 && py >= 0 && px < w && py < h) bits[py * w + px] = 1;
+      }
+    }
+    x += g.adv;
+  }
+  return { bits, width };
 }
 
 // read(path) gives the file at path, relative to the repo folder, as a Blob.
 async function loadLayout(read, dir, quiet) {
   try {
     const text = await (await read("assets/layout.toml")).text();
-    const parsed = parseLayout(text);
     let index;
     try {
       index = JSON.parse(await (await read("docs/editor.json")).text());
+      if (!index.fonts) throw new Error();
     } catch {
       throw new Error("docs/editor.json is missing or old: run make assets");
     }
+    const parsed = parseLayout(text, index.text_font);
     const previews = {};
     for (const role of ROLES) {
       const img = await createImageBitmap(await read(`docs/${role}.png`));
       previews[role] = { img, scale: img.width / SCREEN_W };
     }
-    const art = {};
+    const art = {}, fonts = {};
     for (const role of index.images) {
       const path = index.assets[role].path;
-      art[role] = await firstFrame(await read(path), path);
+      const img = await firstFrame(await read(path), path);
+      art[role] = bitsCanvas(img.bits, img.w, img.h);
     }
-    Object.assign(layout, parsed, { text, index, previews, art, read, dir, sel: null, undo: [], redo: [], message: "" });
+    for (const [folder, meta] of Object.entries(index.fonts)) {
+      const path = index.assets[meta.asset].path;
+      const img = await firstFrame(await read(path), path);
+      fonts[folder] = makeFont(meta, img.bits, img.w);
+    }
+    Object.assign(layout, parsed, { text, index, previews, art, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
     layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {
     if (!quiet) alert(`Cannot open the layout: ${e.message}`);
@@ -1575,7 +1692,7 @@ async function saveLayout() {
   }
   // The saved file has the same boxes in the same order. The previews stay
   // as they are until make assets.
-  const parsed = parseLayout(text);
+  const parsed = parseLayout(text, layout.index.text_font);
   for (const role of ROLES) parsed.boxes[role].forEach((b, i) => { b.shot = layout.boxes[role][i].shot; });
   Object.assign(layout, parsed, { text });
   layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
@@ -1608,8 +1725,10 @@ function openArt() {
 }
 
 // After a save in Pixels: an image box shows the new art at once, and keeps
-// the size of the art.
+// the size of the art. The text boxes of a font sheet show the new glyphs.
 async function artSaved(role) {
+  const font = layout.index?.assets[role]?.font;
+  if (font) layout.fonts[font] = makeFont(layout.index.fonts[font], state.frames[0].slice(), W);
   if (!layout.index?.images.includes(role)) return;
   layout.art[role] = bitsCanvas(state.frames[0], W, H);
   const boxes = ROLES.flatMap((r) => layout.boxes[r]).filter((b) => b.kind === "image" && b.name === role);
@@ -1683,11 +1802,16 @@ function fillAddNames() {
   $("addName").replaceChildren(...names.map((n) => new Option(n, n)));
   $("addName").classList.toggle("off", kind === "text");
   $("addText").classList.toggle("off", kind !== "text");
+  for (const el of document.querySelectorAll(".fontRow")) el.classList.toggle("off", kind !== "text");
+  const fonts = Object.keys(layout.index.fonts);
+  if ($("addFont").options.length !== fonts.length) {
+    $("addFont").replaceChildren(...fonts.map((f) => new Option(f, f, false, f === layout.index.text_font)));
+  }
 }
 $("addKind").addEventListener("change", fillAddNames);
 
-// A new box gets the smallest size of its widget, the size of its art, or a
-// line of text. It goes to the first free place.
+// A new box gets the smallest size of its widget, the size of its art, or
+// the size of its text. It goes to the first free place.
 async function addBox() {
   if (!layout.index) return;
   const dialog = $("addDialog");
@@ -1698,6 +1822,7 @@ async function addBox() {
   if (dialog.returnValue !== "ok") return;
   const kind = $("addKind").value;
   const name = kind === "text" ? $("addText").value : $("addName").value;
+  const font = kind === "text" ? $("addFont").value : "";
   if (!name) return;
   let size = { w: SCREEN_W, h: 16 };
   if (kind === "widget" && layout.index.widgets[name].min) {
@@ -1706,10 +1831,12 @@ async function addBox() {
   } else if (kind === "image") {
     size = artSize(name);
   } else if (kind === "text") {
-    size = { w: Math.min(SCREEN_W, 6 * name.length + 1), h: 16 };
+    const f = layout.fonts[font];
+    const width = f ? textBits(f, name, SCREEN_W, 1, "left").width ?? SCREEN_W : SCREEN_W;
+    size = { w: Math.max(1, Math.min(SCREEN_W, width - 1)), h: f ? f.meta.line_height : 16 };
   }
   layoutPush();
-  const b = { kind, name, ...size, ...freeSpot(size.w, size.h), align: "left", line: null, file: null, shot: null };
+  const b = { kind, name, ...size, ...freeSpot(size.w, size.h), align: "left", font, line: null, file: null, shot: null };
   curBoxes().push(b);
   layout.sel = curBoxes().length - 1;
   renderLayout();
@@ -1827,7 +1954,8 @@ lcanvas.addEventListener("dblclick", (e) => {
 
 // --- Layout: rendering
 
-// The hatch of a box that has no preview yet.
+// The hatch of a widget box that has no preview yet, or of a text that does
+// not fit.
 const hatch = (() => {
   const c = document.createElement("canvas");
   c.width = c.height = 8;
@@ -1846,6 +1974,12 @@ function drawBox(b, s) {
   const art = b.kind === "image" ? layout.art[b.name] : null;
   if (art) {
     lctx.drawImage(art, b.x * s, b.y * s, art.width * s, art.height * s);
+    return;
+  }
+  const font = b.kind === "text" ? layout.fonts[b.font] : null;
+  const text = font ? textBits(font, b.name, b.w, b.h, b.align) : null;
+  if (text?.bits) {
+    lctx.drawImage(bitsCanvas(text.bits, b.w, b.h), b.x * s, b.y * s, b.w * s, b.h * s);
     return;
   }
   const preview = layout.previews[layout.role];
@@ -1913,7 +2047,10 @@ function renderProps(b, problem) {
   const fixed = b.kind === "image";
   xywh.append(number("x"), number("y"), number("w", fixed), number("h", fixed));
   row("x y w h", xywh);
-  if (b.kind === "text") row("align", select("align", ALIGNS));
+  if (b.kind === "text") {
+    row("font", select("font", Object.keys(layout.index?.fonts ?? {})));
+    row("align", select("align", ALIGNS));
+  }
   if (problem) props.append(Object.assign(document.createElement("span"), { className: "problem", textContent: problem }));
 }
 
@@ -1963,21 +2100,29 @@ function renderLayout() {
     lctx.strokeRect(b.x * s + o, b.y * s + o, b.w * s - 2 * o, b.h * s - 2 * o);
   });
   if (sel) {
-    lctx.font = "11px ui-monospace, Menlo, monospace";
-    const text = label(sel);
-    const tw = lctx.measureText(text).width + 8;
+    // The tag of the selected box: its kind in bold, then its name.
+    const bold = "bold 11px ui-monospace, Menlo, monospace", plain = "11px ui-monospace, Menlo, monospace";
+    const kind = `${sel.kind}:`, name = ` ${sel.name}`;
+    lctx.font = bold;
+    const kw = lctx.measureText(kind).width;
+    lctx.font = plain;
+    const tw = kw + lctx.measureText(name).width + 10;
     const tx = Math.max(0, Math.min(sel.x * s, lcanvas.width - tw));
-    const ty = sel.y > 0 ? sel.y * s - 15 : (sel.y + sel.h) * s + 1;
-    lctx.fillStyle = "#7aa2f7";
-    lctx.fillRect(tx, ty, tw, 14);
+    const ty = sel.y > 0 ? sel.y * s - 16 : (sel.y + sel.h) * s + 1;
+    lctx.fillStyle = bad.has(layout.sel) ? BAD : "#7aa2f7";
+    lctx.fillRect(tx, ty, tw, 15);
     lctx.fillStyle = "#111";
-    lctx.fillText(text, tx + 4, ty + 11);
+    lctx.font = bold;
+    lctx.fillText(kind, tx + 5, ty + 11);
+    lctx.font = plain;
+    lctx.fillText(name, tx + 5 + kw, ty + 11);
   }
 
   $("boxList").replaceChildren(...boxes.map((b, i) => {
     const row = document.createElement("div");
     row.className = (i === layout.sel ? "cur " : "") + (bad.has(i) ? "bad" : "");
-    row.textContent = `${label(b).padEnd(20)} ${b.x},${b.y} ${b.w}x${b.h}`;
+    const span = (className, text) => Object.assign(document.createElement("span"), { className, textContent: text });
+    row.append(span("kind", b.kind), ` ${b.name} `, span("where", `${b.x},${b.y} ${b.w}x${b.h}`));
     row.title = bad.get(i) ?? "";
     row.addEventListener("click", () => selectBox(i));
     return row;
