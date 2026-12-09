@@ -1758,9 +1758,9 @@ function layoutRestore(from, to) {
 const layoutUndo = () => layoutRestore(layout.undo, layout.redo);
 const layoutRedo = () => layoutRestore(layout.redo, layout.undo);
 
-function editBox(fn) {
-  const b = selBox();
-  if (!b) return;
+// Change box b (by default the selected box) as one undo step.
+function editBox(fn, b = selBox()) {
+  if (!b || !curBoxes().includes(b)) return;
   layoutPush();
   fn(b);
   renderLayout();
@@ -1893,9 +1893,16 @@ function edgeCursor(edges) {
   return edges.l || edges.r ? "ew-resize" : "ns-resize";
 }
 
+// preventDefault keeps the focus where it is, so first blur a field of the
+// panel: its change event then edits the box that the field is for.
+function blurProps() {
+  if ($("props").contains(document.activeElement)) document.activeElement.blur();
+}
+
 lcanvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   e.preventDefault();
+  blurProps();
   const c = layoutCell(e);
   const edges = edgesAt(e);
   if (!edges) layout.sel = boxAt(c);
@@ -2003,8 +2010,9 @@ function drawBox(b, s) {
 
 function renderProps(b, problem) {
   const props = $("props");
-  // Keep the field that the user types in.
-  if (props.contains(document.activeElement)) return;
+  // Keep the field that the user types in, if it is for this box.
+  if (props.box === b && props.contains(document.activeElement)) return;
+  props.box = b;
   if (!b) {
     props.replaceChildren(Object.assign(document.createElement("span"), { className: "note", textContent: "Select a box." }));
     return;
@@ -2019,7 +2027,7 @@ function renderProps(b, problem) {
     input.title = disabled ? "An image box is the size of its art" : key;
     input.addEventListener("change", () => {
       const v = Math.round(Number(input.value));
-      if (Number.isFinite(v) && v !== b[key]) editBox((x) => { x[key] = v; });
+      if (Number.isFinite(v) && v !== b[key]) editBox((x) => { x[key] = v; }, b);
     });
     return input;
   };
@@ -2029,14 +2037,14 @@ function renderProps(b, problem) {
     s.addEventListener("change", () => editBox((x) => {
       x[key] = s.value;
       if (x.kind === "image" && key === "name") Object.assign(x, artSize(x.name));
-    }));
+    }, b));
     return s;
   };
   props.replaceChildren();
   row("kind", Object.assign(document.createElement("span"), { textContent: b.kind }));
   if (b.kind === "text") {
     const input = Object.assign(document.createElement("input"), { type: "text", value: b.name });
-    input.addEventListener("change", () => editBox((x) => { x.name = input.value; }));
+    input.addEventListener("change", () => editBox((x) => { x.name = input.value; }, b));
     row("text", input);
   } else {
     const names = b.kind === "widget" ? Object.keys(layout.index?.widgets ?? {}) : layout.index?.images ?? [];
