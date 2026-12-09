@@ -3,6 +3,7 @@ paths:
   - "assets/**"
   - "tools/**"
   - "docs/*.png"
+  - "docs/editor.json"
   - "boards/shields/nice_view_eye/generated/**"
 ---
 
@@ -18,17 +19,24 @@ paths:
 - A new role: add it to the manifest, run the generator, then use the name
   in a widget. `generated/assets.h` declares every role in the manifest.
 - `assets/layout.toml` places the widgets, images and text of each half in
-  boxes (portrait px). Keep each placement on one line: the pixel editor's
-  Layout mode reads and writes the file line by line. The generator stops
+  boxes (portrait px). Keep each placement on one line: the Layout view of
+  the pixel editor reads the file line by line, and it writes only the lines
+  of the boxes that it adds or changes. The generator stops
   if a box is off the 68 x 160 screen, if two boxes of one half overlap, if
   a widget or art role does not exist, if an image box is not the size of
   the image, if a widget's icons do not fit in its box where the C draws
   them (`check_widget_icons`), or if a section is not `central` or
   `peripheral`.
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
-  `icon_data.c`, `art_data.c`, `layout.c` and `docs/*.png`. Do not edit these files by
-  hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
+  `icon_data.c`, `art_data.c`, `layout.c`, `docs/*.png` and
+  `docs/editor.json`. Do not edit these files by hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
+- `docs/editor.json` tells the editor's Layout view what a box can show and
+  which files make it up: the widgets, the art roles, the smallest box of
+  each widget (`widget_min_sizes`, which `check_widget_icons` also uses)
+  and the asset roles of each widget (each role that its `.c` file names).
+  The editor has no list of its own, so a new widget or asset shows in it
+  after `make assets`.
 - A font folder holds `sheet.png` and `font.toml`. `font.toml` gives the
   name, author, license and URL (they go into the generated C), the cell
   size, the columns, the baseline row, the LVGL `line_height` and

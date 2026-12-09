@@ -21,10 +21,13 @@ the box of each widget, image and text on each half. Writes:
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn from the layout with the same glyphs and
   icons.
+- docs/editor.json: the widgets, art and asset files that the Layout mode of
+  tools/pixel_editor.html shows.
 
 Usage: uv run --locked tools/gen_assets.py (make assets)
 """
 
+import json
 import re
 import tomllib
 from collections.abc import Callable
@@ -315,11 +318,12 @@ KINDS = ("widget", "image", "text")
 ALIGNS = ("left", "center", "right")
 
 
-def known_widgets() -> set[str]:
-    """The names that widgets/*.c give to WIDGET_DEFINE."""
-    names = set()
-    for path in WIDGETS.glob("*.c"):
-        names |= set(re.findall(r"^WIDGET_DEFINE\(\s*(\w+)", path.read_text(), re.M))
+def known_widgets() -> dict[str, Path]:
+    """The names that widgets/*.c give to WIDGET_DEFINE, and the file of each."""
+    names = {}
+    for path in sorted(WIDGETS.glob("*.c")):
+        for name in re.findall(r"^WIDGET_DEFINE\(\s*(\w+)", path.read_text(), re.M):
+            names[name] = path
     return names
 
 
@@ -370,8 +374,8 @@ def load_layout(art: dict[str, list[Frame]]) -> Layout:
     return out
 
 
-def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
-    """The icons of a widget, where its C draws them, must fit in each box of that widget."""
+def widget_min_sizes(icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]]:
+    """The smallest box (w, h) of each widget that draws icons: where its C draws them, they fit."""
     on, off = icons["bt_indicator_icon_enabled"], icons["bt_indicator_icon_disabled"]
     if on.size != off.size:
         raise SystemExit("bt_indicator_icon_enabled and bt_indicator_icon_disabled must be the same size")
@@ -380,19 +384,53 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
         raise SystemExit(f"battery_icon_charging is {bolt.width} px wide: at most {BOLT_SPACE - 1} px fits at the right of the battery box")
     outputs = [img for n, img in icons.items() if n.startswith("output_icon_")]
     grid = icons["wpm_grid"]
-    sizes = {
+    return {
         "profiles": (PROFILE_COUNT * on.width + (PROFILE_COUNT - 1) * PROFILE_GAP, on.height),
         # The widest and the tallest output icon: the widget centers each one.
         "output": (max(i.width for i in outputs), max(i.height for i in outputs)),
         "wpm_chart": (grid.width, grid.height + 1),  # the grid is 1 px below the top of the box
         "battery": (BOLT_SPACE, bolt.height + 3),
     }
+
+
+def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
+    """The icons of a widget, where its C draws them, must fit in each box of that widget."""
+    sizes = widget_min_sizes(icons)
     for role, placements in layout.items():
         for p in placements:
             if p.kind == "widget" and p.name in sizes:
                 w, h = sizes[p.name]
                 if w > p.w or h > p.h:
                     raise SystemExit(f"layout.toml: {role}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
+
+
+def editor_index(manifest: dict, icons: dict[str, Image.Image], art: dict[str, list[Frame]]) -> dict:
+    """docs/editor.json, for the Layout mode of tools/pixel_editor.html.
+
+    It lists what a box can show (the widgets and the art roles), the
+    smallest box of a widget, and the asset files of each widget: each asset
+    role that the widget's file names. The editor opens these files from a
+    box, so it needs no list of its own.
+    """
+    assets = {}
+    for role, path in manifest["icons"].items():
+        assets[role] = {"path": f"assets/{path}", "w": icons[role].width, "h": icons[role].height}
+    for role, path in manifest["art"].items():
+        img = art[role][0][0]
+        assets[role] = {"path": f"assets/{path}", "w": img.width, "h": img.height}
+    for role, path in manifest["fonts"].items():
+        w, h = Image.open(SRC / path / "sheet.png").size
+        assets[role] = {"path": f"assets/{path}/sheet.png", "w": w, "h": h}
+    mins = widget_min_sizes(icons)
+    widgets = {}
+    for name, path in known_widgets().items():
+        code = path.read_text()
+        widgets[name] = {
+            "file": str(path.relative_to(ROOT)),
+            "assets": [role for role in assets if re.search(rf"\b{role}\b", code)],
+            "min": mins.get(name),
+        }
+    return {"widgets": widgets, "images": list(manifest["art"]), "text": "screen_font", "assets": assets}
 
 
 def c_string(text: str) -> str:
@@ -601,6 +639,7 @@ def main() -> None:
     DOCS.mkdir(exist_ok=True)
     for role, img in previews.items():
         img.save(DOCS / f"{role}.png")
+    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, art), indent=2) + "\n")
     for role, f in fonts.items():
         if f.empty:
             print(f"{role}: empty cells, not in the font: {f.empty}")
