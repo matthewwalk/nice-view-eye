@@ -1,79 +1,60 @@
+#include <stdio.h>
 #include <zephyr/kernel.h>
 #include "wpm.h"
-#include "../generated/assets.h"
+#include "widget.h"
 
-static void draw_grid(lv_obj_t *canvas) {
+#define WPM_POINTS 10
+
+/* The grid, and a line through the last WPM_POINTS values. The line uses the
+ * full box: from x 0 to w - 1, and from y h - 2 up to y 1. With
+ * CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE the top is
+ * CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX, else the chart scales from the
+ * lowest to the highest value. */
+static void draw_wpm_chart(lv_obj_t *canvas, int32_t w, int32_t h,
+                           const struct status_state *state) {
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
+    canvas_draw_img(canvas, 0, 1, &wpm_grid, &img_dsc);
 
-    canvas_draw_img(canvas, 0, 65 + BUFFER_OFFSET_MIDDLE, &wpm_grid, &img_dsc);
-}
-
-static void draw_graph(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_line_dsc_t line_dsc;
-    init_line_dsc(&line_dsc, LVGL_FOREGROUND, 2);
-    lv_point_t points[10];
-
-    int baselineY = 97 + BUFFER_OFFSET_MIDDLE;
+    const int32_t base = h - 2;
+    const int32_t height = h - 3;
+    int min = 0;
+    int max;
 
 #if IS_ENABLED(CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE)
-    int max = CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX;
-    if (max == 0) {
-        max = 100;
-    }
-
-    int value = 0;
-    for (int i = 0; i < 10; i++) {
-        value = state->wpm[i];
-        if (value > max) {
-            value = max;
-        }
-        points[i].x = 0 + i * 7.4;
-        points[i].y = baselineY - (value * 32 / max);
-    }
+    max = CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX > 0 ? CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX
+                                                       : 100;
 #else
-    int max = 0;
-    int min = 256;
-
-    for (int i = 0; i < 10; i++) {
-        if (state->wpm[i] > max) {
-            max = state->wpm[i];
-        }
-        if (state->wpm[i] < min) {
-            min = state->wpm[i];
-        }
-    }
-
-    int range = max - min;
-    if (range == 0) {
-        range = 1;
-    }
-
-    for (int i = 0; i < 10; i++) {
-        points[i].x = 0 + i * 7.4;
-        points[i].y = baselineY - (state->wpm[i] - min) * 32 / range;
+    max = 0;
+    min = 256;
+    for (int i = 0; i < WPM_POINTS; i++) {
+        max = MAX(max, state->wpm[i]);
+        min = MIN(min, state->wpm[i]);
     }
 #endif
+    const int range = MAX(max - min, 1);
 
-    canvas_draw_line(canvas, points, 10, &line_dsc);
+    lv_point_t points[WPM_POINTS];
+    for (int i = 0; i < WPM_POINTS; i++) {
+        const int value = CLAMP(state->wpm[i], min, max);
+        points[i].x = i * (w - 1) / (WPM_POINTS - 1);
+        points[i].y = base - (value - min) * height / range;
+    }
+
+    lv_draw_line_dsc_t line_dsc;
+    init_line_dsc(&line_dsc, LVGL_FOREGROUND, 2);
+    canvas_draw_line(canvas, points, WPM_POINTS, &line_dsc);
 }
 
-static void draw_label(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_label_dsc_t label_left_dsc;
-    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
-    canvas_draw_text(canvas, 0, 100 + BUFFER_OFFSET_MIDDLE, 30, &label_left_dsc, "WPM");
+/* The newest WPM value, right-aligned in the box. */
+static void draw_wpm(lv_obj_t *canvas, int32_t w, int32_t h, const struct status_state *state) {
+    lv_draw_label_dsc_t label_dsc;
+    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
 
-    lv_draw_label_dsc_t label_dsc_wpm;
-    init_label_dsc(&label_dsc_wpm, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
-
-    char wpm_text[6] = {};
-
-    snprintf(wpm_text, sizeof(wpm_text), "%d", state->wpm[9]);
-    canvas_draw_text(canvas, 26, 100 + BUFFER_OFFSET_MIDDLE, 42, &label_dsc_wpm, wpm_text);
+    char text[6] = {};
+    snprintf(text, sizeof(text), "%d", state->wpm[WPM_POINTS - 1]);
+    canvas_draw_text(canvas, 0, 0, w, &label_dsc, text);
 }
 
-void draw_wpm_status(lv_obj_t *canvas, const struct status_state *state) {
-    draw_grid(canvas);
-    draw_graph(canvas, state);
-    draw_label(canvas, state);
-}
+WIDGET_DEFINE(wpm_chart, draw_wpm_chart, STATE_WPM, 0);
+WIDGET_DEFINE(wpm, draw_wpm, STATE_WPM, 0);

@@ -9,5 +9,3 @@ struct key_status_state {
 
 /* Write a short display label for a HID usage, for example "a", "!", "G+C" or "VOL+". */
 void key_label_from_usage(char *buf, size_t len, uint16_t page, uint32_t id, uint8_t mods);
-
-void draw_key_status(lv_obj_t *canvas, const struct status_state *state);

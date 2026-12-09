@@ -1,21 +1,11 @@
 if(CONFIG_ZMK_DISPLAY AND CONFIG_NICE_VIEW_WIDGET_STATUS)
   zephyr_library_include_directories(${CMAKE_SOURCE_DIR}/include)
-  zephyr_library_sources(custom_status_screen.c)
-  zephyr_library_sources(generated/font_data.c)
-  zephyr_library_sources(generated/icon_data.c)
-  zephyr_library_sources(widgets/battery.c)
-  zephyr_library_sources(widgets/output.c)
-  zephyr_library_sources(widgets/util.c)
-  
-  if(NOT CONFIG_ZMK_SPLIT OR CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-  zephyr_library_sources(widgets/keyname.c)
-  zephyr_library_sources(widgets/layer.c)
-  zephyr_library_sources(widgets/profile.c)
-  zephyr_library_sources(widgets/screen.c)
-  zephyr_library_sources(widgets/wpm.c)
-  else()
-    zephyr_library_sources(generated/art_data.c)
-    zephyr_library_sources(widgets/art.c)
-    zephyr_library_sources(widgets/screen_peripheral.c)
-  endif()
+  # Both split roles compile all widgets and all generated data. The layout of
+  # each role (generated/layout.c) uses only some of them, and the linker
+  # removes the others.
+  file(GLOB nice_view_eye_sources CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_LIST_DIR}/widgets/*.c
+    ${CMAKE_CURRENT_LIST_DIR}/generated/*.c
+  )
+  zephyr_library_sources(custom_status_screen.c ${nice_view_eye_sources})
 endif()

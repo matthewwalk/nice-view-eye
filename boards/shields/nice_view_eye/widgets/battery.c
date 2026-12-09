@@ -1,38 +1,28 @@
+#include <stdio.h>
 #include <zephyr/kernel.h>
 #include "battery.h"
-#include "../generated/assets.h"
+#include "widget.h"
 
-static void draw_level(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_label_dsc_t label_right_dsc;
-    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
+#define BOLT_SPACE 7 /* px at the right of the box for the charging icon */
+
+/* The level, right-aligned in the box. When the battery charges, the bolt is at
+ * the right edge and the level moves to its left. */
+static void draw_battery(lv_obj_t *canvas, int32_t w, int32_t h, const struct status_state *state) {
+    lv_draw_label_dsc_t label_dsc;
+    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
 
     char text[10] = {};
+    snprintf(text, sizeof(text), "%i%%", state->battery);
 
-    sprintf(text, "%i%%", state->battery);
-    canvas_draw_text(canvas, 26, 18, 42, &label_right_dsc, text);
-}
+    if (!state->charging) {
+        canvas_draw_text(canvas, 0, 0, w, &label_dsc, text);
+        return;
+    }
 
-static void draw_charging_level(lv_obj_t *canvas, const struct status_state *state) {
     lv_draw_image_dsc_t img_dsc;
     lv_draw_image_dsc_init(&img_dsc);
-    lv_draw_label_dsc_t label_right_dsc;
-    init_label_dsc(&label_right_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_RIGHT);
-
-    char text[10] = {};
-
-    sprintf(text, "%i%%", state->battery);
-    canvas_draw_text(canvas, 26, 18, 35, &label_right_dsc, text);
-    canvas_draw_img(canvas, 62, 21, &battery_icon_charging, &img_dsc);
+    canvas_draw_text(canvas, 0, 0, w - BOLT_SPACE, &label_dsc, text);
+    canvas_draw_img(canvas, w - BOLT_SPACE + 1, 3, &battery_icon_charging, &img_dsc);
 }
 
-void draw_battery_status(lv_obj_t *canvas, const struct status_state *state) {
-    lv_draw_label_dsc_t label_left_dsc;
-    init_label_dsc(&label_left_dsc, LVGL_FOREGROUND, &screen_font, LV_TEXT_ALIGN_LEFT);
-    canvas_draw_text(canvas, 0, 18, 25, &label_left_dsc, "BAT");
-
-    if (state->charging) {
-        draw_charging_level(canvas, state);
-    } else {
-        draw_level(canvas, state);
-    }
-}
+WIDGET_DEFINE(battery, draw_battery, STATE_BATTERY, 0);

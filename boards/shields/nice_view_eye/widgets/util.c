@@ -8,16 +8,12 @@ void to_lowercase(char *str) {
     }
 }
 
-void rotate_canvas(lv_obj_t *canvas) {
-    static uint8_t cbuf_tmp[CANVAS_BUF_SIZE];
-    uint8_t *cbuf = lv_canvas_get_draw_buf(canvas)->data;
-    memcpy(cbuf_tmp, cbuf, CANVAS_BUF_SIZE);
-
-    lv_canvas_fill_bg(canvas, LVGL_BACKGROUND, LV_OPA_COVER);
-
-    const int32_t stride = lv_draw_buf_width_to_stride(CANVAS_SIZE, CANVAS_COLOR_FORMAT);
-    lv_draw_sw_rotate(cbuf_tmp, cbuf, CANVAS_SIZE, CANVAS_SIZE, stride, stride,
-                      LV_DISPLAY_ROTATION_270, CANVAS_COLOR_FORMAT);
+/* Turn a portrait w x h L8 image clockwise into dst, a landscape h x w image. */
+void rotate_into(const uint8_t *src, int32_t w, int32_t h, uint8_t *dst) {
+    const int32_t src_stride = lv_draw_buf_width_to_stride(w, CANVAS_COLOR_FORMAT);
+    const int32_t dst_stride = lv_draw_buf_width_to_stride(h, CANVAS_COLOR_FORMAT);
+    lv_draw_sw_rotate(src, dst, w, h, src_stride, dst_stride, LV_DISPLAY_ROTATION_270,
+                      CANVAS_COLOR_FORMAT);
 }
 
 void fill_background(lv_obj_t *canvas) { lv_canvas_fill_bg(canvas, LVGL_BACKGROUND, LV_OPA_COVER); }
@@ -58,7 +54,7 @@ void canvas_draw_text(lv_obj_t *canvas, int32_t x, int32_t y, int32_t max_w,
     lv_canvas_init_layer(canvas, &layer);
 
     label_dsc->text = text;
-    lv_area_t coords = {x, y, x + max_w, y + CANVAS_SIZE};
+    lv_area_t coords = {x, y, x + max_w, y + SCREEN_HEIGHT};
     lv_draw_label(&layer, label_dsc, &coords);
 
     lv_canvas_finish_layer(canvas, &layer);
