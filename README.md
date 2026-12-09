@@ -253,7 +253,12 @@ reading order. The Alkhemikal sheet is 80 x 323 px, with cells of 16 x 17 px
 and 5 cells for each row, and it has all of printable ASCII. Draw each
 character from the left edge of its cell. Rows 0 to 11 of a cell are above
 the baseline, and rows 12 to 15 are for descenders. The space has no cell.
-If a cell is empty, the screen does not show its character. In the pixel
+If a cell is empty, the screen draws its character from the LVGL default
+font (unscii 8, an 8 px font, in the ZMK default config). To use another
+default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
+keyboard's `.conf` and turn on its font (for example
+`CONFIG_LV_FONT_UNSCII_16=y` and `CONFIG_LV_FONT_DEFAULT_UNSCII_16=y`). The
+text of a text box must be in its own font. In the pixel
 editor, open the font from a text box: the sheet shows its cells, the
 baseline and the character of each cell.
 

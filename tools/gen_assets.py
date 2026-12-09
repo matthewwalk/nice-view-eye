@@ -11,7 +11,8 @@ the box of each widget, image and text on each half. Writes:
 
 - boards/shields/nice_view_eye/generated/assets.h: declares each role, and
   the size of the layout of each split role.
-- generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp, no fallback).
+- generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp). Each font falls
+  back to LV_FONT_DEFAULT for a character that it does not have.
 - generated/icon_data.c: the icons (LV_COLOR_FORMAT_I1).
 - generated/art_data.c: the art, rotated for the landscape panel. An
   animated GIF gives one image for each different frame, and a list of the
@@ -232,7 +233,7 @@ class Font:
             "    .underline_position = -3,",
             "    .underline_thickness = 1,",
             f"    .dsc = &{name}_dsc,",
-            "    .fallback = NULL,",
+            "    .fallback = LV_FONT_DEFAULT,",
             "    .user_data = NULL,",
             "};",
             "",
@@ -697,7 +698,7 @@ def main() -> None:
     (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, art, fonts, font_roles), indent=2) + "\n")
     for role, f in compiled.items():
         if f.empty:
-            print(f"{role}: empty cells, not in the font: {f.empty}")
+            print(f"{role}: empty cells, drawn from the LVGL default font: {f.empty}")
     print(f"wrote {OUT.relative_to(ROOT)}/ and the previews in {DOCS.relative_to(ROOT)}/")
 
 

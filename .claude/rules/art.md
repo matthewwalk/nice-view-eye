@@ -51,7 +51,11 @@ paths:
   `base_line`, the space advance and `chars`, the characters of the cells
   in reading order. Draw each glyph from the left edge of its cell. The
   advance width is the width of the ink plus 1 px. An empty cell leaves its
-  character out of the font, and the font has no fallback.
+  character out of the font. The generated font then falls back to
+  `LV_FONT_DEFAULT` (`.fallback` in `Font.to_c`), the LVGL default font of
+  the build (unscii 8 in the ZMK default config). The fallback is for live
+  text (key names, layer names). A `text` box must have all of its glyphs
+  in its own font: the generator and the editor stop on a missing glyph.
 - Text in a box has its baseline 12 px below the top of the box (line
   height 16, base line 4). A text can use 1 px more than the box width, for
   the space after its last glyph: so a right-aligned text ends at the right

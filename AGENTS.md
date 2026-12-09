@@ -141,8 +141,10 @@ The widget files only draw. They do not subscribe to events.
   `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
   them. The generator also writes `docs/editor.json`: the widgets, the art
   and the asset files of each box, for the editor's Layout view.
-- The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII. It
-  has no fallback font.
+- The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII.
+  Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
+  font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
+  does not have.
 
 ## Upstream references
 
