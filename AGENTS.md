@@ -75,8 +75,9 @@ Their GitHub Actions also build the firmware.
 ### Layout, boxes and rotation
 
 The display is landscape (160 x 68), but all drawing is in portrait (68 px
-wide, 160 px tall). `assets/layout.toml` lists the placements of each half.
-Each placement has a box (x, y, w, h) in portrait px and is one of these:
+wide, 160 px tall). `assets/layout.toml` lists the boxes of each half.
+Each box has a position and a size (x, y, w, h) in portrait px and is one
+of these:
 
 - **widget:** a draw function in `widgets/`, named with `WIDGET_DEFINE`
   (`widgets/widget.h`).
@@ -87,7 +88,7 @@ Each placement has a box (x, y, w, h) in portrait px and is one of these:
 
 `tools/gen_assets.py` checks the layout (boxes on the screen, no overlap,
 known widgets and art, icons that fit) and writes `generated/layout.c`: the
-`layout[]` table for each split role and an `L8` canvas buffer for each text
+`layout[]` table for each half and an `L8` canvas buffer for each text
 and widget box. `LAYOUT_COUNT`, `LAYOUT_MAX_W` and `LAYOUT_MAX_H` are in
 `generated/assets.h`.
 
@@ -104,9 +105,9 @@ pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
 
 ### Central and peripheral builds
 
-Both roles compile all of `widgets/*.c` and `generated/*.c`, and
+Both halves compile all of `widgets/*.c` and `generated/*.c`, and
 `struct status_state` (`widgets/util.h`) has the same fields in both. The
-`layout[]` table of a role refers only to the widgets and art that it uses,
+`layout[]` table of a half refers only to the widgets and art that it uses,
 and the linker removes the rest (the eye art is not in the central
 firmware). Only the listeners in `screen.c` and the code that reads ZMK
 state are inside
@@ -129,8 +130,8 @@ The widget files only draw. They do not subscribe to events.
 
 ### Assets
 
-- The sources are in `assets/` at the top of the repo: fonts, icons and art.
-  `assets/assets.toml` maps each role to a source.
+- The assets are in `assets/` at the top of the repo: fonts, icons and art.
+  `assets/assets.toml` (the manifest) maps each role to its asset file.
 - The widgets use assets only by role name (`screen_font`,
   `battery_icon_charging`, `output_icon_*`, `wpm_grid`,
   `profile_icon_active` and `_inactive`), declared in
@@ -171,6 +172,13 @@ different and most examples online use LVGL 8.
   - Shields: <https://zmk.dev/docs/development/hardware-integration/new-shield>
 - LVGL docs: <https://docs.lvgl.io/>. Select the 9.x version that ZMK pins.
 
+## Words
+
+`GLOSSARY.md` gives one word for each concept (half, box, role, asset,
+view, pressed and the others) and the words to avoid. Use its words in
+code, comments, docs and the editor. When you add a concept, add its word
+to the glossary first.
+
 ## Deeper conventions (`.claude/rules/`)
 
 Path-scoped rule files hold the detailed conventions. Read the ones that
@@ -178,7 +186,7 @@ match the files you change:
 
 - `code-style.md`: C module design (small headers, `static` by default),
   types, constants, memory, includes and comments.
-- `firmware.md`: C sources in the shield (LVGL 9, boxes, widgets, split roles).
+- `firmware.md`: C sources in the shield (LVGL 9, boxes, widgets, halves).
 - `build-config.md`: Kconfig, `.conf`, overlay, CMake and module metadata.
 - `art.md`: the asset pipeline and the generated files.
 
@@ -188,19 +196,20 @@ match the files you change:
 /
 ├── boards/shields/nice_view_eye/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
-│   ├── widgets/                 # screen.c (both roles), widget.h, image.c, one file per widget
+│   ├── widgets/                 # screen.c (both halves), widget.h, image.c, one file per widget
 │   ├── generated/               # assets.h, the C data and layout.c (generated)
-│   ├── CMakeLists.txt           # compiles widgets/ and generated/ for both roles
+│   ├── CMakeLists.txt           # compiles widgets/ and generated/ for both halves
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format
 ├── assets/
-│   ├── assets.toml              # role -> source (font, icons, art)
+│   ├── assets.toml              # the manifest: role -> asset file
 │   ├── layout.toml              # the boxes of each half: widgets, images, text
 │   ├── fonts/alkhemikal/        # sheet.png + font.toml
 │   ├── icons/                   # 1-bit PNG icons
 │   └── art/                     # the art for image boxes (PNG or animated GIF)
+├── GLOSSARY.md                  # the words for the screen, the assets and the editor
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
 ├── tools/pixel_editor.html      # the editor: Layout view (layout.toml), Pixels view (the images)
 └── docs/                        # previews and editor.json (generated), editor screenshots, pixel-editor.md

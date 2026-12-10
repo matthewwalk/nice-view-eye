@@ -25,7 +25,7 @@ struct art {
 
 extern const struct art peripheral_art;
 
-/* The placements of assets/layout.toml for this split role (layout.c). */
+/* The boxes of assets/layout.toml for this half (layout.c). */
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #define LAYOUT_COUNT 10
 #define LAYOUT_MAX_W 68

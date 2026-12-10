@@ -98,7 +98,7 @@ is red, because `make assets` would stop.
 
 Save writes a new line for each new or changed box and removes the line of
 each deleted box. All other lines, and your comments, stay as they are. Keep
-each placement on one line: the editor reads the file one line at a time.
+each box on one line: the editor reads the file one line at a time.
 
 ### Assets
 

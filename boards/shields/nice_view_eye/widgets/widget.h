@@ -43,23 +43,23 @@ struct widget {
     const struct widget name##_widget = {                                                          \
         .draw = draw_fn, .redraw_on = redraw_parts, .period_ms = period}
 
-enum placement_kind {
-    PLACEMENT_WIDGET,
-    PLACEMENT_IMAGE,
-    PLACEMENT_TEXT,
+enum box_kind {
+    BOX_WIDGET,
+    BOX_IMAGE,
+    BOX_TEXT,
 };
 
-/* One line of assets/layout.toml. The box is in portrait px. */
-struct placement {
-    enum placement_kind kind;
+/* A box of assets/layout.toml: what it shows, and where in portrait px. */
+struct box {
+    enum box_kind kind;
     int16_t x, y, w, h;
-    const struct widget *widget; /* PLACEMENT_WIDGET */
-    const char *text;            /* PLACEMENT_TEXT */
-    const lv_font_t *font;       /* PLACEMENT_TEXT */
-    lv_text_align_t align;       /* PLACEMENT_TEXT */
-    const struct art *art;       /* PLACEMENT_IMAGE */
+    const struct widget *widget; /* BOX_WIDGET */
+    const char *text;            /* BOX_TEXT */
+    const lv_font_t *font;       /* BOX_TEXT */
+    lv_text_align_t align;       /* BOX_TEXT */
+    const struct art *art;       /* BOX_IMAGE */
     uint8_t *buf;                /* the landscape canvas buffer (h x w), not for images */
 };
 
-/* The placements of this split role, in the order of layout.toml. */
-extern const struct placement layout[LAYOUT_COUNT];
+/* The boxes of this half, in the order of layout.toml. */
+extern const struct box layout[LAYOUT_COUNT];

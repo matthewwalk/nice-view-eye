@@ -15,7 +15,7 @@
 #define LVGL_FOREGROUND                                                                            \
     IS_ENABLED(CONFIG_NICE_VIEW_WIDGET_INVERTED) ? lv_color_white() : lv_color_black()
 
-/* The state that the widgets show. Both split roles have all fields, so that
+/* The state that the widgets show. Both halves have all fields, so that
  * each widget compiles for both. The peripheral sets only battery, charging and
  * connected. The central sets all fields other than connected. */
 struct status_state {

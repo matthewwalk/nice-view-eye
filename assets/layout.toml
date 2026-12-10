@@ -4,8 +4,8 @@
 #
 # Coordinates are in portrait px, as the art is drawn and as docs/central.png
 # shows: x goes from 0 to 67 across the short side, and y goes from 0 to 159
-# along the long side. Each placement has a box (x, y, w, h). The box must be
-# on the screen, and two boxes of one half must not overlap. Each placement
+# along the long side. Each box has x, y, w and h. The box must be
+# on the screen, and two boxes of one half must not overlap. Each box
 # is one of these:
 #
 #   widget = "<name>"   C code that shows live state (widgets/*.c, WIDGET_DEFINE).
@@ -22,7 +22,7 @@
 # gets the key, layer, WPM and profile state. The peripheral half gets only
 # battery and connection state (output shows the link to the central).
 #
-# Keep each placement on one line: the pixel editor reads and writes the file
+# Keep each box on one line: the pixel editor reads and writes the file
 # one line at a time.
 
 central = [

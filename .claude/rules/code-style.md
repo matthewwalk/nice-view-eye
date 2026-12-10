@@ -6,7 +6,7 @@ paths:
 
 # C style guide
 
-`firmware.md` has the rules for LVGL, widgets, boxes and split roles. This
+`firmware.md` has the rules for LVGL, widgets, boxes and halves. This
 file has the general rules for the design of the C code.
 
 ## Module design
@@ -49,7 +49,7 @@ Kconfig options that it needs.
 - Make a pointer `const` when the function does not change the data, as for
   `const struct status_state *` in a draw function.
 - Use an `enum` for a set of related values (the `STATE_*` parts, the
-  placement kinds), not a group of `#define`s.
+  box kinds), not a group of `#define`s.
 
 ## Configuration and constants
 

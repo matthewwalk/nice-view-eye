@@ -4,20 +4,20 @@
 # ///
 """Generate the C assets, the screen layout and the display previews from assets/.
 
-assets/assets.toml gives the source of each asset role: the fonts, the
+assets/assets.toml gives the asset file of each role: the fonts, the
 icons and the art that the widgets use. The widgets know only the role
-names, so a change of source needs no change in C. assets/layout.toml gives
+names, so a change of file needs no change in C. assets/layout.toml gives
 the box of each widget, image and text on each half. Writes:
 
 - boards/shields/nice_view_eye/generated/assets.h: declares each role, and
-  the size of the layout of each split role.
+  the size of the layout of each half.
 - generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp). Each font falls
   back to LV_FONT_DEFAULT for a character that it does not have.
 - generated/icon_data.c: the icons (LV_COLOR_FORMAT_I1).
 - generated/art_data.c: the art, rotated for the landscape panel. An
   animated GIF gives one image for each different frame, and a list of the
   frames in play order with their durations.
-- generated/layout.c: the placements of layout.toml, and a canvas buffer
+- generated/layout.c: the boxes of layout.toml, and a canvas buffer
   for each widget and text.
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn from the layout with the same glyphs and
@@ -317,7 +317,7 @@ def art_c(role: str, frames: list[Frame]) -> list[str]:
 
 
 @dataclass
-class Placement:
+class Box:
     """One box of assets/layout.toml, in portrait px."""
 
     kind: str  # "widget", "image" or "text"
@@ -334,8 +334,8 @@ class Placement:
         return f"{self.kind} {self.name!r} at ({self.x}, {self.y})"
 
 
-Layout = dict[str, list[Placement]]  # "central" and "peripheral"
-ROLES = ("central", "peripheral")
+Layout = dict[str, list[Box]]  # "central" and "peripheral"
+HALVES = ("central", "peripheral")
 KINDS = ("widget", "image", "text")
 ALIGNS = ("left", "center", "right")
 
@@ -371,51 +371,51 @@ def load_layout(art: dict[str, list[Frame]], fonts: dict[str, "Font"], default_f
     path = SRC / "layout.toml"
     layout = tomllib.loads(path.read_text())
     widgets = known_widgets()
-    unknown = sorted(set(layout) - set(ROLES))
+    unknown = sorted(set(layout) - set(HALVES))
     if unknown:
-        raise SystemExit(f"layout.toml: unknown sections {unknown}: the sections are {', '.join(ROLES)}")
+        raise SystemExit(f"layout.toml: unknown sections {unknown}: the sections are {', '.join(HALVES)}")
     out: Layout = {}
-    for role in ROLES:
-        if not layout.get(role):
-            raise SystemExit(f"layout.toml: {role} = [...] is missing or has no placements")
-        out[role] = []
-        for entry in layout[role]:
+    for half in HALVES:
+        if not layout.get(half):
+            raise SystemExit(f"layout.toml: {half} = [...] is missing or has no boxes")
+        out[half] = []
+        for entry in layout[half]:
             kinds = [k for k in KINDS if k in entry]
             if len(kinds) != 1:
-                raise SystemExit(f"layout.toml: {role}: each placement needs one of {', '.join(KINDS)}: {entry}")
+                raise SystemExit(f"layout.toml: {half}: each box needs one of {', '.join(KINDS)}: {entry}")
             kind = kinds[0]
             extra = set(entry) - {kind, "x", "y", "w", "h", "align", "font"}
             if extra:
-                raise SystemExit(f"layout.toml: {role}: unknown keys {sorted(extra)} in {entry}")
+                raise SystemExit(f"layout.toml: {half}: unknown keys {sorted(extra)} in {entry}")
             name = entry[kind]
             if kind == "widget" and name not in widgets:
-                raise SystemExit(f"layout.toml: {role}: no widget {name!r}. widgets/*.c define: {', '.join(sorted(widgets))}")
+                raise SystemExit(f"layout.toml: {half}: no widget {name!r}. widgets/*.c define: {', '.join(sorted(widgets))}")
             if kind == "image":
                 if name not in art:
-                    raise SystemExit(f"layout.toml: {role}: no art role {name!r} in assets.toml")
+                    raise SystemExit(f"layout.toml: {half}: no art role {name!r} in assets.toml")
                 img = art[name][0][0]
                 if (entry.get("w"), entry.get("h")) != img.size:
-                    raise SystemExit(f"layout.toml: {role}: image {name!r} is {img.width} x {img.height} px: give w = {img.width}, h = {img.height}")
+                    raise SystemExit(f"layout.toml: {half}: image {name!r} is {img.width} x {img.height} px: give w = {img.width}, h = {img.height}")
             missing = [k for k in ("x", "y", "w", "h") if k not in entry]
             if missing:
-                raise SystemExit(f"layout.toml: {role}: {kind} {name!r} needs {', '.join(missing)}")
+                raise SystemExit(f"layout.toml: {half}: {kind} {name!r} needs {', '.join(missing)}")
             align = entry.get("align", "left")
             if align not in ALIGNS or (align != "left" and kind != "text"):
-                raise SystemExit(f"layout.toml: {role}: align is for text only, and is one of {', '.join(ALIGNS)}")
+                raise SystemExit(f"layout.toml: {half}: align is for text only, and is one of {', '.join(ALIGNS)}")
             font = entry.get("font", default_font if kind == "text" else "")
             if kind != "text" and "font" in entry:
-                raise SystemExit(f"layout.toml: {role}: font is for text only: {entry}")
+                raise SystemExit(f"layout.toml: {half}: font is for text only: {entry}")
             if kind == "text" and font not in fonts:
-                raise SystemExit(f"layout.toml: {role}: no font {font!r}. The fonts are the folders in assets/fonts/: {', '.join(fonts)}")
-            p = Placement(kind, name, entry["x"], entry["y"], entry["w"], entry["h"], align, font)
+                raise SystemExit(f"layout.toml: {half}: no font {font!r}. The fonts are the folders in assets/fonts/: {', '.join(fonts)}")
+            p = Box(kind, name, entry["x"], entry["y"], entry["w"], entry["h"], align, font)
             if p.w < 1 or p.h < 1 or p.x < 0 or p.y < 0 or p.x + p.w > SCREEN_W or p.y + p.h > SCREEN_H:
                 raise SystemExit(
-                    f"layout.toml: {role}: {p.label}, {p.w} x {p.h} px, is not on the {SCREEN_W} x {SCREEN_H} px screen"
+                    f"layout.toml: {half}: {p.label}, {p.w} x {p.h} px, is not on the {SCREEN_W} x {SCREEN_H} px screen"
                 )
-            for q in out[role]:
+            for q in out[half]:
                 if p.x < q.x + q.w and q.x < p.x + p.w and p.y < q.y + q.h and q.y < p.y + p.h:
-                    raise SystemExit(f"layout.toml: {role}: {p.label} overlaps {q.label}")
-            out[role].append(p)
+                    raise SystemExit(f"layout.toml: {half}: {p.label} overlaps {q.label}")
+            out[half].append(p)
     return out
 
 
@@ -441,12 +441,12 @@ def widget_min_sizes(icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]
 def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
     """The icons of a widget, where its C draws them, must fit in each box of that widget."""
     sizes = widget_min_sizes(icons)
-    for role, placements in layout.items():
-        for p in placements:
+    for half, boxes in layout.items():
+        for p in boxes:
             if p.kind == "widget" and p.name in sizes:
                 w, h = sizes[p.name]
                 if w > p.w or h > p.h:
-                    raise SystemExit(f"layout.toml: {role}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
+                    raise SystemExit(f"layout.toml: {half}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
 
 
 def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str]) -> dict:
@@ -489,24 +489,24 @@ def c_string(text: str) -> str:
 
 
 def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], list[str]]:
-    """generated/layout.c (the placement table of each role) and generated/layout.h."""
+    """generated/layout.c (the box table of each half) and generated/layout.h."""
     body, header = [], []
-    for role, cond in (("central", "#if " + CENTRAL), ("peripheral", "#else")):
-        placements = layout[role]
-        canvases = [p for p in placements if p.kind != "image"]
+    for half, cond in (("central", "#if " + CENTRAL), ("peripheral", "#else")):
+        boxes = layout[half]
+        canvases = [p for p in boxes if p.kind != "image"]
         body += [cond, ""]
-        body += [f"extern const struct widget {n}_widget;" for n in dict.fromkeys(p.name for p in placements if p.kind == "widget")]
+        body += [f"extern const struct widget {n}_widget;" for n in dict.fromkeys(p.name for p in boxes if p.kind == "widget")]
         body += [""]
         # Each canvas is landscape: h px wide and w px tall.
-        for i, p in enumerate(placements):
+        for i, p in enumerate(boxes):
             if p.kind != "image":
                 body.append(
                     f"static uint8_t layout_buf_{i}[LV_CANVAS_BUF_SIZE({p.h}, {p.w}, 8, LV_DRAW_BUF_STRIDE_ALIGN)] "
                     f"__aligned(LV_DRAW_BUF_ALIGN); /* {p.kind} {p.name} */"
                 )
-        body += ["", "const struct placement layout[LAYOUT_COUNT] = {"]
-        for i, p in enumerate(placements):
-            fields = [f".kind = PLACEMENT_{p.kind.upper()}", f".x = {p.x}", f".y = {p.y}", f".w = {p.w}", f".h = {p.h}"]
+        body += ["", "const struct box layout[LAYOUT_COUNT] = {"]
+        for i, p in enumerate(boxes):
+            fields = [f".kind = BOX_{p.kind.upper()}", f".x = {p.x}", f".y = {p.y}", f".w = {p.w}", f".h = {p.h}"]
             if p.kind == "widget":
                 fields.append(f".widget = &{p.name}_widget")
             elif p.kind == "text":
@@ -519,7 +519,7 @@ def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], lis
         body += ["};", ""]
         header += [
             cond,
-            f"#define LAYOUT_COUNT {len(placements)}",
+            f"#define LAYOUT_COUNT {len(boxes)}",
             f"#define LAYOUT_MAX_W {max((p.w for p in canvases), default=1)}",
             f"#define LAYOUT_MAX_H {max((p.h for p in canvases), default=1)}",
         ]
@@ -553,7 +553,7 @@ def write_header(fonts: dict, icons: dict, art: dict[str, list[Frame]], layout_h
         "",
     ]
     out += [f"extern const struct art {n};" for n in art] + [""]
-    out += ["/* The placements of assets/layout.toml for this split role (layout.c). */", *layout_h]
+    out += ["/* The boxes of assets/layout.toml for this half (layout.c). */", *layout_h]
     write("assets.h", out)
 
 
@@ -650,11 +650,11 @@ def show(screen: Image.Image, scale: int = 4) -> Image.Image:
 
 
 def preview(
-    placements: list[Placement], fonts: dict[str, "Font"], font: "Font", icons: dict[str, Image.Image], art: dict[str, list[Frame]]
+    boxes: list[Box], fonts: dict[str, "Font"], font: "Font", icons: dict[str, Image.Image], art: dict[str, list[Frame]]
 ) -> Image.Image:
-    """The screen of one role. Each text uses its font, and the widgets use font (screen_font)."""
+    """The screen of one half. Each text uses its font, and the widgets use font (screen_font)."""
     screen = Image.new("1", (SCREEN_W, SCREEN_H), 0)
-    for p in placements:
+    for p in boxes:
         if p.kind == "image":
             box = art[p.name][0][0]
         elif p.kind == "text":
@@ -680,14 +680,14 @@ def main() -> None:
 
     # The previews come first: a text that does not fit in its box stops the script here.
     font = fonts[font_roles["screen_font"]]
-    previews = {role: preview(layout[role], fonts, font, icons, art) for role in ROLES}
+    previews = {half: preview(layout[half], fonts, font, icons, art) for half in HALVES}
 
     # The C name of each font: each role, and font_<folder> for a font that only text boxes use.
     compiled = {role: fonts[folder] for role, folder in font_roles.items()}
     font_names = {}
     for role, folder in font_roles.items():
         font_names.setdefault(folder, role)
-    for p in (p for placements in layout.values() for p in placements if p.kind == "text"):
+    for p in (p for boxes in layout.values() for p in boxes if p.kind == "text"):
         if p.font not in font_names:
             font_names[p.font] = f"font_{p.font}"
             compiled[font_names[p.font]] = fonts[p.font]
@@ -701,8 +701,8 @@ def main() -> None:
     write_header(compiled, icons, art, layout_h)
 
     DOCS.mkdir(exist_ok=True)
-    for role, img in previews.items():
-        img.save(DOCS / f"{role}.png")
+    for half, img in previews.items():
+        img.save(DOCS / f"{half}.png")
     (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles), indent=2) + "\n")
     for role, f in compiled.items():
         if f.empty:

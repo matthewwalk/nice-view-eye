@@ -65,7 +65,7 @@
   }
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: 0.4; cursor: default; }
-  button.on { background: var(--accent); border-color: var(--accent); color: #111; }
+  button.pressed:not(.items button) { background: var(--accent); border-color: var(--accent); color: #111; }
   input[type=number], input[type=text], select {
     background: #33333a;
     color: var(--fg);
@@ -98,15 +98,14 @@
   .menu.open .items { display: flex; flex-direction: column; }
   .items button {
     display: flex;
-    justify-content: space-between;
-    gap: 16px;
     text-align: left;
     background: none;
     border-color: transparent;
   }
   .items button:hover:not(:disabled) { background: var(--accent); color: #111; }
-  .items button.checked::before { content: "\2713 "; }
-  .items button kbd { color: var(--mute); }
+  .items button::before { content: ""; flex: none; width: 2ch; }
+  .items button.pressed::before { content: "\2713"; }
+  .items button kbd { margin-left: auto; padding-left: 16px; color: var(--mute); }
   .items button:hover kbd { color: #111; }
   .items hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
 
@@ -582,7 +581,7 @@ function updateChrome() {
   if (document.activeElement !== $("ms")) $("ms").value = state.durations[state.cur];
   $("zoomLevel").textContent = `${state.scale}x${state.zoom === null ? " fit" : ""}`;
   renderAssetInfo();
-  if (layout.on) return;
+  if (view === "layout") return;
   const glyph = glyphAt(state.hover);
   const where = state.hover ? `x ${state.hover.x} y ${state.hover.y}${glyph ? ` glyph ${glyph}` : ""}   ` : "";
   const sel = state.sel ? `sel ${state.sel.w}x${state.sel.h} at ${state.sel.x},${state.sel.y}   ` : "";
@@ -1203,7 +1202,7 @@ async function newImage() {
   if (state.dirty && !confirm("Discard the unsaved changes?")) return;
   const size = await askSize("New image");
   if (!size) return;
-  setMode(false);
+  setView("pixels");
   setSize(size.w, size.h);
   resetDocument([new Uint8Array(W * H)], [FRAME_MS], "untitled.png", null);
 }
@@ -1258,13 +1257,13 @@ async function loadFile(file, handle, asset = null) {
       alert(`Cannot open ${file.name}: ${e.message}`);
       return;
     }
-    setMode(false);
+    setView("pixels");
     setSize(gif.w, gif.h);
     resetDocument(gif.frames, gif.durations, file.name, handle ?? null, asset);
     return;
   }
   const bitmap = await createImageBitmap(file);
-  setMode(false);
+  setView("pixels");
   setSize(bitmap.width, bitmap.height);
   resetDocument([imageFrame(bitmap)], [FRAME_MS], file.name, handle ?? null, asset);
 }
@@ -1363,7 +1362,7 @@ window.addEventListener("beforeunload", (e) => {
 // stay.
 
 const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
-const ROLES = ["central", "peripheral"];
+const HALVES = ["central", "peripheral"];
 const KINDS = ["widget", "image", "text"];
 const ALIGNS = ["left", "center", "right"];
 const FIELDS = ["kind", "name", "x", "y", "w", "h", "align", "font"];
@@ -1372,21 +1371,22 @@ const BAD = "#f7768e";
 const SECTIONS = ["fonts", "icons", "art"];
 const ROLE_RE = /^[a-z][a-z0-9_]*$/;  // a role is a C name
 
+let view = "layout";  // the view on the screen: "layout" or "pixels"
+
 const layout = {
-  on: false,
   text: null,        // assets/layout.toml as opened or last saved
   lines: [],         // its lines
-  ends: {},          // role -> the line of the ] that ends its list
-  empty: {},         // role -> true if its list is "role = []" on one line
-  original: { central: [], peripheral: [] },  // role -> the lines of its placements in the file
+  ends: {},          // half -> the line of the ] that ends its list
+  empty: {},         // half -> true if its list is "half = []" on one line
+  original: { central: [], peripheral: [] },  // half -> the lines of its boxes in the file
   boxes: { central: [], peripheral: [] },
   index: null,       // docs/editor.json: the widgets and the fonts
   manifest: null,    // assets/assets.toml: {text, lines, entries, last}
   files: {},         // repo path -> {bits, w, h, canvas} of an icon or art file, or {missing}
-  previews: {},      // role -> {img, scale}: docs/<role>.png
+  previews: {},      // half -> {img, scale}: docs/<half>.png
   fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
-  role: "central",
-  sel: null,         // the index of the selected box in boxes[role]
+  half: "central",
+  sel: null,         // the index of the selected box in boxes[half]
   hover: null,       // the screen pixel under the pointer
   drag: null,        // {start, rect, edges, pushed}; edges is null for a move
   undo: [],
@@ -1415,39 +1415,39 @@ function codeOf(line) {
 const fieldsOf = (b) => Object.fromEntries(FIELDS.map((k) => [k, b[k]]));
 const sameFields = (a, b) => FIELDS.every((k) => a[k] === b[k]);
 
-// Each placement is an inline table on its own line in `central = [` or
+// Each box is an inline table on its own line in `central = [` or
 // `peripheral = [`. The generator reads the same file with a full TOML parser.
 // A text with no font uses defaultFont, the folder of screen_font.
 function parseLayout(text, defaultFont) {
   const lines = text.split("\n");
   const boxes = { central: [], peripheral: [] }, ends = {}, empty = {};
-  let role = null;
+  let half = null;
   lines.forEach((raw, i) => {
     const code = codeOf(raw).trim();
     const none = code.match(/^(central|peripheral)\s*=\s*\[\s*\]$/);
     if (none) { ends[none[1]] = i; empty[none[1]] = true; return; }
     const start = code.match(/^(central|peripheral)\s*=\s*\[$/);
-    if (start) { role = start[1]; return; }
-    if (role && code === "]") { ends[role] = i; role = null; return; }
-    if (!role || !code) return;
+    if (start) { half = start[1]; return; }
+    if (half && code === "]") { ends[half] = i; half = null; return; }
+    if (!half || !code) return;
     const m = code.match(/^\{(.*)\},?$/);
-    if (!m) throw new Error(`line ${i + 1}: put each placement on one line, for example { widget = "battery", x = 26, y = 18, w = 42, h = 16 },`);
+    if (!m) throw new Error(`line ${i + 1}: put each box on one line, for example { widget = "battery", x = 26, y = 18, w = 42, h = 16 },`);
     const v = {};
     for (const [, key, value] of m[1].matchAll(/(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|-?\d+)/g)) {
       v[key] = value.startsWith('"') ? JSON.parse(value) : Number(value);
     }
     const kind = KINDS.find((k) => typeof v[k] === "string");
     if (!kind || ![v.x, v.y, v.w, v.h].every(Number.isInteger)) {
-      throw new Error(`line ${i + 1}: a placement needs widget, image or text, and x, y, w and h`);
+      throw new Error(`line ${i + 1}: a box needs widget, image or text, and x, y, w and h`);
     }
     const font = kind === "text" ? v.font ?? defaultFont : "";
     const b = { kind, name: v[kind], x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", font, line: i };
     b.file = fieldsOf(b);  // as in the file: a line changes only if the box changes
     b.shot = fieldsOf(b);  // where the box is in the preview images
-    boxes[role].push(b);
+    boxes[half].push(b);
   });
-  for (const role of ROLES) {
-    if (ends[role] === undefined) throw new Error(`the file has no ${role} = [ ... ] list`);
+  for (const half of HALVES) {
+    if (ends[half] === undefined) throw new Error(`the file has no ${half} = [ ... ] list`);
   }
   return { lines, ends, empty, boxes };
 }
@@ -1463,24 +1463,24 @@ function formatBox(b) {
 // list. All other lines stay as they are.
 function layoutText() {
   const current = new Map(), indent = {};
-  for (const role of ROLES) {
-    for (const b of layout.boxes[role]) if (b.line !== null) current.set(b.line, b);
+  for (const half of HALVES) {
+    for (const b of layout.boxes[half]) if (b.line !== null) current.set(b.line, b);
   }
-  const placements = new Set();
-  for (const role of ROLES) {
-    const lines = layout.original[role];
-    lines.forEach((i) => placements.add(i));
-    indent[role] = lines.length ? layout.lines[lines[0]].match(/^\s*/)[0] : "  ";
+  const boxLines = new Set();
+  for (const half of HALVES) {
+    const lines = layout.original[half];
+    lines.forEach((i) => boxLines.add(i));
+    indent[half] = lines.length ? layout.lines[lines[0]].match(/^\s*/)[0] : "  ";
   }
   const out = [];
   layout.lines.forEach((raw, i) => {
-    const role = ROLES.find((r) => layout.ends[r] === i);
-    if (role) {
-      const added = layout.boxes[role].filter((b) => b.line === null).map((b) => indent[role] + formatBox(b));
-      if (layout.empty[role]) {
+    const half = HALVES.find((h) => layout.ends[h] === i);
+    if (half) {
+      const added = layout.boxes[half].filter((b) => b.line === null).map((b) => indent[half] + formatBox(b));
+      if (layout.empty[half]) {
         // An empty list on one line: write it on more lines if it gets boxes.
         const lead = raw.match(/^\s*/)[0];
-        out.push(...(added.length ? [`${lead}${role} = [`, ...added, lead + "]" + raw.slice(codeOf(raw).trimEnd().length)] : [raw]));
+        out.push(...(added.length ? [`${lead}${half} = [`, ...added, lead + "]" + raw.slice(codeOf(raw).trimEnd().length)] : [raw]));
         return;
       }
       out.push(...added);
@@ -1488,7 +1488,7 @@ function layoutText() {
     const b = current.get(i);
     if (b) {
       out.push(sameFields(b, b.file) ? raw : raw.match(/^\s*/)[0] + formatBox(b) + raw.slice(codeOf(raw).trimEnd().length));
-    } else if (!placements.has(i)) {
+    } else if (!boxLines.has(i)) {
       out.push(raw);
     }
   });
@@ -1537,7 +1537,7 @@ function manifestText() {
 }
 
 const layoutDirty = () => layout.text !== null && (layoutText() !== layout.text || manifestText() !== layout.manifest.text);
-const allBoxes = () => ROLES.flatMap((r) => layout.boxes[r]);
+const allBoxes = () => HALVES.flatMap((r) => layout.boxes[r]);
 
 // The manifest entry of an icon or art role, or null.
 const entryOf = (role) => layout.manifest?.entries.find((e) => e.role === role && e.section !== "fonts") ?? null;
@@ -1564,8 +1564,8 @@ async function readArt(read, path) {
     return { missing: true };
   }
 }
-const curBoxes = () => layout.boxes[layout.role];
-const selBox = () => (layout.on && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
+const curBoxes = () => layout.boxes[layout.half];
+const selBox = () => (view === "layout" && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
 const label = (b) => `${b.kind}: ${b.name}`;
 
 // The asset roles of a box: the files that make up what it shows.
@@ -1717,9 +1717,9 @@ async function loadLayout(read, dir, quiet) {
     }
     const parsed = parseLayout(text, index.text_font);
     const previews = {};
-    for (const role of ROLES) {
-      const img = await createImageBitmap(await read(`docs/${role}.png`));
-      previews[role] = { img, scale: img.width / SCREEN_W };
+    for (const half of HALVES) {
+      const img = await createImageBitmap(await read(`docs/${half}.png`));
+      previews[half] = { img, scale: img.width / SCREEN_W };
     }
     const manifest = parseManifest(await (await read("assets/assets.toml")).text());
     const files = {}, fonts = {};
@@ -1732,7 +1732,7 @@ async function loadLayout(read, dir, quiet) {
       fonts[folder] = makeFont(meta, img.bits, img.w);
     }
     Object.assign(layout, parsed, { text, index, manifest, files, previews, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
-    layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
+    layout.original = Object.fromEntries(HALVES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {
     if (!quiet) alert(`Cannot open the layout: ${e.message}`);
   }
@@ -1782,7 +1782,7 @@ $("dirInput").addEventListener("change", async (e) => {
 
 async function saveLayout() {
   if (layout.text === null) return;
-  const bad = ROLES.find((r) => problems(layout.boxes[r]).size);
+  const bad = HALVES.find((half) => problems(layout.boxes[half]).size);
   if (bad) {
     alert(`Correct the red boxes of the ${bad} layout first: the generator does not accept them.`);
     return;
@@ -1817,9 +1817,9 @@ async function saveLayout() {
   // The saved file has the same boxes in the same order. The previews stay
   // as they are until make assets.
   const parsed = parseLayout(text, layout.index.text_font);
-  for (const role of ROLES) parsed.boxes[role].forEach((b, i) => { b.shot = layout.boxes[role][i].shot; });
+  for (const half of HALVES) parsed.boxes[half].forEach((b, i) => { b.shot = layout.boxes[half][i].shot; });
   Object.assign(layout, parsed, { text, manifest: parseManifest(manifest) });
-  layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
+  layout.original = Object.fromEntries(HALVES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   // The undo steps refer to the lines of the file before the save.
   layout.undo = [];
   layout.redo = [];
@@ -1987,7 +1987,7 @@ async function newAsset() {
   }
   const bits = new Uint8Array(w * h);
   layout.files[full] = { bits, w, h, canvas: bitsCanvas(bits, w, h), unsaved: true };
-  setMode(false);
+  setView("pixels");
   setSize(w, h);
   resetDocument([new Uint8Array(w * h)], [FRAME_MS], `${role}.png`, null, { role, path: full });
   state.dirty = true;
@@ -2083,8 +2083,8 @@ function selectBox(i) {
   renderLayout();
 }
 
-function setRole(role) {
-  layout.role = role;
+function setHalf(half) {
+  layout.half = half;
   layout.sel = null;
   renderLayout();
 }
@@ -2227,7 +2227,7 @@ function drawBox(b, s) {
     lctx.drawImage(bitsCanvas(text.bits, b.w, b.h), b.x * s, b.y * s, b.w * s, b.h * s);
     return;
   }
-  const preview = layout.previews[layout.role];
+  const preview = layout.previews[layout.half];
   const shot = b.shot;
   if (preview && shot && ["kind", "name", "w", "h", "align"].every((k) => shot[k] === b[k])) {
     const p = preview.scale;
@@ -2409,7 +2409,7 @@ function renderLayout() {
   renderArtList(sel);
   refreshActions();
 
-  if (!layout.on) return;
+  if (view !== "layout") return;
   let status;
   if (!open) {
     status = "Open repo: select the nice-view-eye folder";
@@ -2435,8 +2435,9 @@ function renderAssetInfo() {
   info.title = state.asset.path;
 }
 
-function setMode(on) {
-  layout.on = on;
+function setView(name) {
+  view = name;
+  const on = name === "layout";
   if (on && state.playTimer !== null) stopPlay();
   document.body.classList.toggle("layout", on);
   document.body.classList.toggle("pixels", !on);
@@ -2480,9 +2481,9 @@ function layoutKey(e) {
     const cur = layout.sel ?? (e.shiftKey ? 0 : -1);
     if (n) selectBox((cur + (e.shiftKey ? n - 1 : 1)) % n);
   } else if (k === "escape") selectBox(null);
-  else if (k === "c") setRole("central");
-  else if (k === "p") setRole("peripheral");
-  else if (k === "l") setMode(false);
+  else if (k === "c") setHalf("central");
+  else if (k === "p") setHalf("peripheral");
+  else if (k === "l") setView("pixels");
   else return;
   e.preventDefault();
 }
@@ -2497,7 +2498,7 @@ function setTool(tool) {
 function toggle(key) { state[key] = !state[key]; renderAll(); }
 
 // The menus and the buttons run these actions by their data-act name.
-// enabled() and on() set the look of each button and menu item.
+// enabled() and pressed() set the look of each button and menu item.
 const ACTIONS = {
   openRepo: { run: openRepo },
   saveLayout: { run: saveLayout, enabled: () => layout.text !== null },
@@ -2505,8 +2506,8 @@ const ACTIONS = {
   openImage: { run: openImage },
   save: { run: () => save(false) },
   saveAs: { run: () => save(true) },
-  undo: { run: () => (layout.on ? layoutUndo() : undo()), enabled: () => (layout.on ? layout.undo : state.undo).length > 0 },
-  redo: { run: () => (layout.on ? layoutRedo() : redo()), enabled: () => (layout.on ? layout.redo : state.redo).length > 0 },
+  undo: { run: () => (view === "layout" ? layoutUndo() : undo()), enabled: () => (view === "layout" ? layout.undo : state.undo).length > 0 },
+  redo: { run: () => (view === "layout" ? layoutRedo() : redo()), enabled: () => (view === "layout" ? layout.redo : state.redo).length > 0 },
   addBox: { run: addBox, enabled: () => layout.index !== null },
   deleteBox: { run: deleteBox, enabled: () => selBox() !== null },
   openArt: { run: openArt, enabled: () => boxAssets(selBox()).length > 0 },
@@ -2514,31 +2515,31 @@ const ACTIONS = {
   endSel: { run: endSel, enabled: () => state.sel !== null },
   canvasSize: { run: canvasSize },
   newAsset: { run: newAsset, enabled: () => layout.manifest !== null },
-  layoutView: { run: () => setMode(true), on: () => layout.on },
-  pixelView: { run: () => setMode(false), on: () => !layout.on },
-  central: { run: () => setRole("central"), on: () => layout.role === "central" },
-  peripheral: { run: () => setRole("peripheral"), on: () => layout.role === "peripheral" },
+  layoutView: { run: () => setView("layout"), pressed: () => view === "layout" },
+  pixelView: { run: () => setView("pixels"), pressed: () => view !== "layout" },
+  central: { run: () => setHalf("central"), pressed: () => layout.half === "central" },
+  peripheral: { run: () => setHalf("peripheral"), pressed: () => layout.half === "peripheral" },
   zoomIn: { run: () => zoomStep(1), enabled: () => state.scale < ZOOMS.at(-1) },
   zoomOut: { run: () => zoomStep(-1), enabled: () => state.scale > ZOOMS[0] },
   zoomFit: { run: zoomFit },
-  grid: { run: () => toggle("grid"), on: () => state.grid },
-  onion: { run: () => toggle("onion"), on: () => state.onion },
-  pen: { run: () => setTool("pen"), on: () => state.tool === "pen" },
-  eraser: { run: () => setTool("eraser"), on: () => state.tool === "eraser" },
-  select: { run: () => setTool("select"), on: () => state.tool === "select" },
+  grid: { run: () => toggle("grid"), pressed: () => state.grid },
+  onion: { run: () => toggle("onion"), pressed: () => state.onion },
+  pen: { run: () => setTool("pen"), pressed: () => state.tool === "pen" },
+  eraser: { run: () => setTool("eraser"), pressed: () => state.tool === "eraser" },
+  select: { run: () => setTool("select"), pressed: () => state.tool === "select" },
   dup: { run: () => addFrame(true) },
   blank: { run: () => addFrame(false) },
   frameLeft: { run: () => moveFrame(-1), enabled: () => state.cur > 0 },
   frameRight: { run: () => moveFrame(1), enabled: () => state.cur < state.frames.length - 1 },
   deleteFrame: { run: deleteFrame, enabled: () => state.frames.length > 1 },
-  play: { run: togglePlay, on: () => state.playTimer !== null },
+  play: { run: togglePlay, pressed: () => state.playTimer !== null },
 };
 
 function refreshActions() {
   for (const el of document.querySelectorAll("[data-act]")) {
     const a = ACTIONS[el.dataset.act];
     el.disabled = a.enabled ? !a.enabled() : false;
-    el.classList.toggle(el.closest(".items") ? "checked" : "on", a.on?.() ?? false);
+    el.classList.toggle("pressed", a.pressed?.() ?? false);
   }
 }
 
@@ -2588,7 +2589,7 @@ document.addEventListener("keydown", (e) => {
     }
     closeMenus();
   }
-  if (layout.on) {
+  if (view === "layout") {
     layoutKey(e);
     return;
   }
@@ -2616,7 +2617,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "n") addFrame(true);
   else if (k === "o") toggle("onion");
   else if (k === "g") toggle("grid");
-  else if (k === "l") setMode(true);
+  else if (k === "l") setView("layout");
   else if (k === "+" || k === "=") zoomStep(1);
   else if (k === "-") zoomStep(-1);
   else if (k === "0") zoomFit();
@@ -2624,11 +2625,11 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 
-window.addEventListener("resize", () => (layout.on ? renderLayout() : fit()));
+window.addEventListener("resize", () => (view === "layout" ? renderLayout() : fit()));
 rebuildThumbs();
 fit();
 renderAll();
-setMode(true);
+setView("layout");
 </script>
 </body>
 </html>

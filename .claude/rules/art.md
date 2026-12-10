@@ -9,20 +9,20 @@ paths:
 
 # Asset pipeline
 
-- `assets/` holds the sources: `fonts/<name>/` (a glyph sheet and its
+- `assets/` holds the assets: `fonts/<name>/` (a glyph sheet and its
   `font.toml`), `icons/*.png` and `art/*.png`. All images are 1-bit, white
   is a lit pixel, drawn in portrait as they look on the display. A pixel is
   lit when its alpha is 128 or more and the mean of R, G and B is 128 or
   more: `to_1bit` in the generator and the pixel editor use the same rule.
   Keep them in step.
-- `assets/assets.toml` maps each role to a source. The C code uses only the
+- `assets/assets.toml` (the manifest) maps each role to its asset file. The C code uses only the
   role names (`screen_font`, `output_icon_bt`, `profile_icon_active`,
-  `peripheral_art` and the others), so a new source needs only a change in
-  the manifest. Do not name an asset after its source in C.
+  `peripheral_art` and the others), so a new asset file needs only a change in
+  the manifest. Do not name an asset after its file in C.
 - A new role: add it to the manifest, run the generator, then use the name
   in a widget. `generated/assets.h` declares every role in the manifest.
 - `assets/layout.toml` places the widgets, images and text of each half in
-  boxes (portrait px). Keep each placement on one line: the Layout view of
+  boxes (portrait px). Keep each box on one line: the Layout view of
   the pixel editor reads the file line by line, and it writes only the lines
   of the boxes that it adds or changes. The generator stops
   if a box is off the 68 x 160 screen, if two boxes of one half overlap, if
@@ -33,7 +33,7 @@ paths:
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
   `icon_data.c`, `art_data.c`, `layout.c`, `docs/*.png` and
   `docs/editor.json`. Do not edit these files by hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
-  commit the sources and the output together.
+  commit the assets, the manifests and the output together.
 - `docs/editor.json` gives the editor's Layout view what it cannot read in
   the manifests: the widgets, the fonts with their `font.toml` metrics, the
   smallest box of each widget (`widget_min_sizes`, which
@@ -80,7 +80,7 @@ paths:
   panel: each different frame once, then a `struct art` with the frames and
   their durations (ms) in play order. An `image` box in the layout shows it,
   and `widgets/image.c` steps through the frames with an `lv_timer` if
-  `CONFIG_NICE_VIEW_EYE_ANIMATION` is on. Each 68 x 126 frame is about
+  `CONFIG_NICE_VIEW_EYE_ANIMATION` is enabled. Each 68 x 126 frame is about
   1.1 KB of flash.
 - The previews draw from the layout with the same glyphs and icons that go
   into the C. Each widget has a function in `PREVIEWS` that draws sample

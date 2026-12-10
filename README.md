@@ -69,7 +69,7 @@ include:
     shield: sofle_right nice_view_adapter nice_view_eye
 ```
 
-Turn on the custom status screen in your `.conf` file:
+Enable the custom status screen in your `.conf` file:
 
 ```conf
 CONFIG_ZMK_DISPLAY=y
@@ -177,7 +177,7 @@ its box. To show sample data, add a function to `PREVIEWS` in
 ## Change the art, icons and font
 
 All images and the font are in `assets/`. `assets/assets.toml` gives the
-source of each role on the screen, for example:
+asset file of each role on the screen, for example:
 
 ```toml
 [fonts]
@@ -256,7 +256,7 @@ the baseline, and rows 12 to 15 are for descenders. The space has no cell.
 If a cell is empty, the screen draws its character from the LVGL default
 font (unscii 8, an 8 px font, in the ZMK default config). To use another
 default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
-keyboard's `.conf` and turn on its font (for example
+keyboard's `.conf` and enable its font (for example
 `CONFIG_LV_FONT_UNSCII_16=y` and `CONFIG_LV_FONT_DEFAULT_UNSCII_16=y`). The
 text of a text box must be in its own font. In the pixel
 editor, open the font from a text box: the sheet shows its cells, the
