@@ -37,16 +37,21 @@ paths:
 - `docs/editor.json` gives the editor's Layout view what it cannot read in
   the manifests: the widgets, the fonts with their `font.toml` metrics, the
   smallest box of each widget (`widget_min_sizes`, which
-  `check_widget_icons` also uses) and the asset roles of each widget (each
+  `check_widget_icons` also uses), the size of the first box of each widget
+  in the layout (`size`, the size of a box that the editor adds, so that it
+  shows the preview) and the asset roles of each widget (each
   role that its `.c` file names). A new widget or font shows in the editor
   after `make assets`. The editor draws text from the font sheets as
   `Font.draw` does: if you change how the generator draws text, change
   `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
 - The editor reads `assets/assets.toml` for the icon and art files, and its
   Save writes the lines of the roles that it renames, points at another
-  file or adds. Keep each role on one line (`role = "path"`) under its
-  `[section]`. A role that a widget names in C keeps its name in the
-  editor.
+  file or adds, and removes the lines of the roles that it removes. Keep
+  each role on one line (`role = "path"`) under its `[section]`. A role
+  that a widget names in C keeps its name in the editor. A file that the
+  user picks from outside the repo is a new file: the editor keeps it in
+  memory, Edit opens it, and Save layout writes it into
+  `assets/<section>/`.
 - Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
   `_` (it is part of a C name). A `text` box names its font folder with
   `font`, and the default is the folder of `screen_font`. The generator
@@ -57,12 +62,21 @@ paths:
   size, the columns, the baseline row, the LVGL `line_height` and
   `base_line`, the space advance and `chars`, the characters of the cells
   in reading order. Draw each glyph from the left edge of its cell. The
-  advance width is the width of the ink plus 1 px. An empty cell leaves its
+  advance width is the width of the ink plus 1 px, or `advance` (px) for
+  each character of a monospace font. An empty cell leaves its
   character out of the font. The generated font then falls back to
   `LV_FONT_DEFAULT` (`.fallback` in `Font.to_c`), the LVGL default font of
   the build (unscii 8 in the ZMK default config). The fallback is for live
   text (key names, layer names). A `text` box must have all of its glyphs
   in its own font: the generator and the editor stop on a missing glyph.
+- A font with `lvgl` in its `font.toml` is a font that the firmware has
+  already: `assets/fonts/default` is `LV_FONT_DEFAULT` (unscii 8). The
+  generator does not compile it. A text box in it uses the C expression of
+  `lvgl`, and the previews and the editor draw it from its sheet (copied
+  from the LVGL font, each glyph at its LVGL offset). A `[fonts]` role
+  cannot point at it. Its `kconfig` option goes into `layout.c` as a
+  `BUILD_ASSERT` for each half with a text box in the font, so a build with
+  another default font stops.
 - Text in a box has its baseline 12 px below the top of the box (line
   height 16, base line 4). A text can use 1 px more than the box width, for
   the space after its last glyph: so a right-aligned text ends at the right

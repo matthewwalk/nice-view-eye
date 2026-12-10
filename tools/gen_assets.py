@@ -138,6 +138,8 @@ class Font:
         cell_w, cell_h = meta["cell"]
         cols, chars = meta["columns"], meta["chars"]
         self.line_height, self.base_line = meta["line_height"], meta["base_line"]
+        self.lvgl = meta.get("lvgl")  # the C font of a font that the firmware has, for example LV_FONT_DEFAULT
+        self.kconfig = meta.get("kconfig")  # the Kconfig option that makes lvgl this font
         sheet = load_1bit(folder / "sheet.png")
         self.sheet_size = sheet.size
         size = (cols * cell_w, -(-len(chars) // cols) * cell_h)
@@ -153,7 +155,7 @@ class Font:
                 self.empty += ch
                 continue
             x0, y0, x1, y1 = box
-            self.glyphs[ch] = Glyph(ch, cell.crop(box), x0, meta["baseline"] - y1, x1 + 1)
+            self.glyphs[ch] = Glyph(ch, cell.crop(box), x0, meta["baseline"] - y1, meta.get("advance", x1 + 1))
 
     def glyph(self, ch: str) -> Glyph:
         if ch not in self.glyphs:
@@ -354,6 +356,8 @@ def load_fonts(manifest: dict) -> tuple[dict[str, "Font"], dict[str, str]]:
         folder = SRC / path
         if folder.parent != SRC / "fonts" or folder.name not in fonts:
             raise SystemExit(f"assets.toml: {role} = {path!r}: a font is a folder in assets/fonts/ with a font.toml")
+        if fonts[folder.name].lvgl:
+            raise SystemExit(f"assets.toml: {role} = {path!r} is the LVGL font {fonts[folder.name].lvgl}: a text box can use it, a role cannot")
         roles[role] = folder.name
     return fonts, roles
 
@@ -449,12 +453,13 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
                     raise SystemExit(f"layout.toml: {half}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
 
 
-def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str]) -> dict:
+def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str], layout: Layout) -> dict:
     """docs/editor.json, for the Layout view of tools/pixel_editor.html.
 
     The editor reads the icon and art files from assets/assets.toml. This
     index gives what it cannot read there: the widgets, the asset roles that
-    each widget's file names, the smallest box of a widget, and the fonts
+    each widget's file names, the smallest box of a widget, its box in the
+    layout (the size that Add gives it), and the fonts
     with their font.toml metrics. A font sheet is an asset twice: by its role
     (screen_font), and as fonts/<folder> for the text boxes.
     """
@@ -466,6 +471,9 @@ def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str,
     assets |= {f"fonts/{folder}": sheet for folder, sheet in sheets.items()}
     roles = [*manifest["icons"], *manifest["art"], *assets]
     mins = widget_min_sizes(icons)
+    sizes = {}
+    for box in (b for half in HALVES for b in layout[half] if b.kind == "widget"):
+        sizes.setdefault(box.name, [box.w, box.h])
     widgets = {}
     for name, path in known_widgets().items():
         code = path.read_text()
@@ -473,9 +481,10 @@ def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str,
             "file": str(path.relative_to(ROOT)),
             "assets": [role for role in roles if re.search(rf"\b{role}\b", code)],
             "min": mins.get(name),
+            "size": sizes.get(name),
         }
-    keys = ("name", "cell", "columns", "chars", "baseline", "line_height", "base_line", "space_advance")
-    font_index = {folder: {"asset": f"fonts/{folder}"} | {k: f.meta[k] for k in keys} for folder, f in fonts.items()}
+    keys = ("name", "cell", "columns", "chars", "baseline", "line_height", "base_line", "space_advance", "advance", "lvgl")
+    font_index = {folder: {"asset": f"fonts/{folder}"} | {k: f.meta[k] for k in keys if k in f.meta} for folder, f in fonts.items()}
     return {
         "widgets": widgets,
         "fonts": font_index,
@@ -488,8 +497,13 @@ def c_string(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], list[str]]:
-    """generated/layout.c (the box table of each half) and generated/layout.h."""
+def layout_c(layout: Layout, font_refs: dict[str, str], kconfigs: dict[str, str]) -> tuple[list[str], list[str]]:
+    """generated/layout.c (the box table of each half) and generated/layout.h.
+
+    kconfigs gives the Kconfig option of each LVGL font (font folder -> option).
+    A half with a text box in such a font stops the build if the option is off,
+    because the text then has other glyphs than the previews show.
+    """
     body, header = [], []
     for half, cond in (("central", "#if " + CENTRAL), ("peripheral", "#else")):
         boxes = layout[half]
@@ -497,6 +511,13 @@ def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], lis
         body += [cond, ""]
         body += [f"extern const struct widget {n}_widget;" for n in dict.fromkeys(p.name for p in boxes if p.kind == "widget")]
         body += [""]
+        for folder in dict.fromkeys(p.font for p in boxes if p.kind == "text" and p.font in kconfigs):
+            option = kconfigs[folder]
+            body += [
+                f'BUILD_ASSERT(IS_ENABLED({option}), "layout.toml: a text box uses font = \\"{folder}\\", '
+                f'which needs {option}=y");',
+                "",
+            ]
         # Each canvas is landscape: h px wide and w px tall.
         for i, p in enumerate(boxes):
             if p.kind != "image":
@@ -510,7 +531,7 @@ def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], lis
             if p.kind == "widget":
                 fields.append(f".widget = &{p.name}_widget")
             elif p.kind == "text":
-                fields += [f".text = {c_string(p.name)}", f".font = &{font_names[p.font]}", f".align = LV_TEXT_ALIGN_{p.align.upper()}"]
+                fields += [f".text = {c_string(p.name)}", f".font = {font_refs[p.font]}", f".align = LV_TEXT_ALIGN_{p.align.upper()}"]
             else:
                 fields.append(f".art = &{p.name}")
             if p.kind != "image":
@@ -682,18 +703,24 @@ def main() -> None:
     font = fonts[font_roles["screen_font"]]
     previews = {half: preview(layout[half], fonts, font, icons, art) for half in HALVES}
 
-    # The C name of each font: each role, and font_<folder> for a font that only text boxes use.
+    # The C font of each font folder: a role, font_<folder> for a font that only
+    # text boxes use, or the LVGL font that the firmware has (not compiled).
     compiled = {role: fonts[folder] for role, folder in font_roles.items()}
-    font_names = {}
+    font_refs = {}
     for role, folder in font_roles.items():
-        font_names.setdefault(folder, role)
+        font_refs.setdefault(folder, f"&{role}")
     for p in (p for boxes in layout.values() for p in boxes if p.kind == "text"):
-        if p.font not in font_names:
-            font_names[p.font] = f"font_{p.font}"
-            compiled[font_names[p.font]] = fonts[p.font]
+        if p.font in font_refs:
+            continue
+        if fonts[p.font].lvgl:
+            font_refs[p.font] = fonts[p.font].lvgl
+        else:
+            font_refs[p.font] = f"&font_{p.font}"
+            compiled[f"font_{p.font}"] = fonts[p.font]
 
     OUT.mkdir(exist_ok=True)
-    layout_body, layout_h = layout_c(layout, font_names)
+    kconfigs = {folder: f.kconfig for folder, f in fonts.items() if f.lvgl and f.kconfig}
+    layout_body, layout_h = layout_c(layout, font_refs, kconfigs)
     write("font_data.c", C_PRELUDE + [line for name, f in compiled.items() for line in f.to_c(name)])
     write("icon_data.c", C_PRELUDE + [line for role, img in icons.items() for line in image_c(role, img)])
     write("art_data.c", C_PRELUDE + ['#include "assets.h"', ""] + [line for role, frames in art.items() for line in art_c(role, frames)])
@@ -703,7 +730,7 @@ def main() -> None:
     DOCS.mkdir(exist_ok=True)
     for half, img in previews.items():
         img.save(DOCS / f"{half}.png")
-    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles), indent=2) + "\n")
+    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles, layout), indent=2) + "\n")
     for role, f in compiled.items():
         if f.empty:
             print(f"{role}: empty cells, drawn from the LVGL default font: {f.empty}")

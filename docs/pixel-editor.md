@@ -68,7 +68,8 @@ browsers download the file.
    - **Delete:** click **Delete** (Delete).
    - **Change what it shows:** select another widget or art in the panel, or
      type another text. A text box also has a **font** (a folder of
-     `assets/fonts/`) and `align`.
+     `assets/fonts/`) and `align`. The font `default` is the LVGL default
+     font of the firmware (see [The default font](#the-default-font)).
 5. Click **File > Save layout** (Cmd+S).
 6. Run `make assets`. Then look at `docs/central.png` and
    `docs/peripheral.png`, and build the firmware.
@@ -87,8 +88,10 @@ browsers download the file.
 A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
 looks as on the display. These previews come from the layout at the last
 `make assets`. A text box and an image box always show their font and art,
-so a changed text shows at once. A new or resized widget box has a hatch
-until you save and run `make assets`.
+so a changed text shows at once. A widget box at the size of a box in the
+last `make assets` shows that preview, also after you delete it and add it
+again. A widget box at a new size has a hatch until you save and run
+`make assets`, because only the C of the widget can draw it at that size.
 
 A red box is off the screen, overlaps another box, is too small for the
 icons of its widget, is not the size of its art, or has a text that is wider
@@ -121,21 +124,31 @@ With no box selected, **Assets** lists all icons and art of
 - **The role name** of an art role, or of an icon that no widget uses, is a
   field: type a new name and press Enter. The image boxes of the role take
   the new name. A role that a widget names in C keeps its name.
-- **The file** is a field: type the path of another PNG or GIF in
-  `assets/` and press Enter. The image boxes of an art role take the size of
-  the new file.
+- **The file** shows the path of the file. **Choose...** gives the role
+  another PNG or GIF, from any folder. A file from outside the repo shows
+  **new**: Save layout copies it into `assets/art/` or `assets/icons/`
+  (with no repo folder, it downloads the file). The image boxes of an art
+  role take the size of the new file.
+- **Remove** removes a role that no widget names from `assets/assets.toml`.
+  Its image boxes become red. Undo puts the role back.
 - **New asset** (Edit menu, or the button at the end of the list) adds an
-  art or icon role. If `assets/art/<role>.png` (or `icons/`) exists, the
-  role uses it. Otherwise a blank image of the size that you give opens in
-  Pixels, and Save makes its file. Then add an image box for new art with
-  **Add**.
+  art or icon role:
+  - **From a file:** click **Choose...** and select a PNG or GIF from any
+    folder, for example an animated GIF in your Downloads folder. The role
+    name comes from the file name, and the role has the size and all the
+    frames of the file.
+  - **Blank:** a blank image of the size that you give opens in Pixels. If
+    `assets/art/<role>.png` (or `icons/`) exists, the role uses it.
+
+  **Edit** opens a new file before you save the layout. Then add an image
+  box for new art with **Add**.
 
 An image box is the size of its art. A new **w** or **h** in the panel
 opens the art in Pixels at the new canvas size. Save it there, and the box
 takes the size.
 
-**Save layout** writes `assets/layout.toml` and, if a role changed,
-`assets/assets.toml`. Each file gets new lines only for what changed, and
+**Save layout** writes `assets/layout.toml`, `assets/assets.toml` if a role
+changed, and each new file. Each file gets new lines only for what changed, and
 your comments stay. The editor reads `assets/assets.toml` when it opens the
 repo, so a role that you add there shows with no `make assets`.
 
@@ -148,6 +161,15 @@ After you save the art of an image box, Layout shows the new art at once. If
 the art has a new size, its boxes take that size, and you must save the
 layout. After you save a font sheet, the text boxes show the new glyphs at
 once. The previews of the widgets change after `make assets`.
+
+### The default font
+
+The font `default` is the LVGL default font of the firmware, unscii 8. A
+text box with this font uses `LV_FONT_DEFAULT`, so it adds no font data to
+the firmware. The sheet in `assets/fonts/default/` is only for the previews
+and the editor: do not change it. The firmware build stops if the default
+font of the firmware is not unscii 8: then add
+`CONFIG_LV_FONT_DEFAULT_UNSCII_8=y` to the `.conf` of your keyboard.
 
 `make assets` writes the widgets, their asset roles and the fonts to
 `docs/editor.json`. Run it after you add a widget or a font, so that the
@@ -181,8 +203,8 @@ editor knows about it.
    firmware.
 
 To use a new file name, use **File > Save image as** (Shift+Cmd+S). Then
-type the new path in the file field of `peripheral_art` in Layout, and save
-the layout.
+click **Choose...** in the row of `peripheral_art` in Layout, select the
+file, and save the layout.
 
 ### Draw
 
@@ -192,6 +214,8 @@ the layout.
 | Eraser | E | Left drag clears pixels. |
 | Right drag | | Uses the other tool, so you can draw and erase without a change of tool. |
 | Select | S | Drag to select an area. Drag inside the area to move it. |
+| Copy / Cut | Cmd+C / Cmd+X | Copies the selection, or all of the frame with no selection. Cut also clears it. In the **Edit** menu. |
+| Paste | Cmd+V | Pastes the copy as a selection. An image that you copy in another app also pastes. |
 | Undo / Redo | Cmd+Z / Shift+Cmd+Z | In the **Edit** menu. |
 
 With a selection:
@@ -201,6 +225,11 @@ With a selection:
 - Delete clears the pixels in the selection.
 
 To center the art, press Cmd+A and move the art with the arrow keys.
+
+A paste goes to the place of the copy. Move it with the arrow keys or a
+drag, then press Esc. If the pasted image is larger than the canvas, the
+editor asks to make the canvas larger. Copy also puts a PNG on the
+clipboard of the system, so you can paste the pixels into another app.
 
 ### Frames and timing
 

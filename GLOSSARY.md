@@ -90,9 +90,20 @@ _Avoid_: tile, slot
 The lit pixels of one character in its cell.
 _Avoid_: letter, char
 
+**Screen font**:
+The font of the widgets and, by default, of the text boxes (the role
+`screen_font`).
+_Avoid_: main font, UI font
+
+**Default font**:
+The LVGL default font of the firmware (unscii 8). The font folder `default`
+names it, and the firmware has it already.
+_Avoid_: system font, built-in font
+
 **Fallback font**:
-The font that draws a character that a font does not have.
-_Avoid_: default font, backup font
+The font that draws a character that a font does not have. It is the
+default font.
+_Avoid_: backup font
 
 ## State
 
@@ -110,6 +121,11 @@ _Avoid_: mode, tab
 **Selected box**:
 The box that the editor panel shows and that the keys move.
 _Avoid_: active box, current box
+
+**New file**:
+An asset file that the editor has but the repo does not have yet. Save
+layout writes it into `assets/`.
+_Avoid_: pending file, staged file, upload
 
 **Problem**:
 The reason that `make assets` refuses a box. A box with a problem is red.

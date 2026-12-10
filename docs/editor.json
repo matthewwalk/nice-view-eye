@@ -9,6 +9,10 @@
       "min": [
         7,
         12
+      ],
+      "size": [
+        42,
+        16
       ]
     },
     "keyname": {
@@ -16,14 +20,22 @@
       "assets": [
         "screen_font"
       ],
-      "min": null
+      "min": null,
+      "size": [
+        68,
+        16
+      ]
     },
     "layer": {
       "file": "boards/shields/nice_view_eye/widgets/layer.c",
       "assets": [
         "screen_font"
       ],
-      "min": null
+      "min": null,
+      "size": [
+        68,
+        15
+      ]
     },
     "output": {
       "file": "boards/shields/nice_view_eye/widgets/output.c",
@@ -34,6 +46,10 @@
         "output_icon_usb"
       ],
       "min": [
+        24,
+        15
+      ],
+      "size": [
         24,
         15
       ]
@@ -47,6 +63,10 @@
       "min": [
         57,
         9
+      ],
+      "size": [
+        68,
+        9
       ]
     },
     "wpm_chart": {
@@ -58,6 +78,10 @@
       "min": [
         67,
         34
+      ],
+      "size": [
+        68,
+        35
       ]
     },
     "wpm": {
@@ -66,7 +90,11 @@
         "wpm_grid",
         "screen_font"
       ],
-      "min": null
+      "min": null,
+      "size": [
+        38,
+        16
+      ]
     }
   },
   "fonts": {
@@ -83,6 +111,22 @@
       "line_height": 16,
       "base_line": 4,
       "space_advance": 5
+    },
+    "default": {
+      "asset": "fonts/default",
+      "name": "unscii 8",
+      "cell": [
+        8,
+        8
+      ],
+      "columns": 16,
+      "chars": "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+      "baseline": 8,
+      "line_height": 9,
+      "base_line": 0,
+      "space_advance": 8,
+      "advance": 8,
+      "lvgl": "LV_FONT_DEFAULT"
     }
   },
   "text_font": "alkhemikal",
@@ -98,6 +142,12 @@
       "w": 80,
       "h": 323,
       "font": "alkhemikal"
+    },
+    "fonts/default": {
+      "path": "assets/fonts/default/sheet.png",
+      "w": 128,
+      "h": 48,
+      "font": "default"
     }
   }
 }

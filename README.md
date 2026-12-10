@@ -258,7 +258,14 @@ font (unscii 8, an 8 px font, in the ZMK default config). To use another
 default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
 keyboard's `.conf` and enable its font (for example
 `CONFIG_LV_FONT_UNSCII_16=y` and `CONFIG_LV_FONT_DEFAULT_UNSCII_16=y`). The
-text of a text box must be in its own font. In the pixel
+text of a text box must be in its own font.
+
+The font folder `default` is the LVGL default font, unscii 8. A text box
+with `font = "default"` uses the font that the firmware has already, so it
+adds no font data. Its sheet is only for the previews and the editor. The
+firmware build stops if a text box uses `default` and the default font is
+not unscii 8 (`CONFIG_LV_FONT_DEFAULT_UNSCII_8`), because the text would then
+not look as the previews show. In the pixel
 editor, open the font from a text box: the sheet shows its cells, the
 baseline and the character of each cell.
 
@@ -270,3 +277,5 @@ baseline and the character of each cell.
 - [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
   `assets/fonts/alkhemikal/sheet.png` come from it.
+- [unscii](http://viznut.fi/unscii/) 8 font by Viznut, public domain. The
+  glyphs in `assets/fonts/default/sheet.png` come from the copy in LVGL.

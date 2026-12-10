@@ -147,6 +147,9 @@ The widget files only draw. They do not subscribe to events.
   Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
   does not have.
+- The font folder `default` is that LVGL default font (unscii 8). A text
+  box can use it with no font data in the firmware. `layout.c` then has a
+  `BUILD_ASSERT` that `CONFIG_LV_FONT_DEFAULT_UNSCII_8` is set.
 
 ## Upstream references
 
