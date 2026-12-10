@@ -128,14 +128,19 @@ layout writes it into `assets/`.
 _Avoid_: pending file, staged file, upload
 
 **Import**:
-Make the art of a role from files outside the repo: 1-bit frames at one
-pixel for each display pixel.
+Make the art of a role from files outside the repo, through the Shrink and
+crop dialog.
 _Avoid_: upload, convert
 
 **Pixel size**:
-The px of a file for one pixel of the display, for example 2 for art that
-is drawn with 2 x 2 blocks.
-_Avoid_: scale, zoom, block size
+The px of a file for one pixel of its art, for example 2 for art that is
+drawn with 2 x 2 blocks.
+_Avoid_: block size
+
+**Shrink**:
+The px of a file for one pixel of the result. A shrink equal to the pixel
+size gives one display pixel for each art pixel.
+_Avoid_: scale, zoom, downsample
 
 **Problem**:
 The reason that `make assets` refuses a box. A box with a problem is red.

@@ -126,7 +126,7 @@ With no box selected, **Assets** lists all icons and art of
   the new name. A role that a widget names in C keeps its name.
 - **The file** shows the path of the file. **Choose...** gives the role
   another PNG or GIF, from any folder. A file in `assets/` keeps its path.
-  Files from outside the repo go through the [Import](#import) dialog, and
+  Files from outside the repo go through the [Shrink and crop](#shrink-and-crop) dialog, and
   the result shows **new**: Save layout writes it into `assets/art/` or
   `assets/icons/` (with no repo folder, it downloads the file). The image
   boxes of an art role take the size of the new file.
@@ -138,34 +138,47 @@ With no box selected, **Assets** lists all icons and art of
     folder, for example an animated GIF in your Downloads folder, or
     several PNGs that are the frames of one animation (`f1.png`,
     `f2.png`, ...). The role name comes from the file name, without the
-    frame number. Then the [Import](#import) dialog opens.
+    frame number. Then the [Shrink and crop](#shrink-and-crop) dialog opens.
   - **Blank:** a blank image of the size that you give opens in Pixels. If
     `assets/art/<role>.png` (or `icons/`) exists, the role uses it.
 
   **Edit** opens a new file before you save the layout. Then add an image
   box for new art with **Add**.
 
-### Import
+### Shrink and crop
 
-The Import dialog makes 1-bit frames for the display from the files that
-you pick, and shows the first frame as the display shows it:
+The Shrink and crop dialog makes 1-bit frames for the display. It opens
+when you import files from outside the repo, when you open an image that is
+not ready for the display (**File > Open image**), and from **Edit > Shrink
+and crop** in Pixels. The preview shows the result as the display shows it:
 
-- **Pixel size:** the px of the file for one px of the display. Art that is
-  drawn at 2 x 2 px for each pixel has a pixel size of 2, and art with dots
-  on a grid can have a size such as 2.25. The dialog finds the size. If the
-  preview looks wrong, type another size.
+- **Shrink:** the px of the file for one px of the result. Drag the slider
+  or type a value from 1 to 16. The shrink starts at the pixel size of the
+  art, so that each art pixel becomes one display pixel: 2 for art drawn
+  with 2 x 2 blocks, 2.25 for art with dots on a 2.25 px grid, and 1 for
+  art that is ready. A larger shrink makes the result smaller.
+- **Fit:** sets the smallest shrink at which the result fits the 68 x 160
+  px display.
+- **Ink:** the % of a cell that must be lit for a lit pixel. A lower value
+  keeps thin lines and single dots. A higher value keeps only solid shapes.
 - **Border:** removes the rows and columns that no frame lights. It is on
   when the art is larger than the display. Art that fits keeps its border,
   because the border places the art in its box.
+- **Crop:** drag on the image to keep only that part. The crop stays on
+  the same part when you change the shrink. **Whole image** removes it.
+- **Frame:** shows another frame, so that you can crop for all frames.
 - **Frame ms:** the duration of each frame, when you import several PNGs.
   A GIF keeps its own durations.
 
 A pixel of any color is lit when the brightest of its red, green and blue
 is 128 or more, so red art shows. Several files become one GIF, in the
 order of their names (`f2` before `f10`). They must have the same size.
-The display is 68 x 160 px: if the result is larger, the dialog shows it in
-red, and an image box for the art is red. Then make the art smaller in
-Pixels before you add a box for it.
+If the result is larger than the display, the dialog shows its size in red,
+and an image box for the art is red.
+
+An image that you open with **File > Open image** and change in the dialog
+has no file: **Save image** asks where to save it, so the original file
+stays as it is.
 
 An image box is the size of its art. A new **w** or **h** in the panel
 opens the art in Pixels at the new canvas size. Save it there, and the box
@@ -289,7 +302,10 @@ starts again.
 
 **File > New image** asks for the width and height of a blank canvas.
 **Edit > Canvas size** changes the size and keeps the pixels (from the top
-left).
+left). **Edit > Shrink and crop** opens the
+[Shrink and crop](#shrink-and-crop) dialog for all frames.
+**Edit > Crop to selection** crops all frames to the selection. Undo gives
+the old size back.
 
 | Image | Size |
 | --- | --- |

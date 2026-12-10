@@ -203,9 +203,13 @@
   dialog form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; }
   dialog h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; }
   dialog .buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
-  #importDialog .wide { grid-column: 1 / -1; margin: 0; max-width: 420px; }
-  #importDialog .bad { color: var(--bad); }
-  #importStage { background: #000; display: flex; justify-content: center; align-items: center; height: 340px; width: 420px; overflow: hidden; }
+  #shrinkDialog .wide { grid-column: 1 / -1; margin: 0; max-width: 460px; }
+  #shrinkDialog .bad { color: var(--bad); }
+  #shrinkDialog .row { display: flex; align-items: center; gap: 6px; }
+  #shrinkRange { flex: 1; }
+  #shrinkScale { width: 64px; }
+  #shrinkStage { background: #000; display: flex; justify-content: center; align-items: center; height: 360px; width: 460px; overflow: hidden; }
+  #shrinkCanvas { cursor: crosshair; touch-action: none; }
 </style>
 </head>
 <body class="layout">
@@ -239,6 +243,8 @@
         <button class="px" data-act="selectAll">Select all <kbd>Cmd+A</kbd></button>
         <button class="px" data-act="endSel">Deselect <kbd>Esc</kbd></button>
         <button class="px" data-act="canvasSize">Canvas size...</button>
+        <button class="px" data-act="shrinkImage">Shrink and crop...</button>
+        <button class="px" data-act="cropToSel">Crop to selection</button>
       </div>
     </div>
     <div class="menu">
@@ -410,18 +416,24 @@
   </form>
 </dialog>
 
-<dialog id="importDialog">
+<dialog id="shrinkDialog">
   <form method="dialog">
-    <h3 id="importTitle">Import</h3>
-    <label for="importScale">Pixel size</label>
-    <span><input id="importScale" type="number" min="1" max="8" step="0.05"> <span class="note">file px for 1 display px</span></span>
-    <label for="importTrim">Border</label>
-    <label><input id="importTrim" type="checkbox" checked> remove the empty border</label>
-    <label for="importMs" class="importMany">Frame ms</label>
-    <input id="importMs" class="importMany" type="number" min="10" max="65530" value="100">
-    <div id="importStage" class="wide"><canvas id="importCanvas" class="px-art"></canvas></div>
-    <p id="importSize" class="note wide"></p>
-    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Import</button></div>
+    <h3 id="shrinkTitle"></h3>
+    <label for="shrinkScale">Shrink</label>
+    <span class="row"><input id="shrinkRange" type="range" min="1" max="16" step="0.05" aria-label="Shrink">
+      <input id="shrinkScale" type="number" min="1" max="16" step="0.05"> <button type="button" id="shrinkFit">Fit</button></span>
+    <label for="shrinkInk">Ink</label>
+    <span><input id="shrinkInk" type="number" min="0" max="100" step="5" value="40"> <span class="note">% of a cell that must be lit</span></span>
+    <label for="shrinkTrim">Border</label>
+    <label><input id="shrinkTrim" type="checkbox"> remove the empty border</label>
+    <label for="shrinkFrame" class="shrinkFrames">Frame</label>
+    <span class="row shrinkFrames"><input id="shrinkFrame" type="range" min="0" value="0"> <span id="shrinkFrameNo" class="note"></span></span>
+    <label for="shrinkMs" class="shrinkMany">Frame ms</label>
+    <input id="shrinkMs" class="shrinkMany" type="number" min="10" max="65530" value="100">
+    <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
+    <p class="note wide">Drag on the image to crop it. <button type="button" id="shrinkWhole">Whole image</button></p>
+    <p id="shrinkSize" class="note wide"></p>
+    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok" id="shrinkOk">OK</button></div>
   </form>
 </dialog>
 
@@ -1402,14 +1414,69 @@ async function openImage() {
   } catch {
     return;  // the user closed the picker
   }
-  await loadFile(await handle.getFile(), handle);
+  await openImageFile(await handle.getFile(), handle);
 }
 
 $("fileInput").addEventListener("change", async (e) => {
   const file = e.target.files[0];
-  if (file) await loadFile(file, null);
+  if (file) await openImageFile(file, null);
   e.target.value = "";
 });
+
+// Open a PNG or GIF in Pixels. An image that is not ready for the display
+// (art pixels of more than 1 px, or larger than the display) goes through
+// the Shrink and crop dialog first. A changed image has no file handle:
+// Save asks where to save it, and the original file stays as it is.
+async function openImageFile(file, handle) {
+  let src;
+  try {
+    src = await readFrames([file], FRAME_MS);
+  } catch (e) {
+    alert(e.message);
+    return;
+  }
+  const found = pixelSize(src.frames, src.w, src.h);
+  if (found > 1 || src.w > SCREEN_W || src.h > SCREEN_H) {
+    const res = await shrinkDialog(src, { title: `Open ${file.name}`, ok: "Open", found });
+    if (!res) return;
+    if (res.w !== src.w || res.h !== src.h) handle = null;
+    src = res;
+  }
+  setView("pixels");
+  setSize(src.w, src.h);
+  resetDocument(src.frames, src.durations, file.name, handle ?? null);
+}
+
+// The frames of the image become res: {w, h, frames, durations}. Undo
+// gives the old frames and size back.
+function setFrames(res) {
+  if (state.playTimer !== null) stopPlay();
+  pushUndo();
+  state.frames = res.frames;
+  state.durations = res.durations;
+  state.cur = Math.min(state.cur, res.frames.length - 1);
+  state.sel = null;
+  state.dirty = true;
+  setSize(res.w, res.h);
+  rebuildThumbs();
+  renderAll();
+}
+
+async function shrinkImage() {
+  state.sel = null;
+  const res = await shrinkDialog({ w: W, h: H, frames: state.frames, durations: state.durations }, { title: "Shrink and crop", ok: "Apply" });
+  if (res) setFrames(res);
+}
+
+// Crop every frame to the selection.
+function cropToSel() {
+  if (!state.sel) return;
+  const x0 = Math.max(0, state.sel.x), y0 = Math.max(0, state.sel.y);
+  const x1 = Math.min(W, state.sel.x + state.sel.w), y1 = Math.min(H, state.sel.y + state.sel.h);
+  if (x1 <= x0 || y1 <= y0) return;
+  const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  setFrames({ ...box, frames: state.frames.map((f) => cropBits(f, W, box)), durations: state.durations.slice() });
+}
 
 // The file name sets the format: .gif or else PNG.
 async function encodeFile(name) {
@@ -1867,86 +1934,216 @@ function pixelSize(frames, w, h) {
   return Math.round(best * 100) / 100;
 }
 
-// Frames at 1 px for each art pixel: each pixel is the pixel at the center
-// of its cell. trim removes the rows and columns that no frame lights.
-function reduceFrames(src, s, trim) {
+// --- Shrink and crop
+
+// An image to shrink: the frames, the lit pixels of all frames, their lines
+// for the phase search, and the grids and shrunk unions found so far.
+function shrinkSource(src) {
   const all = unionBits(src.frames, src.w * src.h);
-  const phx = s === 1 ? 0 : axisError(axisLines(all, src.w, src.h, "x"), s).ph;
-  const phy = s === 1 ? 0 : axisError(axisLines(all, src.w, src.h, "y"), s).ph;
-  let w = Math.max(1, Math.floor((src.w - phx) / s)), h = Math.max(1, Math.floor((src.h - phy) / s));
-  const xs = Array.from({ length: w }, (_, i) => Math.min(src.w - 1, Math.floor(phx + (i + 0.5) * s)));
-  const ys = Array.from({ length: h }, (_, j) => Math.min(src.h - 1, Math.floor(phy + (j + 0.5) * s)));
-  let frames = src.frames.map((f) => {
-    const out = new Uint8Array(w * h);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = f[ys[j] * src.w + xs[i]];
-    return out;
-  });
-  if (trim) {
-    const lit = unionBits(frames, w * h);
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        if (!lit[j * w + i]) continue;
-        x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
-      }
-    }
-    if (x1 >= 0) {
-      const tw = x1 - x0 + 1, th = y1 - y0 + 1;
-      frames = frames.map((f) => {
-        const out = new Uint8Array(tw * th);
-        for (let j = 0; j < th; j++) out.set(f.subarray((y0 + j) * w + x0, (y0 + j) * w + x0 + tw), j * tw);
-        return out;
-      });
-      [w, h] = [tw, th];
-    }
-  }
-  return { w, h, frames, durations: src.durations.slice() };
+  return { ...src, all, ax: axisLines(all, src.w, src.h, "x"), ay: axisLines(all, src.w, src.h, "y"), grids: new Map(), unions: new Map() };
 }
 
-// The Import dialog: the picked files as 1-bit frames at the pixel size that
-// it finds (the user can change it), with a preview of the first frame.
-// Gives {w, h, frames, durations}, or null if the user cancels.
-async function importImages(files) {
-  const many = files.length > 1;
-  const src = await readFrames(files, FRAME_MS);
-  const dialog = $("importDialog");
-  $("importTitle").textContent = many ? `Import ${files.length} files as frames` : `Import ${files[0].name}`;
-  for (const el of document.querySelectorAll(".importMany")) el.classList.toggle("off", !many);
-  const found = pixelSize(src.frames, src.w, src.h);
-  $("importScale").value = found;
+// The grid of shrink s: s px of the file for 1 px of the result, from the
+// phase on each axis that fits the art best.
+function gridOf(ss, s) {
+  const key = s.toFixed(2);
+  if (!ss.grids.has(key)) {
+    const phx = s > 1 ? axisError(ss.ax, s).ph : 0, phy = s > 1 ? axisError(ss.ay, s).ph : 0;
+    ss.grids.set(key, { key, s, phx, phy, w: Math.max(1, Math.floor((ss.w - phx) / s)), h: Math.max(1, Math.floor((ss.h - phy) / s)) });
+  }
+  return ss.grids.get(key);
+}
+
+// One frame on grid g: a pixel is lit when ink (0 to 1) or more of its cell
+// is lit. At the pixel size of the art, a cell is one art pixel.
+function shrinkFrame(bits, sw, sh, g, ink) {
+  if (g.s === 1) return bits.slice();
+  const W1 = sw + 1, sat = new Uint32Array(W1 * (sh + 1));
+  for (let y = 0; y < sh; y++) {
+    let row = 0;
+    for (let x = 0; x < sw; x++) {
+      row += bits[y * sw + x];
+      sat[(y + 1) * W1 + x + 1] = sat[y * W1 + x + 1] + row;
+    }
+  }
+  const edges = (n, ph, size) => Array.from({ length: n + 1 }, (_, i) => Math.min(size, Math.round(ph + i * g.s)));
+  const xs = edges(g.w, g.phx, sw), ys = edges(g.h, g.phy, sh);
+  const out = new Uint8Array(g.w * g.h);
+  for (let j = 0; j < g.h; j++) {
+    const y0 = Math.min(ys[j], sh - 1), y1 = Math.max(y0 + 1, ys[j + 1]);
+    for (let i = 0; i < g.w; i++) {
+      const x0 = Math.min(xs[i], sw - 1), x1 = Math.max(x0 + 1, xs[i + 1]);
+      const n = sat[y1 * W1 + x1] - sat[y0 * W1 + x1] - sat[y1 * W1 + x0] + sat[y0 * W1 + x0];
+      out[j * g.w + i] = n > 0 && n >= ink * (x1 - x0) * (y1 - y0) ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+function cropBits(bits, w, box) {
+  const out = new Uint8Array(box.w * box.h);
+  for (let j = 0; j < box.h; j++) out.set(bits.subarray((box.y + j) * w + box.x, (box.y + j) * w + box.x + box.w), j * box.w);
+  return out;
+}
+
+// The part of the shrunk image that the result keeps: the crop (fractions of
+// the image, so it stays on the same part at another shrink), then without
+// the rows and columns that no frame lights if trim.
+function keptBox(ss, g, ink, crop, trim) {
+  const x0 = Math.min(g.w - 1, Math.floor(crop.x0 * g.w)), y0 = Math.min(g.h - 1, Math.floor(crop.y0 * g.h));
+  const x1 = Math.max(x0 + 1, Math.min(g.w, Math.ceil(crop.x1 * g.w))), y1 = Math.max(y0 + 1, Math.min(g.h, Math.ceil(crop.y1 * g.h)));
+  const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  if (!trim) return box;
+  const key = `${g.key} ${ink}`;
+  if (!ss.unions.has(key)) ss.unions.set(key, shrinkFrame(ss.all, ss.w, ss.h, g, ink));
+  const lit = ss.unions.get(key);
+  let lx0 = x1, ly0 = y1, lx1 = -1, ly1 = -1;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (!lit[y * g.w + x]) continue;
+      lx0 = Math.min(lx0, x); lx1 = Math.max(lx1, x); ly0 = Math.min(ly0, y); ly1 = Math.max(ly1, y);
+    }
+  }
+  return lx1 < 0 ? box : { x: lx0, y: ly0, w: lx1 - lx0 + 1, h: ly1 - ly0 + 1 };
+}
+
+function shrinkAll(ss, s, ink, crop, trim) {
+  const g = gridOf(ss, s), box = keptBox(ss, g, ink, crop, trim);
+  const frames = ss.frames.map((f) => cropBits(shrinkFrame(f, ss.w, ss.h, g, ink), g.w, box));
+  return { w: box.w, h: box.h, frames, durations: ss.durations.slice() };
+}
+
+const roundSize = (v) => Math.round(v * 20) / 20;  // steps of 0.05
+
+// The smallest shrink at which the result fits the display.
+function fitShrink(ss, s, ink, crop, trim) {
+  const box = keptBox(ss, gridOf(ss, s), ink, crop, trim);
+  let t = Math.max(1, roundSize(s * Math.max(box.w / SCREEN_W, box.h / SCREEN_H) - 0.5));
+  for (; t < 16; t = roundSize(t + 0.05)) {
+    const b = keptBox(ss, gridOf(ss, t), ink, crop, trim);
+    if (b.w <= SCREEN_W && b.h <= SCREEN_H) return t;
+  }
+  return 16;
+}
+
+// The shrunk frame, with the part outside box dimmed and box outlined.
+function drawShrinkPreview(bits, w, h, box) {
+  const stage = $("shrinkStage"), c = $("shrinkCanvas");
+  const z = Math.min(stage.clientWidth / w, stage.clientHeight / h);
+  const k = Math.max(1, Math.floor(z));  // canvas px for each image px
+  const css = z >= 1 ? k : z;            // CSS px for each image px
+  c.width = w * k;
+  c.height = h * k;
+  c.style.width = `${w * css}px`;
+  c.style.height = `${h * css}px`;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(bitsCanvas(bits, w, h), 0, 0, w * k, h * k);
+  const [bx, by, bw, bh] = [box.x * k, box.y * k, box.w * k, box.h * k];
+  ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.fillRect(0, 0, c.width, by);
+  ctx.fillRect(0, by + bh, c.width, c.height - by - bh);
+  ctx.fillRect(0, by, bx, bh);
+  ctx.fillRect(bx + bw, by, c.width - bx - bw, bh);
+  const line = Math.max(1, Math.ceil(k / css));
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--accent");
+  ctx.lineWidth = line;
+  ctx.strokeRect(bx + line / 2, by + line / 2, bw - line, bh - line);
+}
+
+// The Shrink and crop dialog for frames src {w, h, frames, durations}. The
+// shrink starts at the pixel size of the art (found), so that each art pixel
+// becomes one display pixel. many: the frames come from several PNGs, and
+// the dialog asks for their duration. Gives {w, h, frames, durations}, or
+// null if the user cancels.
+async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(src.frames, src.w, src.h) }) {
+  const ss = shrinkSource(src);
+  const dialog = $("shrinkDialog"), c = $("shrinkCanvas");
+  $("shrinkTitle").textContent = title;
+  $("shrinkOk").textContent = ok;
+  for (const el of document.querySelectorAll(".shrinkMany")) el.classList.toggle("off", !many);
+  for (const el of document.querySelectorAll(".shrinkFrames")) el.classList.toggle("off", src.frames.length < 2);
+  $("shrinkFrame").max = src.frames.length - 1;
+  $("shrinkFrame").value = 0;
+  $("shrinkInk").value = 40;
+  const setScale = (v) => { $("shrinkScale").value = v; $("shrinkRange").value = v; };
+  setScale(found);
+  const g0 = gridOf(ss, found);
   // Keep the border of art that fits the display: it places the art in its box.
-  const full = reduceFrames(src, found, false);
-  $("importTrim").checked = full.w > SCREEN_W || full.h > SCREEN_H;
-  let result = null;
+  $("shrinkTrim").checked = g0.w > SCREEN_W || g0.h > SCREEN_H;
+  let crop = { x0: 0, y0: 0, x1: 1, y1: 1 }, drag = null;
+  const params = () => ({
+    s: roundSize(Math.min(16, Math.max(1, Number($("shrinkScale").value) || 1))),
+    ink: Math.min(100, Math.max(0, Number($("shrinkInk").value) || 0)) / 100,
+    trim: $("shrinkTrim").checked,
+  });
   const show = () => {
-    const s = Math.min(8, Math.max(1, Number($("importScale").value) || 1));
-    result = reduceFrames(src, s, $("importTrim").checked);
-    const c = $("importCanvas"), stage = $("importStage");
-    const z = Math.max(1, Math.min(4, Math.floor(Math.min(stage.clientWidth / result.w, stage.clientHeight / result.h))));
-    c.width = result.w;
-    c.height = result.h;
-    c.style.width = `${result.w * z}px`;
-    c.style.height = `${result.h * z}px`;
-    paintBits(c.getContext("2d"), result.frames[0], result.w, result.h);
-    const big = result.w > SCREEN_W || result.h > SCREEN_H;
-    const count = result.frames.length > 1 ? `, ${result.frames.length} frames` : "";
-    const size = $("importSize");
-    size.textContent = `${src.w} x ${src.h} px in the file, ${result.w} x ${result.h} px on the display${count}.` +
-      (big ? ` That is larger than the ${SCREEN_W} x ${SCREEN_H} px display: an image box for it is red.` : "");
+    const { s, ink, trim } = params();
+    const g = gridOf(ss, s);
+    const box = drag ? drag.box : keptBox(ss, g, ink, crop, trim);
+    const fi = Number($("shrinkFrame").value);
+    drawShrinkPreview(shrinkFrame(src.frames[fi], src.w, src.h, g, ink), g.w, g.h, box);
+    $("shrinkFrameNo").textContent = `${fi + 1} of ${src.frames.length}`;
+    const big = box.w > SCREEN_W || box.h > SCREEN_H;
+    const count = src.frames.length > 1 ? ` (${src.frames.length} frames)` : "";
+    const size = $("shrinkSize");
+    size.textContent = `The file is ${src.w} x ${src.h} px${count}. The result is ${box.w} x ${box.h} px.` +
+      (big ? ` That is larger than the ${SCREEN_W} x ${SCREEN_H} px display: shrink more, crop, or click Fit.` : "");
     size.classList.toggle("bad", big);
   };
-  $("importScale").oninput = show;
-  $("importTrim").onchange = show;
+  $("shrinkRange").oninput = () => { $("shrinkScale").value = $("shrinkRange").value; show(); };
+  $("shrinkScale").oninput = () => { $("shrinkRange").value = $("shrinkScale").value; show(); };
+  $("shrinkInk").oninput = show;
+  $("shrinkTrim").onchange = show;
+  $("shrinkFrame").oninput = show;
+  $("shrinkFit").onclick = () => { const { s, ink, trim } = params(); setScale(fitShrink(ss, s, ink, crop, trim)); show(); };
+  $("shrinkWhole").onclick = () => { crop = { x0: 0, y0: 0, x1: 1, y1: 1 }; show(); };
+  // Drag on the image to crop it: the box is in px of the shrunk image.
+  const at = (e) => {
+    const g = gridOf(ss, params().s), r = c.getBoundingClientRect();
+    return {
+      x: Math.min(g.w, Math.max(0, Math.round(((e.clientX - r.left) / r.width) * g.w))),
+      y: Math.min(g.h, Math.max(0, Math.round(((e.clientY - r.top) / r.height) * g.h))),
+    };
+  };
+  const dragBox = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(1, Math.abs(a.x - b.x)), h: Math.max(1, Math.abs(a.y - b.y)) });
+  c.onpointerdown = (e) => {
+    c.setPointerCapture(e.pointerId);
+    const p = at(e);
+    drag = { from: p, box: dragBox(p, p) };
+    show();
+  };
+  c.onpointermove = (e) => {
+    if (!drag) return;
+    drag.box = dragBox(drag.from, at(e));
+    show();
+  };
+  c.onpointerup = () => {
+    if (!drag) return;
+    const g = gridOf(ss, params().s), b = drag.box;
+    drag = null;
+    if (b.w > 1 && b.h > 1) crop = { x0: b.x / g.w, y0: b.y / g.h, x1: (b.x + b.w) / g.w, y1: (b.y + b.h) / g.h };
+    show();
+  };
   dialog.returnValue = "";
   dialog.showModal();
   show();
   await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
   if (dialog.returnValue !== "ok") return null;
+  const { s, ink, trim } = params();
+  const res = shrinkAll(ss, s, ink, crop, trim);
   if (many) {
-    const ms = Math.min(65530, Math.max(10, Math.round(Number($("importMs").value) || FRAME_MS)));
-    result.durations = result.durations.map(() => ms);
+    const ms = Math.min(65530, Math.max(10, Math.round(Number($("shrinkMs").value) || FRAME_MS)));
+    res.durations = res.durations.map(() => ms);
   }
-  return result;
+  return res;
+}
+
+// The Shrink and crop dialog for picked files.
+async function importImages(files) {
+  const src = await readFrames(files, FRAME_MS);
+  const many = files.length > 1;
+  return shrinkDialog(src, { title: many ? `Import ${files.length} files as frames` : `Import ${files[0].name}`, ok: "Import", many });
 }
 
 async function readArt(read, path) {
@@ -2317,7 +2514,7 @@ async function chooseFile(e) {
   const pick = await pickImages();
   if (!pick || !layout.manifest.entries.includes(e)) return;
   const path = await assetPath(pick, e.section);
-  if (path === null || path === e.path) return renderLayout();
+  if (path === null) return renderLayout();
   layoutPush();
   pointEntry(e, path);
   renderLayout();
@@ -2959,6 +3156,8 @@ const ACTIONS = {
   selectAll: { run: selectAll },
   endSel: { run: endSel, enabled: () => state.sel !== null },
   canvasSize: { run: canvasSize },
+  shrinkImage: { run: shrinkImage },
+  cropToSel: { run: cropToSel, enabled: () => state.sel !== null },
   copy: { run: copySel },
   cut: { run: cutSel },
   paste: { run: pasteMenu },

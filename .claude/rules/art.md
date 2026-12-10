@@ -49,11 +49,13 @@ paths:
   file or adds, and removes the lines of the roles that it removes. Keep
   each role on one line (`role = "path"`) under its `[section]`. A role
   that a widget names in C keeps its name in the editor. Files that the
-  user picks from outside the repo go through the Import dialog
-  (`importImages`): it finds the pixel size (`pixelSize`), reduces each
-  cell to 1 px and can trim the empty border. The result is a new file (a
-  GIF for more than one frame, else a PNG): the editor keeps it in memory,
-  Edit opens it, and Save layout writes it into `assets/<section>/`.
+  user picks from outside the repo go through the Shrink and crop dialog
+  (`shrinkDialog`, also for File > Open image and in Pixels). It starts at
+  the pixel size of the art (`pixelSize`), shrinks each cell to 1 px
+  (`shrinkFrame`, lit when the Ink % of the cell is lit), and can crop and
+  trim the empty border. The result is a new file (a GIF for more than one
+  frame, else a PNG): the editor keeps it in memory, Edit opens it, and
+  Save layout writes it into `assets/<section>/`.
 - Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
   `_` (it is part of a C name). A `text` box names its font folder with
   `font`, and the default is the folder of `screen_font`. The generator
