@@ -324,6 +324,77 @@ def test_move_crop(editor: Editor, sample_art: SampleArt) -> None:
     check_dialogs(ed)
 
 
+def test_zoom(editor: Editor, sample_art: SampleArt) -> None:
+    # 5c. Zoom: the buttons, Cmd+wheel at the pointer, the keys, and a crop while zoomed in.
+    ed = editor
+    open_editor(ed)
+    new_from_files(ed, "art", [file_payload(sample_art.gif)])
+    ed.page.fill("#assetRole", "skull_zoom")
+    ok_create(ed)
+    dialog_open(ed)
+    ed.js("() => { $('shrinkTrim').checked = false; $('shrinkTrim').dispatchEvent(new Event('change')); }")
+    ed.page.click("#shrinkFit")
+    w, h = result(st(ed)["text"])
+
+    def scale() -> float:
+        return canvas_box(ed)["w"] / w
+
+    def note() -> str:
+        return ed.page.text_content("#shrinkZoomNo") or ""
+
+    fit = scale()
+    assert note().endswith("(all)"), f"the dialog opens with the whole image: {note()}"
+    ed.page.click("#shrinkZoomOut")
+    assert scale() == fit, "zoom out stops at the whole image"
+    ed.page.click("#shrinkZoomIn")
+    assert scale() > fit and not note().endswith("(all)"), f"+ zooms in: {fit} -> {scale()}"
+
+    # Cmd+wheel keeps the image px under the pointer in place, and the stage
+    # scrolls. The image is larger than the stage first: at an edge the stage
+    # cannot scroll far enough to keep the px in place.
+    stage = ed.page.eval_on_selector("#shrinkStage", "(el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }")
+    while canvas_box(ed)["w"] <= stage["w"] or canvas_box(ed)["h"] <= stage["h"]:
+        ed.page.click("#shrinkZoomIn")
+    box = canvas_box(ed)
+    pointer = (stage["x"] + stage["w"] * 0.4, stage["y"] + stage["h"] * 0.6)
+    under = ((pointer[0] - box["x"]) / scale(), (pointer[1] - box["y"]) / scale())
+    before = scale()
+    ed.page.mouse.move(*pointer)
+    ed.page.keyboard.down("Meta")
+    ed.page.mouse.wheel(0, -120)
+    ed.page.keyboard.up("Meta")
+    ed.page.wait_for_function(f"() => $('shrinkCanvas').getBoundingClientRect().width / {w} > {before}")
+    box = canvas_box(ed)
+    now = ((pointer[0] - box["x"]) / scale(), (pointer[1] - box["y"]) / scale())
+    assert abs(now[0] - under[0]) < 0.5 and abs(now[1] - under[1]) < 0.5, f"the px under the pointer stays: {under} -> {now}"
+    assert ed.js("() => { const s = $('shrinkStage'); return s.scrollWidth > s.clientWidth || s.scrollHeight > s.clientHeight; }"), (
+        "the zoomed image scrolls in the stage"
+    )
+
+    # A crop drag works on the zoomed and scrolled image.
+    x0, y0 = int(under[0]), int(under[1])
+
+    def px(x: float, y: float) -> tuple[float, float]:
+        return box["x"] + x * scale(), box["y"] + y * scale()
+
+    drag(ed, px(x0, y0), px(x0 + 6, y0 + 4))
+    assert crop_outline(ed, w, h) == (x0, y0, 6, 4), f"a 6 x 4 crop at ({x0}, {y0}): {crop_outline(ed, w, h)}"
+
+    # The zoom stays when the shrink changes, and 0 shows the whole image again.
+    zoomed = scale()
+    ed.page.click("#shrinkWhole")
+    set_shrink(ed, st(ed)["shrink"] - 1)
+    w, h = result(st(ed)["text"])
+    assert scale() == zoomed, f"the zoom stays at another shrink: {zoomed} -> {scale()}"
+    ed.page.keyboard.press("0")
+    assert note().endswith("(all)"), f"0 shows the whole image: {note()}"
+    ed.page.keyboard.press("+")
+    assert not note().endswith("(all)"), f"+ zooms in: {note()}"
+    ed.page.click('#shrinkDialog button[value="cancel"]')
+    ed.finish()
+    check_dialogs(ed)
+
+
 def test_open_image_shows_the_dialog(editor: Editor, sample_art: SampleArt) -> None:
     ed = editor
     open_editor(ed)

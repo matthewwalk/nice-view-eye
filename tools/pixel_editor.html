@@ -214,7 +214,8 @@
   #shrinkRange { flex: 1; }
   #shrinkScale { width: 64px; }
   #shrinkTW, #shrinkTH { width: 56px; }
-  #shrinkStage { background: #000; display: flex; justify-content: center; align-items: center; height: 360px; width: 460px; overflow: hidden; }
+  #shrinkStage { background: #000; display: flex; height: 360px; width: 460px; overflow: auto; }
+  #shrinkCanvas { margin: auto; flex-shrink: 0; }
   #shrinkStage { cursor: crosshair; touch-action: none; user-select: none; }
 </style>
 </head>
@@ -440,9 +441,14 @@
     <span class="row shrinkFrames"><input id="shrinkFrame" type="range" min="0" value="0"> <span id="shrinkFrameNo" class="note"></span></span>
     <label for="shrinkMs" class="shrinkMany">Frame ms</label>
     <input id="shrinkMs" class="shrinkMany" type="number" min="10" max="65530" value="100">
+    <label for="shrinkZoomIn">Zoom</label>
+    <span class="row"><button type="button" id="shrinkZoomOut" title="Zoom out (-)">-</button>
+      <button type="button" id="shrinkZoomIn" title="Zoom in (+)">+</button>
+      <button type="button" id="shrinkZoomAll" title="Show the whole image (0)">Show all</button>
+      <span id="shrinkZoomNo" class="note"></span></span>
     <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
     <p class="note wide">Drag to crop, also from outside the image. Shift keeps the shape of the target.
-      Drag in the crop to move it.
+      Drag in the crop to move it. Cmd+wheel zooms at the pointer.
       <button type="button" id="shrinkWhole">Whole image</button></p>
     <p id="shrinkSize" class="note wide"></p>
     <div class="buttons"><button value="ok" id="shrinkOk">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
@@ -2051,10 +2057,19 @@ function savedTarget() {
   return m ? { w: Number(m[1]), h: Number(m[2]) } : { w: SCREEN_W, h: SCREEN_H };
 }
 
-// The shrunk frame, with the part outside box dimmed and box outlined.
-function drawShrinkPreview(bits, w, h, box) {
-  const stage = $("shrinkStage"), c = $("shrinkCanvas");
+// The CSS px for each px of a w x h image that fits in the stage of the
+// Shrink and crop dialog: whole px when the image is smaller than the stage.
+function shrinkFitScale(w, h) {
+  const stage = $("shrinkStage");
   const z = Math.min(stage.clientWidth / w, stage.clientHeight / h);
+  return z >= 1 ? Math.floor(z) : z;
+}
+
+// The shrunk frame, with the part outside box dimmed and box outlined.
+// zoom is the CSS px for each px, or null to fit the image in the stage.
+function drawShrinkPreview(bits, w, h, box, zoom) {
+  const c = $("shrinkCanvas");
+  const z = zoom ?? shrinkFitScale(w, h);
   const k = Math.max(1, Math.floor(z));  // canvas px for each image px
   const css = z >= 1 ? k : z;            // CSS px for each image px
   c.width = w * k;
@@ -2103,7 +2118,7 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
   const g0 = gridOf(ss, found);
   // Keep the border of art that fits the target: it places the art in its box.
   $("shrinkTrim").checked = g0.w > t0.w || g0.h > t0.h;
-  let crop = { x0: 0, y0: 0, x1: 1, y1: 1 }, drag = null;
+  let crop = { x0: 0, y0: 0, x1: 1, y1: 1 }, drag = null, zoom = null;
   const params = () => ({
     s: roundSize(Math.min(16, Math.max(1, Number($("shrinkScale").value) || 1))),
     ink: Math.min(100, Math.max(0, Number($("shrinkInk").value) || 0)) / 100,
@@ -2114,7 +2129,9 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
     const g = gridOf(ss, s);
     const box = drag ? drag.box : keptBox(ss, g, ink, crop, trim);
     const fi = Number($("shrinkFrame").value);
-    drawShrinkPreview(shrinkFrame(src.frames[fi], src.w, src.h, g, ink), g.w, g.h, box);
+    drawShrinkPreview(shrinkFrame(src.frames[fi], src.w, src.h, g, ink), g.w, g.h, box, zoom);
+    const px = zoom ?? shrinkFitScale(g.w, g.h);
+    $("shrinkZoomNo").textContent = `${Math.round(px * 100) / 100} screen px for each px${zoom ? "" : " (all)"}`;
     $("shrinkFrameNo").textContent = `${fi + 1} of ${src.frames.length}`;
     const t = target(), big = box.w > t.w || box.h > t.h;
     const count = src.frames.length > 1 ? ` (${src.frames.length} frames)` : "";
@@ -2204,8 +2221,54 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
     if (b.w > 1 && b.h > 1) crop = { x0: b.x / g.w, y0: b.y / g.h, x1: (b.x + b.w) / g.w, y1: (b.y + b.h) / g.h };
     show();
   };
+  // Zoom keeps the px under the pointer (or the center of the stage) in
+  // place. Zoom out stops when the whole image shows, and zoom in stops
+  // before the canvas is larger than browsers draw.
+  const setZoom = (z, anchor) => {
+    const sr = stage.getBoundingClientRect();
+    const a = anchor ?? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 };
+    const r = c.getBoundingClientRect();
+    const fx = (a.x - r.left) / r.width, fy = (a.y - r.top) / r.height;
+    zoom = z;
+    show();
+    const r2 = c.getBoundingClientRect();
+    stage.scrollLeft += r2.left + fx * r2.width - a.x;
+    stage.scrollTop += r2.top + fy * r2.height - a.y;
+  };
+  const zoomStep = (dir, anchor) => {
+    const g = gridOf(ss, params().s), all = shrinkFitScale(g.w, g.h), cur = zoom ?? all;
+    if (dir < 0) {
+      const next = ZOOMS.findLast((z) => z < cur);
+      setZoom(next && next > all ? next : null, anchor);
+    } else {
+      const next = ZOOMS.find((z) => z > cur && z * Math.max(g.w, g.h) <= 8192);
+      if (next) setZoom(next, anchor);
+    }
+  };
+  $("shrinkZoomIn").onclick = () => zoomStep(1);
+  $("shrinkZoomOut").onclick = () => zoomStep(-1);
+  $("shrinkZoomAll").onclick = () => setZoom(null);
+  let wheelSum = 0;
+  stage.onwheel = (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    if (Math.abs(wheelSum) < 40) return;
+    zoomStep(wheelSum < 0 ? 1 : -1, { x: e.clientX, y: e.clientY });
+    wheelSum = 0;
+  };
+  // +, - and 0 zoom, except in a field where they are part of a number.
+  dialog.onkeydown = (e) => {
+    if (e.target.matches?.("input[type=number], input[type=text]") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "+" || e.key === "=") zoomStep(1);
+    else if (e.key === "-") zoomStep(-1);
+    else if (e.key === "0") setZoom(null);
+    else return;
+    e.preventDefault();
+  };
   dialog.returnValue = "";
   dialog.showModal();
+  stage.scrollLeft = stage.scrollTop = 0;
   show();
   await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
   if (dialog.returnValue !== "ok") return null;

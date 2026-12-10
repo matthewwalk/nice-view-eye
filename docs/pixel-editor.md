@@ -179,6 +179,10 @@ and crop** in Pixels. The preview shows the result as the display shows it:
   Fit. Drag in the crop to move it: it stays in the image and keeps its
   size. The crop stays on the same part when you change the shrink.
   **Whole image** removes it.
+- **Zoom:** - and + (or Cmd+wheel and pinch at the pointer, or the - and
+  + keys) make the preview smaller or larger, and the stage scrolls.
+  **Show all** (or 0) shows the whole image again. The zoom stays when
+  you change the shrink, so each pixel keeps its size on the screen.
 - **Frame:** shows another frame, so that you can crop for all frames.
 - **Frame ms:** the duration of each frame, when you import several PNGs.
   A GIF keeps its own durations.
