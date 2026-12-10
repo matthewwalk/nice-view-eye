@@ -48,7 +48,7 @@ const struct box layout[LAYOUT_COUNT] = {
     {.kind = BOX_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
     {.kind = BOX_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &font_alkhemikal, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
     {.kind = BOX_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
-    {.kind = BOX_ART, .x = 0, .y = 41, .w = 68, .h = 78, .art = &art_skull_cropped},
+    {.kind = BOX_ART, .x = 0, .y = 58, .w = 68, .h = 78, .art = &art_skull_cropped},
 };
 
 #endif

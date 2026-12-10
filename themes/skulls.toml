@@ -50,5 +50,5 @@ peripheral = [
   { widget = "output", x = 43, y = 0, w = 24, h = 15 },
   { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
   { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
-  { widget = "art", file = "skull_cropped.gif", x = 0, y = 41, w = 68, h = 78 },
+  { widget = "art", file = "skull_cropped.gif", x = 0, y = 58, w = 68, h = 78 },
 ]
