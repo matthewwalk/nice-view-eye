@@ -157,7 +157,7 @@ def test_new_widget_shows_its_preview(ed: Editor) -> None:
       }
       return [b.w, b.h, lit, diff];
     }""")
-    assert (w, h) == (43, 32), f"profiles_skulls gets its smallest box: {w} x {h}"
+    assert (w, h) == (60, 38), f"profiles_skulls gets its smallest box: {w} x {h}"
     assert lit > 100, f"docs/widgets.png has the skulls: {lit} lit px"
     assert diff == 0, f"the box shows its part of docs/widgets.png, not a hatch: {diff} px differ"
 

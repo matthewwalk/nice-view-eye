@@ -19,19 +19,14 @@ wpm_grid = "icons/wpm_grid.png"
 # width of the profiles box in layout.toml.
 profile_icon_active = "icons/eye_open.png"
 profile_icon_inactive = "icons/eye_closed.png"
-# The profiles_skulls widget: a skull for each profile in two rows, the
-# number of each profile below it, and the indicator below the number of
-# the active profile. The active skull has the crossed bones. It is
-# centered on the inactive skull, on the same bottom line, so the bones can
-# go above and to the sides.
-skull_icon_active = "icons/skull_enabled.png"
+# The profiles_skulls widget: a skull for each profile in two rows, and the
+# indicator above the skull of the active profile. The active skull has the
+# crossed bones. It is centered on the inactive skull, on the same bottom
+# line, so the bones can go above and to the sides. Use even widths: the
+# screen is 68 px wide, so only a group of even width is in the center.
+skull_icon_active = "icons/skull_active.png"
 skull_icon_inactive = "icons/skull.png"
-profile_number_1 = "icons/num_1.png"
-profile_number_2 = "icons/num_2.png"
-profile_number_3 = "icons/num_3.png"
-profile_number_4 = "icons/num_4.png"
-profile_number_5 = "icons/num_5.png"
-profile_indicator = "icons/indicator.png"
+profile_indicator = "icons/caret.png"
 
 [art]
 # Images for the image boxes of layout.toml, drawn in portrait, of any size:

@@ -16,11 +16,6 @@ LV_IMG_DECLARE(profile_icon_active);
 LV_IMG_DECLARE(profile_icon_inactive);
 LV_IMG_DECLARE(skull_icon_active);
 LV_IMG_DECLARE(skull_icon_inactive);
-LV_IMG_DECLARE(profile_number_1);
-LV_IMG_DECLARE(profile_number_2);
-LV_IMG_DECLARE(profile_number_3);
-LV_IMG_DECLARE(profile_number_4);
-LV_IMG_DECLARE(profile_number_5);
 LV_IMG_DECLARE(profile_indicator);
 
 /* The frames of an art role, rotated for the landscape panel. A still image

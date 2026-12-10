@@ -95,10 +95,11 @@ paths:
   the `SKULL_*_GAP` constants are in both `widgets/profile_skulls.c` and
   `gen_assets.py`. Change each pair together.
 - The `profiles_skulls` widget places its icons from their sizes: a column for
-  each profile, `skull_icon_inactive` width + 1 px apart, profiles 1, 3
-  and 5 in the bottom row. `skull_places` in the generator places them
-  as the C does. `check_skull_icons` stops the generator if two skulls
-  in one row or two numbers overlap.
+  each profile, `skull_icon_inactive` width - 1 px apart, profiles 1, 3
+  and 5 in the top row, and `profile_indicator` above the active skull.
+  `skull_places` in the generator places them as the C does.
+  `check_skull_icons` stops the generator if two icons overlap for any
+  active profile, because an icon also draws its unlit px.
 - The `output_icon_*` icons are the full badge (24 x 15 px, the lit plate
   included). The widget centers them in its box.
 - An `[art]` role can be a PNG (one frame) or an animated GIF, of any size.

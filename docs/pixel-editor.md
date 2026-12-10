@@ -329,7 +329,7 @@ the old size back.
 | Peripheral art | any size: its box in the layout takes the size of the art, 68 x 126 px now |
 | Output icons (the signal badge) | at most the size of the `output` box, 24 x 15 px now |
 | Bluetooth profile icons | both the same size, and five of them with 3 px between them fit in the `profiles` box |
-| Skull icons, numbers and indicator | any size: the active skull is at most 2 x (inactive skull width + 1) px wide, and a number at most inactive skull width + 1 px. The `profiles_skulls` box must hold the group (43 x 32 px now) |
+| Skull icons and indicator | any size, at even widths so the group is in the center of the screen. No two icons can overlap (the generator stops), and the `profiles_skulls` box must hold the group (60 x 38 px now) |
 
 The file name sets the format:
 
