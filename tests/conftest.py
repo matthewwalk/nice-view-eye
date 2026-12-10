@@ -1,9 +1,11 @@
 """Fixtures for the tests of tools/pixel_editor.html and tools/gen_assets.py.
 
 The browser tests serve a site on 127.0.0.1 (read-only) and run the editor
-in Google Chrome, headless. The site has tools/ of the worktree, and assets/
-and docs/ of the last commit, so that art that is not committed yet does
-not change the checks. Each test gets a new browser context, so
+in Google Chrome, headless. The site has tools/ of the worktree, and the
+files that the editor reads (docs/, themes/, fonts/, art/ and the widget
+folders)
+as the last commit has them, so that art that is not committed yet does not
+change the checks. Each test gets a new browser context, so
 localStorage (where the editor keeps the Shrink target) starts empty.
 """
 
@@ -23,6 +25,8 @@ from PIL import Image
 from playwright.sync_api import Browser, Dialog, Download, Error, Page, sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
+WIDGETS = "boards/shields/nice_view_eye/widgets"
+ART_DIR = "art"
 EDITOR_PATH = "/tools/pixel_editor.html"
 SCREEN_W, SCREEN_H = 68, 160
 
@@ -40,9 +44,9 @@ def extract_head(dest: Path, *paths: str) -> None:
 
 @pytest.fixture(scope="session")
 def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The served folder: tools/ of the worktree, assets/ and docs/ of HEAD."""
+    """The served folder: tools/ of the worktree, the rest of HEAD."""
     root = tmp_path_factory.mktemp("site")
-    extract_head(root, "assets", "docs")
+    extract_head(root, "docs", "themes", "fonts", "art", WIDGETS)
     (root / "tools").symlink_to(REPO / "tools", target_is_directory=True)
     return root
 
@@ -81,7 +85,7 @@ class Editor:
 
     page: Page
     url: str
-    site: Path  # the served folder: read assets/ and docs/ here, not in the worktree
+    site: Path  # the served folder: read the repo files here, not in the worktree
     errors: list[str] = field(default_factory=list)
     dialogs: list[str] = field(default_factory=list)
     accept_confirm: bool = True
@@ -102,7 +106,7 @@ class Editor:
         return self.page.evaluate(expression, arg)
 
     def start(self, call: str) -> None:
-        """Start an async editor call (for example `newAsset()`) and do not wait for it."""
+        """Start an async editor call (for example `newArt()`) and do not wait for it."""
         self.page.evaluate(f"() => {{ window.__running = (async () => {call})(); }}")
 
     def finish(self) -> Any:
@@ -173,8 +177,8 @@ class SampleArt:
 
 
 def _eye_bits(site: Path) -> Image.Image:
-    """Frame 0 of assets/art/eye.gif, 1 bit, lit = 1."""
-    with Image.open(site / "assets/art/eye.gif") as eye:
+    """Frame 0 of the eye art, 1 bit, lit = 1."""
+    with Image.open(site / ART_DIR / "eye.gif") as eye:
         eye.seek(0)
         rgba = eye.convert("RGBA")
     out = Image.new("1", rgba.size, 0)

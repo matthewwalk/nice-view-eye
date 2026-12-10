@@ -4,11 +4,11 @@
 
 `tools/pixel_editor.html` is the editor for the screen. It has two views:
 
-- **Layout** (the start view) places the boxes of `assets/layout.toml`:
-  what shows where on the display. Add, delete, move and resize the boxes,
-  and open the art of a box.
-- **Pixels** draws a 1-bit image with animation frames: the art and the
-  icons in `assets/`.
+- **Layout** (the start view) places the boxes of a theme
+  (`themes/<theme>.toml`): what shows where on the display. Add, delete,
+  move and resize the boxes, and open the icons or the art of a box.
+- **Pixels** draws a 1-bit image with animation frames: the art, the icons
+  of the widgets and the font sheets.
 
 It is one HTML file and it has no dependencies.
 
@@ -30,7 +30,7 @@ Use one of these:
   ```
 
 All three are the same editor. With `make editor`, Layout opens the layout
-of the repo at once. Otherwise, click **Open repo** and select the
+of the default theme at once. Otherwise, click **Open repo** and select the
 `nice-view-eye` folder, or click **Edit an image** to draw without a repo.
 
 In Chrome and Edge, Save writes back to the file that you opened. Other
@@ -42,7 +42,7 @@ browsers download the file.
   its key. A menu shows only the items of the current view.
 - **Layout | Pixels** selects the view. L also changes the view.
 - **Tool groups**: the buttons that you use most, in labeled groups. Layout
-  has **Half** and **Box**. Pixels has **Draw**, **Frame** and **Zoom**.
+  has **Theme**, **Half** and **Box**. Pixels has **Draw**, **Frame** and **Zoom**.
 - **Status** (top right): the pixel under the pointer, the selected box or
   frame, and the file.
 - **Side panel** (right): the details of the view, and **Keys**, a short
@@ -50,29 +50,31 @@ browsers download the file.
 
 ## Layout
 
-1. Run `make editor`. Layout opens the layout of the repo. To save in place
-   in Chrome or Edge, use **File > Open repo** (Cmd+O) and select the
-   `nice-view-eye` folder. In other browsers, Open repo reads the folder,
-   and Save downloads `layout.toml`.
-2. Click **Central** (C) or **Peripheral** (P).
+1. Run `make editor`. Layout opens the layout of the default theme. To
+   save in place in Chrome or Edge, use **File > Open repo** (Cmd+O) and
+   select the `nice-view-eye` folder. In other browsers, Open repo reads
+   the folder, and Save downloads the theme file (`<theme>.toml`).
+2. Select the theme in **Theme**, then click **Central** (C) or
+   **Peripheral** (P). If the layout has changes that you did not save, the
+   editor asks before it opens another theme.
 3. Click a box, or its row in **Boxes**. **Selected box** shows its kind,
    its name, and `x y w h`.
 4. Change the boxes:
    - **Move:** drag the box, or use the arrow keys.
    - **Resize:** drag an edge or a corner, or use Alt with the arrow keys,
-     or type `w` and `h`. An image box keeps the size of its art.
-   - **Add:** click **Add** (A). Select the kind and the widget, the art, or
-     the text and its font. The new box goes to the first free place. A
-     widget gets its smallest size, an image the size of its art, and a text
-     the size of the text.
+     or type `w` and `h`. An art box keeps the size of its art.
+   - **Add:** click **Add** (A). Select the kind and the widget (for the
+     `art` widget, also its **File**), or the text and its font. The new box
+     goes to the first free place. A widget gets its smallest size, an art
+     box the size of its file, and a text the size of the text.
    - **Delete:** click **Delete** (Delete).
-   - **Change what it shows:** select another widget or art in the panel, or
-     type another text. A text box also has a **font** (a folder of
-     `assets/fonts/`) and `align`. The font `default` is the LVGL default
+   - **Change what it shows:** select another widget or art **file** in the
+     panel, or type another text. A text box also has a **font** (a folder of
+     `fonts/`) and `align`. The font `default` is the LVGL default
      font of the firmware (see [The default font](#the-default-font)).
 5. Click **File > Save layout** (Cmd+S).
-6. Run `make assets`. Then look at `docs/central.png` and
-   `docs/peripheral.png`, and build the firmware.
+6. Run `make assets`. Then look at `central.png` and `peripheral.png` in
+   `docs/themes/<theme>/`, and build the firmware.
 
 | Control | Key | What it does |
 | --- | --- | --- |
@@ -86,13 +88,13 @@ browsers download the file.
 | Grid | G | Shows the pixel grid and the center lines, to align the boxes. Off when the editor opens. |
 | Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
 
-A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
-looks as on the display. These previews come from the layout at the last
-`make assets`. A text box and an image box always show their font and art,
+A box shows its part of `central.png` or `peripheral.png` of the theme
+(in `docs/themes/<theme>/`), so it looks as on the display. These previews come from the layout at the last
+`make assets`. A text box and an art box always show their font and art,
 so a changed text shows at once. A widget box at the size of a box in the
 last `make assets` shows that preview, also after you delete it and add it
 again. A widget box at the size that **Add** gives it shows its part of
-`docs/widgets.png`, so a widget that the layout does not use yet also
+`widgets.png`, so a widget that the layout does not use yet also
 shows when you add it. A widget box at a new size has a hatch until you
 save and run `make assets`, because only the C of the widget can draw it
 at that size.
@@ -112,42 +114,43 @@ each box on one line: the editor reads the file one line at a time.
 **Assets of the box** in the side panel lists the asset files of the
 selected box:
 
-- an image box: its art, for example `peripheral_art` (`art/eye.gif`)
-- a widget: each asset that its C file names, for example the four output
-  badges. The widgets in one file (`wpm` and `wpm_chart`) share the list.
-- a text box: the sheet of its font, for example `fonts/alkhemikal`
+- an art box: its file, for example `art/eye.gif`
+  (`art/eye.gif`)
+- a widget: the icons of its widget folder, for example the four output
+  badges. The widgets of one folder (`wpm` and `wpm_chart`) share the list.
+- a text box: the sheet of its font, for example
+  `fonts/alkhemikal/sheet.png`
 
-With no box selected, **Assets** lists all icons and art of
-`assets/assets.toml`. Each row shows the role, the size of its file, an
-**Edit** button and the file:
+With no box selected, **Assets** lists all art files, then the icons of
+all widgets. All themes share them. Each row shows the widget folder and
+the file, the size of the file, an **Edit** button and the path:
 
 - **Edit** opens the file in Pixels. A double-click on a box, or Enter,
-  opens its first file. The side panel of Pixels shows the asset, and
+  opens its first file. The side panel of Pixels shows the file, and
   **Back to layout** goes back. With **Open repo** in Chrome or Edge, Save
-  writes back to the asset file.
-- **The role name** of an art role, or of an icon that no widget uses, is a
-  field: type a new name and press Enter. The image boxes of the role take
-  the new name. A role that a widget names in C keeps its name.
-- **The file** shows the path of the file. **Choose...** gives the role
-  another PNG or GIF, from any folder. A file in `assets/` keeps its path.
-  Files from outside the repo go through the [Shrink and crop](#shrink-and-crop) dialog, and
-  the result shows **new**: Save layout writes it into `assets/art/` or
-  `assets/icons/` (with no repo folder, it downloads the file). The image
-  boxes of an art role take the size of the new file.
-- **Remove** removes a role that no widget names from `assets/assets.toml`.
-  Its image boxes become red. Undo puts the role back.
-- **New asset** (Edit menu, or the button at the end of the list) adds an
-  art or icon role:
+  writes back to the file.
+- **Choose...** (an art box only) shows another PNG or GIF in the box, from
+  any folder. A file in `art/` is used where it is. Files
+  from other folders go through the [Shrink and crop](#shrink-and-crop)
+  dialog, and the result shows **new**: Save layout writes it into
+  `art/` (with no repo folder, it downloads the file). The
+  box takes the size of the new file.
+- **New art** (Edit menu, or the button at the end of the list) adds an art
+  file. Its **Name** is part of a C name: a-z, 0-9 and `_`, from a letter.
+  Two art files cannot have one name.
   - **From a file:** click **Choose...** and select a PNG or GIF from any
     folder, for example an animated GIF in your Downloads folder, or
     several PNGs that are the frames of one animation (`f1.png`,
-    `f2.png`, ...). The role name comes from the file name, without the
-    frame number. Then the [Shrink and crop](#shrink-and-crop) dialog opens.
-  - **Blank:** a blank image of the size that you give opens in Pixels. If
-    `assets/art/<role>.png` (or `icons/`) exists, the role uses it.
+    `f2.png`, ...). The name comes from the file name, without the frame
+    number. Then the [Shrink and crop](#shrink-and-crop) dialog opens.
+  - **Blank:** a blank image of the size that you give opens in Pixels.
 
-  **Edit** opens a new file before you save the layout. Then add an image
-  box for new art with **Add**.
+  **Edit** opens a new file before you save the layout. Then add an art
+  box for it with **Add**.
+
+To change the icons of a widget, edit them in Pixels. A theme that needs
+other icons uses another widget: a new widget folder with its C file and
+its icons (see the README).
 
 ### Shrink and crop
 
@@ -191,27 +194,29 @@ A pixel of any color is lit when the brightest of its red, green and blue
 is 128 or more, so red art shows. Several files become one GIF, in the
 order of their names (`f2` before `f10`). They must have the same size.
 If the result is larger than the target, the dialog shows its size in red.
-An image box for art that is larger than the display is red.
+An art box for art that is larger than the display is red.
 
 An image that you open with **File > Open image** and change in the dialog
 has no file: **Save image** asks where to save it, so the original file
 stays as it is.
 
-An image box is the size of its art. A new **w** or **h** in the panel
+An art box is the size of its art. A new **w** or **h** in the panel
 opens the art in Pixels at the new canvas size. Save it there, and the box
 takes the size.
 
-**Save layout** writes `assets/layout.toml`, `assets/assets.toml` if a role
-changed, and each new file. Each file gets new lines only for what changed, and
-your comments stay. The editor reads `assets/assets.toml` when it opens the
-repo, so a role that you add there shows with no `make assets`.
+**Save layout** writes the theme file and each new art file. The theme
+file gets new lines only for the changed boxes, and your comments stay. The
+new files go into `art/`, which all themes share.
+
+To add a theme, copy a file of `themes/` to a new file and run
+`make assets`. Then the new theme is in **Theme**.
 
 A font sheet opens with its glyph grid: the lines of the cells, the
 baseline of each cell in red, and the character of each cell at its top
 left. The status bar shows the character under the pointer. Draw each glyph
 from the left edge of its cell. G hides the grid.
 
-After you save the art of an image box, Layout shows the new art at once. If
+After you save the art of an art box, Layout shows the new art at once. If
 the art has a new size, its boxes take that size, and you must save the
 layout. After you save a font sheet, the text boxes show the new glyphs at
 once. The previews of the widgets change after `make assets`.
@@ -220,14 +225,14 @@ once. The previews of the widgets change after `make assets`.
 
 The font `default` is the LVGL default font of the firmware, unscii 8. A
 text box with this font uses `LV_FONT_DEFAULT`, so it adds no font data to
-the firmware. The sheet in `assets/fonts/default/` is only for the previews
+the firmware. The sheet in `fonts/default/` is only for the previews
 and the editor: do not change it. The firmware build stops if the default
 font of the firmware is not unscii 8: then add
 `CONFIG_LV_FONT_DEFAULT_UNSCII_8=y` to the `.conf` of your keyboard.
 
-`make assets` writes the widgets, their asset roles and the fonts to
-`docs/editor.json`. Run it after you add a widget or a font, so that the
-editor knows about it.
+`make assets` writes the widgets with their icons, the art files and the
+fonts to the `editor.json` of each theme. Run it after you add a widget, an
+icon, an art file or a font, so that the editor knows about it.
 
 ## Pixels
 
@@ -245,20 +250,21 @@ editor knows about it.
 
 1. Run `make editor`. In Chrome or Edge, use **File > Open repo** (Cmd+O)
    and select the `nice-view-eye` folder, so that Save writes back.
-2. Click **Peripheral** (P) and double-click the eye. Pixels opens
-   `assets/art/eye.gif` at its size, 68 x 126 px.
+2. Select the `eye` theme, click **Peripheral** (P) and double-click the
+   eye. Pixels opens `art/eye.gif` at its size, 68 x 126 px.
 3. Select a frame and draw on it. See [Draw](#draw).
 4. Set the duration of each frame in the **ms** field.
    See [Frames and timing](#frames-and-timing).
 5. Click **Play** (Space) to see the animation in the preview.
 6. Click **File > Save image** (Cmd+S). Other browsers download the file.
-   Then you must move it to `assets/art/` yourself.
-7. Run `make assets`. Then look at `docs/peripheral.png` and build the
-   firmware.
+   Then you must move it to `art/`
+   yourself.
+7. Run `make assets`. Then look at `docs/themes/eye/peripheral.png` and
+   build the firmware.
 
-To use a new file name, use **File > Save image as** (Shift+Cmd+S). Then
-click **Choose...** in the row of `peripheral_art` in Layout, select the
-file, and save the layout.
+To use a new file name, use **File > Save image as** (Shift+Cmd+S) into
+`art/`. Then select the eye box in Layout, click
+**Choose...**, select the file, and save the layout.
 
 ### Draw
 
@@ -340,6 +346,7 @@ The file name sets the format:
   for the icons.
 
 An image with more than one frame saves only as a GIF. Save as offers a
-`.gif` name, and a download gets a `.gif` name. Save of an asset with a PNG
-file asks to save `<name>.gif` and to point the role at it. Then save the
-layout.
+`.gif` name, and a download gets a `.gif` name. Save of an art PNG with
+more frames asks to save a GIF with a name of its own (`<name>_2.gif`, so
+that the C names stay different) and to show it in the boxes of the PNG.
+Then save the layout. An icon is one PNG frame.

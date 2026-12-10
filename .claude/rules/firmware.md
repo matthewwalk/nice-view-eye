@@ -11,7 +11,7 @@ paths:
 - Use the LVGL 9 API at the revision that ZMK pins. Read the definition before
   you call a function. LVGL 8 names, for example `lv_canvas_draw_rect` and
   the `LV_IMG_CF_*` color formats, do not compile in LVGL 9.
-- Draw on a canvas only through the helpers in `widgets/util.c`
+- Draw on a canvas only through the helpers in `src/util.c`
   (`canvas_draw_rect`, `canvas_draw_text`, `canvas_draw_line`,
   `canvas_draw_img`). Each helper opens and closes a canvas layer.
 - Use `LVGL_BACKGROUND` and `LVGL_FOREGROUND` for colors. They follow
@@ -20,12 +20,14 @@ paths:
 ## Widgets and boxes
 
 - A widget is a draw function with the signature of `struct widget` in
-  `widgets/widget.h`, and a `WIDGET_DEFINE(name, draw, redraw_on, period_ms)`
-  at the start of a line (the generator finds the names there).
+  `src/widget.h`, and a `WIDGET_DEFINE(name, draw, redraw_on, period_ms)`
+  at the start of a line (the generator finds the names there). Its C file
+  is in its widget folder, `widgets/<folder>/<folder>.c`, and its icons are
+  PNG files in `widgets/<folder>/assets/`.
 - A widget draws in portrait from (0, 0), the top left of its box, and stays
-  inside `w` x `h`. It must not know where its box is: `assets/layout.toml`
-  gives the position, and the box can move. Scale or center the drawing in
-  `w` and `h`, as `wpm.c` and `profile.c` do.
+  inside `w` x `h`. It must not know where its box is: the layout of the
+  theme gives the position, and the box can move. Scale or center the drawing in
+  `w` and `h`, as `wpm.c` and `profiles.c` do.
 - A widget draws only its state and its icons. Do not draw a fixed shape (a
   plate, a frame) in C: put it in the icon, so the icon file shows all of
   the pixels.
@@ -44,8 +46,8 @@ paths:
 - The listener keeps only the newest state until the display work queue runs.
   If a state is short-lived (a key press that a release follows), keep it in a
   `static` in `*_get_state`, as `key_status_get_state` does.
-- New state: add a field to `struct status_state` (`widgets/util.h`), a
-  `STATE_*` part to `widgets/widget.h`, and a listener in `screen.c`.
+- New state: add a field to `struct status_state` (`src/util.h`), a
+  `STATE_*` part to `src/widget.h`, and a listener in `src/screen.c`.
 
 ## Halves
 
@@ -61,7 +63,12 @@ paths:
 
 - Format with `.clang-format`. Do not format the files in `generated/`
   (`tools/gen_assets.py` output).
-- Use assets only by their role names from `generated/assets.h` (see
-  `assets/assets.toml`). Do not declare an image or a font in a widget.
-- One file for each widget (or for a small group, as `wpm.c`), with its
-  draw functions `static` and its `WIDGET_DEFINE` at the end.
+- Use the icons of a widget only by their C names from
+  `generated/assets.h`: `<folder>_<file name>`, for example
+  `profiles_active` for `widgets/profiles/assets/active.png`. A widget uses
+  only the icons of its own folder. Use the font of the theme as
+  `screen_font` (a `const lv_font_t *`). Do not declare an image or a font
+  in a widget.
+- One widget folder for each widget (or for a small group, as `wpm/` with
+  `wpm` and `wpm_chart`), with its draw functions `static` and its
+  `WIDGET_DEFINE` at the end of its C file.

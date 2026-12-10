@@ -6,13 +6,14 @@ A ZMK custom status screen for the nice!view. It is based on
 [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
 Schmidt-Voigt.
 
-| Central | Peripheral |
-| --- | --- |
-| ![Central display](docs/central.png) | ![Peripheral display](docs/peripheral.png) |
+| Theme | Central | Peripheral |
+| --- | --- | --- |
+| `eye` (the default) | ![Central display, eye theme](docs/themes/eye/central.png) | ![Peripheral display, eye theme](docs/themes/eye/peripheral.png) |
+| `skulls` | ![Central display, skulls theme](docs/themes/skulls/central.png) | ![Peripheral display, skulls theme](docs/themes/skulls/peripheral.png) |
 
 ## Displays
 
-The central half (usually the left) shows:
+With the default theme (`eye`), the central half (usually the left) shows:
 
 - Signal (USB or Bluetooth) and battery level.
 - The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `enter`, `vol+`, `g+c` (GUI and C).
@@ -20,7 +21,8 @@ The central half (usually the left) shows:
 - The Bluetooth profiles as eyes. The active profile has an open eye.
 - The name of the highest active layer.
 
-The peripheral half shows signal, battery level and an eye.
+The peripheral half shows signal, battery level and an eye. The `skulls`
+theme shows the Bluetooth profiles as skulls. See [Themes](#themes).
 
 ### Key name prefixes
 
@@ -80,27 +82,56 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
+| `CONFIG_NICE_VIEW_EYE_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"eye"` |
 | `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
 | `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
-| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the images of the layout that are animated GIFs. Set to `n` to show only their first frame. | y |
+| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 The shield sets `CONFIG_ZMK_DISPLAY_BLANK_ON_IDLE=n`, so the screen stays on.
 Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
 
+## Themes
+
+A theme is a complete look of the screen: a file `themes/<theme>.toml`
+with the font of the widgets and the boxes of each half. The firmware has
+the generated C of each theme, and `CONFIG_NICE_VIEW_EYE_THEME` selects one.
+Set it in your `.conf`:
+
+```conf
+CONFIG_NICE_VIEW_EYE_THEME="skulls"
+```
+
+| Theme | Shows |
+| --- | --- |
+| `eye` | The default. The Bluetooth profiles as eyes, and an eye that blinks on the peripheral half. |
+| `skulls` | The Bluetooth profiles as skulls in two rows, with no WPM number on the central half, and a skull and a candle on the peripheral half. |
+
+The build stops with the list of the themes if the option names no theme.
+Both halves of a keyboard use the same `.conf`, so they show the same
+theme.
+
+To add a theme, copy a file of `themes/` to a new file (use a-z, 0-9 and
+`_` in its name), change it, and run `make assets`. The script writes the C
+to `boards/shields/nice_view_eye/generated/` and the previews to
+`docs/themes/<theme>/`. Commit all of them, and open a pull request to add
+the theme to this repo.
+
 ## Customize the screen
 
-The layout, the art and the generated C are in this repo, and your
+The themes, the art and the generated C are in this repo, and your
 zmk-config cannot change them. To customize the screen, fork this repo,
-make your changes in the fork, run `make assets`, and commit the result.
-Then set the `nice-view-eye` project in your `config/west.yml` to your
-fork (`remote` and `revision`).
+add or change a theme in the fork, run `make assets`, and commit the
+result. Then set the `nice-view-eye` project in your `config/west.yml` to
+your fork (`remote` and `revision`), and set `CONFIG_NICE_VIEW_EYE_THEME`.
 
-`assets/layout.toml` gives what shows where on each half. Each line is one
-box on the screen, in portrait px (68 px wide and 160 px tall, as the
-previews show):
+A theme file gives the font of the widgets and what shows where on each
+half. Each line in `central` and `peripheral` is one box on the screen, in
+portrait px (68 px wide and 160 px tall, as the previews show):
 
 ```toml
+font = "alkhemikal"
+
 central = [
   { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
   { widget = "output", x = 43, y = 0, w = 24, h = 15 },
@@ -109,17 +140,19 @@ central = [
 ]
 peripheral = [
   # ...
-  { image = "peripheral_art", x = 0, y = 34, w = 68, h = 126 },
+  { widget = "art", file = "eye.gif", x = 0, y = 34, w = 68, h = 126 },
 ]
 ```
 
 A box shows one of these:
 
-- **widget**: live state, drawn by C code in `boards/shields/nice_view_eye/widgets/`.
-- **image**: an art role of `assets/assets.toml`. A PNG is a still image, and
-  an animated GIF plays. `w` and `h` are the size of the image.
+- **widget**: live state, drawn by C code in a folder of
+  `boards/shields/nice_view_eye/widgets/`.
+- **art**: the `art` widget shows the image that `file` names, a file of
+  `art/` at the top of the repo. A PNG is a still
+  image, and an animated GIF plays. `w` and `h` are the size of the image.
 - **text**: a fixed label. Add `font = "<folder>"` to use a font folder of
-  `assets/fonts/` (the default is the screen font), and `align = "center"`
+  `fonts/` (the default is the font of the theme), and `align = "center"`
   or `align = "right"` to align it in the box.
 
 | Widget | Shows | Halves |
@@ -132,23 +165,25 @@ A box shows one of these:
 | `profiles` | The 5 Bluetooth profiles, and which one is active. | central |
 | `profiles_skulls` | The 5 Bluetooth profiles as skulls in two rows. The active profile has crossed bones and the indicator above it. | central |
 | `layer` | The name of the highest active layer. | central |
+| `art` | A PNG, or an animated GIF that plays. | both |
 
 The peripheral half gets only its battery and its link to the central. A
 central widget on the peripheral shows no data.
 
-To move, add or remove something, change `assets/layout.toml` and run
-`make assets`. The script stops with a message if a box is off the screen,
-if two boxes overlap, or if a widget's icons do not fit in its box. Then look
-at the previews in `docs/` and build the firmware. To add, move, resize or
+To move, add or remove something, change the theme file and run
+`make assets`. The script stops with a message if a box is off the
+screen, if two boxes overlap, or if a widget's icons do not fit in its box.
+Then look at the previews in `docs/themes/<theme>/` and build the firmware. To add, move, resize or
 delete the boxes with the mouse, use the Layout view of the
 [pixel editor](#pixel-editor).
 
 ### Add a widget
 
-A widget is a draw function in a new file in
-`boards/shields/nice_view_eye/widgets/`. It draws from the top left of its
-box and stays inside `w` x `h`. `WIDGET_DEFINE` gives it a name for the
-layout and the parts of the state that make it draw again:
+A widget is a draw function in a new folder of
+`boards/shields/nice_view_eye/widgets/`, in a C file with the name of the
+folder (`charge_bar/charge_bar.c`). It draws from the top left of its box
+and stays inside `w` x `h`. `WIDGET_DEFINE` gives it a name for the theme
+and the parts of the state that make it draw again:
 
 ```c
 #include "widget.h"
@@ -163,13 +198,18 @@ static void draw_charge_bar(lv_obj_t *canvas, int32_t w, int32_t h,
 WIDGET_DEFINE(charge_bar, draw_charge_bar, STATE_BATTERY, 0);
 ```
 
-Then put `{ widget = "charge_bar", x = 0, y = 36, w = 68, h = 4 }` in the
-layout. The last argument of `WIDGET_DEFINE` is a period in ms: if it is
+Then put `{ widget = "charge_bar", x = 0, y = 36, w = 68, h = 4 }` in a
+theme. The last argument of `WIDGET_DEFINE` is a period in ms: if it is
 more than 0, the widget also draws again at that interval, for an animation
-that the code makes. `widgets/widget.h` lists the state parts, and
-`widgets/util.h` has the drawing helpers and `struct status_state`. A widget
-for other state needs a field in `struct status_state` and a listener in
-`widgets/screen.c` that sets it.
+that the code makes. `src/widget.h` lists the state parts, and `src/util.h`
+has the drawing helpers and `struct status_state`. A widget for other state
+needs a field in `struct status_state` and a listener in `src/screen.c`
+that sets it.
+
+The icons of a widget are 1-bit PNG files in the `assets/` folder of its
+folder. After `make assets`, the C code uses each one by the name of the
+folder and the file: `charge_bar/assets/plug.png` is `charge_bar_plug`, an
+`lv_img_dsc_t`. Use a-z, 0-9 and `_` in the file names.
 
 The previews show a widget that has no preview function as an outline of
 its box. To show sample data, add a function to `PREVIEWS` in
@@ -177,31 +217,26 @@ its box. To show sample data, add a function to `PREVIEWS` in
 
 ## Change the art, icons and font
 
-All images and the font are in `assets/`. `assets/assets.toml` gives the
-asset file of each role on the screen, for example:
+All themes share the images and the fonts:
 
-```toml
-[fonts]
-screen_font = "fonts/alkhemikal"
+- The art is in `art/`. An art
+  box of a theme names its file with `file`. Two art files must not have
+  the same name with other extensions (`eye.png` and `eye.gif`).
+- The icons of a widget are in the `assets/` folder of its widget folder,
+  for example `widgets/profiles/assets/active.png` and `inactive.png`. To
+  change an icon, change its file and run `make assets`. The C code does
+  not change. A theme that needs other icons uses another widget, for
+  example `profiles_skulls` in place of `profiles`.
+- The fonts are the folders of `fonts/`. A theme names the font of its
+  widgets with `font`.
 
-[icons]
-profile_icon_active = "icons/eye_open.png"     # the active profile
-profile_icon_inactive = "icons/eye_closed.png" # the other profiles
-
-[art]
-peripheral_art = "art/eye.gif"
-```
-
-To use another image or font, change the path in the manifest and run
-`make assets`. The C code uses only the role names, so it does not change.
-
-- The art (`[art]`) is 1-bit, drawn as it looks on the display: white is a
+- The art is 1-bit, drawn as it looks on the display: white is a
   lit pixel and black is the background. Art with colors also works: a
   pixel is lit when the brightest of its red, green and blue is 128 or more,
   so a red pixel is lit and a dark gray pixel is not. A PNG gives a still image. An
   animated GIF plays in a loop, and each frame stays for its duration in the
-  GIF. The preview shows the first frame. The layout gives its place, and its
-  box has the size of the image.
+  GIF. The preview shows the first frame. The theme gives its place, and
+  its box has the size of the image.
 - The two Bluetooth profile icons are 1-bit and must be the same size. Five
   of them with 3 px between them must fit in the width of the `profiles`
   box. The row stays centered in the box.
@@ -214,15 +249,15 @@ To use another image or font, change the path in the manifest and run
   group stays centered in the box. Draw the icons at even widths: the
   screen is 68 px wide, so only a group of even width is in the center.
 - The output icons are the full badge (24 x 15 px), and the widget centers
-  them in its box. The other icons (`assets/icons/`) are 1-bit PNGs of the
-  same kind.
+  them in its box. The other icons are 1-bit PNGs of the same kind.
 
 To draw them, use the [pixel editor](#pixel-editor).
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
-`boards/shields/nice_view_eye/generated/`. It also writes previews of
-both displays to `docs/`, drawn with the same glyphs and icons. Run it after
-you change a file in `assets/`:
+`boards/shields/nice_view_eye/generated/`, and the layout of each theme to
+`generated/<theme>/`. It also writes previews of both displays to
+`docs/themes/<theme>/`, drawn with the same glyphs and icons. Run it after
+you change a theme, a font, an icon or the art:
 
 ```sh
 make assets  # the same as: uv run --locked tools/gen_assets.py
@@ -240,8 +275,8 @@ The 1-bit pixel editor runs in your browser. Use one of these:
   and open it.
 - In a clone of this repo, run `make editor`.
 
-It opens on the Layout view: add, move, resize and delete the boxes of
-`assets/layout.toml`, and open the art of a box. Its Pixels view has a pen,
+It opens on the Layout view: select a theme, add, move, resize and delete
+the boxes of its layout, and open the icons or the art of a box. Its Pixels view has a pen,
 an eraser, a selection that you can move, undo, zoom, animation frames with
 onion skin, a duration for each frame, and a 1x preview that plays the
 animation. It opens and saves PNG and animated GIF files. In Chrome and
@@ -254,9 +289,9 @@ eye art, the shortcuts and the file formats.
 ### Fonts
 
 The screen font is Alkhemikal, a gothic pixel font, at its native 16 px
-size. The widgets use it (the `screen_font` role in `assets/assets.toml`),
-and so does each text box with no `font`. A font is a folder in
-`assets/fonts/` with a glyph sheet (`sheet.png`) and a `font.toml`. To use
+size. The widgets of both themes use it (`font = "alkhemikal"` in the
+theme file), and so does each text box with no `font`. A font is a folder
+in `fonts/` with a glyph sheet (`sheet.png`) and a `font.toml`. To use
 another font for a text box, add its folder and give the text box
 `font = "<folder>"`. The firmware gets only the fonts that it uses. `font.toml` gives the cell size, the baseline, the line metrics,
 the space width, the credit, and `chars`: the characters of the cells in
@@ -287,6 +322,6 @@ baseline and the character of each cell.
   widgets.
 - [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
-  `assets/fonts/alkhemikal/sheet.png` come from it.
+  `fonts/alkhemikal/sheet.png` come from it.
 - [unscii](http://viznut.fi/unscii/) 8 font by Viznut, public domain. The
-  glyphs in `assets/fonts/default/sheet.png` come from the copy in LVGL.
+  glyphs in `fonts/default/sheet.png` come from the copy in LVGL.

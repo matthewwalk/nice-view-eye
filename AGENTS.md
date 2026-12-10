@@ -11,14 +11,19 @@ LCD, 160 x 68 px, 1 bit per pixel). It is a fork of
 [nice-view-gem](https://github.com/M165437/nice-view-gem) and keeps most of
 its layout and widgets.
 
-The screen is a framework: `assets/layout.toml` places widgets, images and
-text labels in boxes, and a user changes the screen with no C change, or with
-one new widget file. The default layout:
+The screen is a framework: a theme (a file `themes/<theme>.toml`) gives
+the font of the widgets and a layout that places widgets and text labels in
+boxes. Each widget is a folder with its C file and its icons, and the `art`
+widget shows a PNG or an animated GIF. A user changes the screen with no C
+change, or with one new widget folder. `CONFIG_NICE_VIEW_EYE_THEME` selects
+the theme. The default theme, `eye`:
 
 - **Central half:** signal, battery, last key name, WPM chart, Bluetooth
   profiles (as eyes), and layer name.
 - **Peripheral half:** signal, battery, and an eye that blinks
-  (`peripheral_art`, an animated GIF in `assets/art/`).
+  (an art box with `eye.gif`, an animated GIF in `art/`).
+
+The `skulls` theme shows the profiles as skulls (`profiles_skulls`).
 
 The repo has no firmware build of its own. A user's zmk-config pulls it in
 through `config/west.yml` and builds it with the keyboard (see the README).
@@ -54,8 +59,8 @@ through `config/west.yml` and builds it with the keyboard (see the README).
 # Pages (.github/workflows/pages.yml). A pushed v* tag makes a GitHub release
 # with the editor attached as pixel-editor.html (.github/workflows/release.yml).
 
-# Regenerate the generated C and the README previews after you change a file
-# in assets/ (a font, an icon, the art, assets.toml or layout.toml).
+# Regenerate the generated C and the README previews after you change a
+# theme, a font, an icon or the art.
 uv run --locked tools/gen_assets.py
 
 # Format C code with the pinned clang-format (version in the Makefile).
@@ -75,11 +80,12 @@ west build -d build/left -b nice_nano//zmk -- \
 it writes nothing into the repo. The tests cover:
 
 - **The editor** (`tools/pixel_editor.html`): the Layout view (boxes,
-  problems, undo, Save layout), the asset list (roles, new files, import),
-  the Shrink and crop dialog, Pixels, and the dialogs. Each test opens the
-  editor in headless Chrome from a local server. The server gives `tools/`
-  of the worktree, and `assets/` and `docs/` of the last commit, so that
-  art that is not committed yet does not change the result. The art for
+  problems, undo, Save layout), the asset list (art boxes, new art,
+  import), the Shrink and crop dialog, Pixels, and the dialogs. Each test
+  opens the editor in headless Chrome from a local server. The server gives
+  `tools/` of the worktree, and `docs/`, `themes/`, `fonts/` and the widget
+  folders of the last commit, so that art that is not committed yet does
+  not change the result. The art for
   the Shrink and crop dialog is made with Pillow when the tests start.
 - **The generator** (`tools/gen_assets.py`): `make assets` gives no change
   to the generated files (if this test fails, run `make assets`), each
@@ -98,27 +104,42 @@ Their GitHub Actions also build the firmware.
 ### Layout, boxes and rotation
 
 The display is landscape (160 x 68), but all drawing is in portrait (68 px
-wide, 160 px tall). `assets/layout.toml` lists the boxes of each half.
-Each box has a position and a size (x, y, w, h) in portrait px and is one
-of these:
+wide, 160 px tall). A theme file lists the boxes of each half. Each box
+has a position and a size (x, y, w, h) in portrait px and is one of these:
 
-- **widget:** a draw function in `widgets/`, named with `WIDGET_DEFINE`
-  (`widgets/widget.h`).
-- **image:** an `[art]` role, an `lv_img` with frames that the generator
-  stores already rotated. `widgets/image.c` plays a GIF.
-- **text:** a fixed label in a font folder of `assets/fonts/` (`font`, by
-  default the folder of `screen_font`).
+- **widget:** a draw function in a widget folder of `widgets/`, named with
+  `WIDGET_DEFINE` (`src/widget.h`).
+- **art box:** the `art` widget with `file`, an `lv_img` with frames that
+  the generator stores already rotated. `widgets/art/art.c` plays a GIF.
+- **text:** a fixed label in a font folder of `fonts/` (`font`, by default
+  the font of the theme).
 
-`tools/gen_assets.py` checks the layout (boxes on the screen, no overlap,
-known widgets and art, icons that fit) and writes `generated/layout.c`: the
-`layout[]` table for each half and an `L8` canvas buffer for each text
-and widget box. `LAYOUT_COUNT`, `LAYOUT_MAX_W` and `LAYOUT_MAX_H` are in
-`generated/assets.h`.
+`tools/gen_assets.py` checks the layout of each theme (boxes on the
+screen, no overlap, known widgets and art, icons that fit) and writes
+`generated/<theme>/layout.c`: the `layout[]` table for each half, an `L8`
+canvas buffer for each text and widget box, and `screen_font`.
+`LAYOUT_COUNT`, `LAYOUT_MAX_W` and `LAYOUT_MAX_H` are in
+`generated/<theme>/layout.h`.
 
-`widgets/screen.c` makes a landscape canvas (h x w) for each box at
+### Themes
+
+The ZMK build cannot run the generator (its image has no Pillow), so the
+repo has the generated C. `CMakeLists.txt` compiles `src/`, all widget
+folders, the assets in `generated/` and the layout in
+`generated/<CONFIG_NICE_VIEW_EYE_THEME>/`, and adds those folders to the
+include path. CMake stops with the list of the themes if the theme has no
+`layout.h`. The default theme is the default of `NICE_VIEW_EYE_THEME` in
+`Kconfig.defconfig`. The generator reads it for `docs/themes.json`, and the
+editor opens that theme first.
+
+A theme names only the widgets, the art and the fonts of its boxes. The
+icons belong to their widget, so a theme does not list them, and two
+themes can use different widgets with no change to the other theme.
+
+`src/screen.c` makes a landscape canvas (h x w) for each box at
 `(160 - y - h, x)`. To draw a box, it sets a hidden scratch canvas to w x h,
 fills the background, calls the widget's draw function (or draws the text),
-then `rotate_into()` (`widgets/util.c`) turns the result by 270 degrees into
+then `rotate_into()` (`src/util.c`) turns the result by 270 degrees into
 the canvas of the box.
 
 LVGL white is the dark background on the display, and LVGL black is a lit
@@ -128,11 +149,11 @@ pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
 
 ### Central and peripheral builds
 
-Both halves compile all of `widgets/*.c` and `generated/*.c`, and
-`struct status_state` (`widgets/util.h`) has the same fields in both. The
-`layout[]` table of a half refers only to the widgets and art that it uses,
-and the linker removes the rest (the eye art is not in the central
-firmware). Only the listeners in `screen.c` and the code that reads ZMK
+Both halves compile all widget folders and the generated C, and
+`struct status_state` (`src/util.h`) has the same fields in both. The
+`layout[]` table of a half refers only to the widgets, art and fonts that
+it uses, and the linker removes the rest (the eye art is not in the
+central firmware). Only the listeners in `screen.c` and the code that reads ZMK
 state are inside
 `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 
@@ -153,20 +174,24 @@ The widget files only draw. They do not subscribe to events.
 
 ### Assets
 
-- The assets are in `assets/` at the top of the repo: fonts, icons and art.
-  `assets/assets.toml` (the manifest) maps each role to its asset file.
-- The widgets use assets only by role name (`screen_font`,
-  `battery_icon_charging`, `output_icon_*`, `wpm_grid`,
-  `profile_icon_active` and `_inactive`), declared in
-  `generated/assets.h`. The layout uses art roles (`peripheral_art`) by name.
-  To use another font or icon, change the manifest and run `make assets`. No
-  C changes.
-- `generated/` holds the output of `tools/gen_assets.py`: `assets.h`,
-  `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
-  them. The generator also writes `docs/editor.json` (the widgets, their
-  asset roles and the fonts) and `docs/widgets.png` (each widget at the
-  size of a box that the editor adds), for the editor's Layout view. The
-  editor reads and writes `assets/assets.toml` itself.
+- The icons of a widget are PNG files in `widgets/<folder>/assets/`. The
+  widget uses each one by its C name `<folder>_<file name>`
+  (`battery_charging`, `output_bt`, `wpm_grid`, `profiles_active`), and
+  the font of the theme as `screen_font`. To change an icon, change its
+  file and run `make assets`. No C changes.
+- What a theme names is at the top of the repo: the art in `art/` (PNG or
+  animated GIF), which an art box names with `file`, and the fonts, the
+  folders of `fonts/`. What the C code of a widget names (its icons) is in
+  its widget folder.
+- `generated/` holds the output of `tools/gen_assets.py`: the assets of
+  all themes (`assets.h`, `font_data.c`, `icon_data.c`, `art_data.c`), and
+  the layout of each theme in `generated/<theme>/` (`layout.c`,
+  `layout.h`). Do not edit them. The generator also writes
+  `docs/themes/<theme>/editor.json` (the widgets with their icons, the art
+  files and the fonts) and `widgets.png` (each widget at the size of a box
+  that the editor adds), for the editor's Layout view, and
+  `docs/themes.json` (the themes and the default). The editor reads and
+  writes the theme file itself.
 - The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII.
   Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
@@ -201,7 +226,7 @@ different and most examples online use LVGL 8.
 
 ## Words
 
-`GLOSSARY.md` gives one word for each concept (half, box, role, asset,
+`GLOSSARY.md` gives one word for each concept (half, box, widget folder, asset,
 view, pressed and the others) and the words to avoid. Use its words in
 code, comments, docs and the editor. When you add a concept, add its word
 to the glossary first.
@@ -223,22 +248,21 @@ match the files you change:
 /
 ├── boards/shields/nice_view_eye/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
-│   ├── widgets/                 # screen.c (both halves), widget.h, image.c, one file per widget
-│   ├── generated/               # assets.h, the C data and layout.c (generated)
-│   ├── CMakeLists.txt           # compiles widgets/ and generated/ for both halves
+│   ├── src/                     # screen.c (both halves), widget.h, util.c
+│   ├── widgets/<folder>/        # one folder per widget: <folder>.c and its icons in assets/
+│   ├── generated/               # assets.h and the C data of the assets (generated)
+│   ├── generated/<theme>/       # layout.c and layout.h of each theme (generated)
+│   ├── CMakeLists.txt           # compiles src/, widgets/, generated/ and generated/<theme>/
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format, make test
-├── assets/
-│   ├── assets.toml              # the manifest: role -> asset file
-│   ├── layout.toml              # the boxes of each half: widgets, images, text
-│   ├── fonts/alkhemikal/        # sheet.png + font.toml
-│   ├── icons/                   # 1-bit PNG icons
-│   └── art/                     # the art for image boxes (PNG or animated GIF)
+├── themes/<theme>.toml          # a theme: the font of the widgets and the boxes of each half
+├── fonts/<folder>/              # sheet.png + font.toml (alkhemikal, default)
+├── art/                         # the art for art boxes (PNG or animated GIF)
 ├── GLOSSARY.md                  # the words for the screen, the assets and the editor
-├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
-├── tools/pixel_editor.html      # the editor: Layout view (layout.toml), Pixels view (the images)
+├── tools/gen_assets.py          # themes, fonts, art and icons -> generated/ C, and the docs/themes/ previews
+├── tools/pixel_editor.html      # the editor: Layout view (the theme file), Pixels view (the images)
 ├── tests/                       # pytest: the editor in headless Chrome, and the generator
-└── docs/                        # previews and editor.json (generated), editor screenshots, pixel-editor.md
+└── docs/                        # themes/ and themes.json (generated), editor screenshots, pixel-editor.md
 ```

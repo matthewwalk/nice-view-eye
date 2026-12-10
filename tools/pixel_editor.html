@@ -7,12 +7,14 @@
   1-bit pixel editor for the nice!view eye display. Open this file in a
   browser. It has two views:
 
-  - Layout (the start view) places the boxes of assets/layout.toml: what
-    shows where on the display. File > Open repo reads the layout, the
-    previews in docs/ and docs/editor.json (the widgets, the art and the
-    asset files of each box). Add, delete, move and resize boxes, then save
-    and run make assets. Save writes the lines of the new and changed boxes
-    and keeps all other lines.
+  - Layout (the start view) places the boxes of a theme
+    (themes/<theme>.toml): what shows where on the display. File > Open
+    repo reads docs/themes.json (the themes), then the theme file, and the
+    previews and editor.json (the widgets, their images, the art files and
+    the fonts) in docs/themes/<theme>/. Theme opens another theme. Add,
+    delete, move and resize boxes, then save and run make assets. Save
+    writes the lines of the new and changed boxes and keeps all other
+    lines.
   - Pixels draws a 1-bit image with animation frames. Open an asset from a
     box in Layout, or any PNG or GIF from the File menu. White = lit pixel,
     black = background. Each frame has a duration in ms.
@@ -182,13 +184,12 @@
   #props .problem { grid-column: 1 / -1; color: var(--bad); }
   #artList { display: flex; flex-direction: column; gap: 6px; }
   #artList .asset { display: grid; grid-template-columns: 1fr auto auto; gap: 3px 6px; align-items: center; }
-  #artList .asset input { min-width: 0; width: 100%; }
   #artList .asset .file { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; color: var(--mute); }
   #artList .asset .file .path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #artList .asset .file .new { color: var(--accent); }
   #artList .asset .size { color: var(--mute); }
   #artList .asset button { padding: 2px 8px; }
-  #artList .asset.bad .size, #artList .asset.bad .role { color: var(--bad); }
+  #artList .asset.bad .size, #artList .asset.bad .name { color: var(--bad); }
   #artList .note { color: var(--mute); }
   #assetInfo button { margin-left: 8px; }
 
@@ -243,7 +244,7 @@
         <button class="lay" data-act="addBox">Add box... <kbd>A</kbd></button>
         <button class="lay" data-act="deleteBox">Delete box <kbd>Delete</kbd></button>
         <button class="lay" data-act="openArt">Edit the art of the box <kbd>Enter</kbd></button>
-        <button class="lay" data-act="newAsset">New asset...</button>
+        <button class="lay" data-act="newArt">New art...</button>
         <button class="px" data-act="cut">Cut <kbd>Cmd+X</kbd></button>
         <button class="px" data-act="copy">Copy <kbd>Cmd+C</kbd></button>
         <button class="px" data-act="paste">Paste <kbd>Cmd+V</kbd></button>
@@ -275,6 +276,10 @@
     <button data-act="pixelView" title="Draw the pixels of an image (L)">Pixels</button>
   </div>
 
+  <div class="group lay">
+    <span class="glabel">Theme</span>
+    <select id="themeSel" title="The theme to open: a file of themes/" disabled></select>
+  </div>
   <div class="group lay">
     <span class="glabel">Half</span>
     <button data-act="central" title="The layout of the central half (C)">Central</button>
@@ -345,7 +350,7 @@
     </details>
     <p class="note">A red box is off the screen, overlaps a box or is too small. A box with a hatch
       shows its preview after you save and run <kbd>make assets</kbd>. Save writes
-      <kbd>layout.toml</kbd> and <kbd>assets.toml</kbd>.</p>
+      the theme file (<kbd>themes/&lt;theme&gt;.toml</kbd>) and the new art files.</p>
   </aside>
 </main>
 
@@ -397,28 +402,28 @@
   <form method="dialog">
     <h3>Add a box</h3>
     <label for="addKind">Kind</label>
-    <select id="addKind"><option value="widget">widget</option><option value="image">image</option><option value="text">text</option></select>
+    <select id="addKind"><option value="widget">widget</option><option value="text">text</option></select>
     <label for="addName">Name</label>
     <span><select id="addName"></select><input id="addText" type="text" value="TXT"></span>
+    <label for="addFile" class="fileRow">File</label>
+    <select id="addFile" class="fileRow"></select>
     <label for="addFont" class="fontRow">Font</label>
     <select id="addFont" class="fontRow"></select>
     <div class="buttons"><button value="ok">Add</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
 
-<dialog id="assetDialog">
+<dialog id="artDialog">
   <form method="dialog">
-    <h3>New asset</h3>
-    <label for="assetKind">Kind</label>
-    <select id="assetKind"><option value="art">art (an image box)</option><option value="icons">icon (for a widget)</option></select>
-    <label for="assetFrom">From</label>
-    <select id="assetFrom"><option value="file">a file (PNG or GIF)</option><option value="blank">a blank image</option></select>
+    <h3>New art</h3>
+    <label for="artFrom">From</label>
+    <select id="artFrom"><option value="file">a file (PNG or GIF)</option><option value="blank">a blank image</option></select>
     <label class="fromFile">File</label>
-    <span class="fromFile"><button type="button" id="assetPick">Choose...</button> <span id="assetFile" class="note">no file</span></span>
-    <label for="assetRole">Role</label>
-    <input id="assetRole" type="text" pattern="[a-z][a-z0-9_]*" required title="a-z, 0-9 and _: it is a C name">
-    <label for="assetW" class="fromBlank">Width</label><input id="assetW" class="fromBlank" type="number" min="1" max="512" value="68">
-    <label for="assetH" class="fromBlank">Height</label><input id="assetH" class="fromBlank" type="number" min="1" max="512" value="34">
+    <span class="fromFile"><button type="button" id="artPick">Choose...</button> <span id="artFile" class="note">no file</span></span>
+    <label for="artName">Name</label>
+    <input id="artName" type="text" pattern="[a-z][a-z0-9_]*" required title="a-z, 0-9 and _: it is part of a C name">
+    <label for="artW" class="fromBlank">Width</label><input id="artW" class="fromBlank" type="number" min="1" max="512" value="68">
+    <label for="artH" class="fromBlank">Height</label><input id="artH" class="fromBlank" type="number" min="1" max="512" value="34">
     <div class="buttons"><button value="ok">Create</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
@@ -481,7 +486,7 @@ const state = {
   redo: [],
   fileHandle: null,
   fileName: "untitled.png",
-  asset: null,       // {role, path} when the image is an asset that Layout opened
+  asset: null,       // {path} (a repo path) when the image is an asset file that Layout opened
   dirty: false,
   scale: 4,
   zoom: null,        // null = fit to the window, else a fixed scale
@@ -563,8 +568,8 @@ function drawGrid(ctx, w, h, s, center) {
 }
 
 function glyphGrid() {
-  const info = state.asset && layout.index?.assets[state.asset.role];
-  const font = info?.font && layout.index.fonts[info.font];
+  const folder = state.asset && sheetFont(state.asset.path);
+  const font = folder && layout.index.fonts[folder];
   if (!font) return null;
   const [cw, ch] = font.cell;
   return W === font.columns * cw && H === Math.ceil([...font.chars].length / font.columns) * ch ? font : null;
@@ -1512,10 +1517,19 @@ async function save(saveAs) {
   const many = state.frames.length > 1;
   const toAsset = Boolean(state.asset && layout.dir && !saveAs && window.showSaveFilePicker);
   if (toAsset && many && !isGif(state.asset.path)) {
-    const gif = gifName(state.asset.path);
-    if (!confirm(`A PNG is one frame. Save the ${state.frames.length} frames as ${gif} and point ${state.asset.role} at it?`)) return;
-    pointRole(state.asset.role, gif);
-    state.asset.path = gif;
+    const path = state.asset.path;
+    if (!path.startsWith(`${ART_DIR}/`)) {
+      alert(`${assetName(path)} is a PNG: one frame. Delete the other frames, or use Save image as.`);
+      return;
+    }
+    // Art can be a GIF: the frames go into a GIF, and the boxes of the PNG show it.
+    const old = path.slice(ART_DIR.length + 1), added = Boolean(layout.files[path]?.blob);
+    const gif = `${freeStem(stemOf(old), "gif", added ? old : null)}.gif`;
+    if (!confirm(`A PNG is one frame. Save the ${state.frames.length} frames as ${gif}, and show it in the boxes of ${old}?`)) return;
+    layoutPush();
+    for (const b of allBoxes()) if (isArt(b) && b.file === old) b.file = gif;
+    if (added) delete layout.files[path];
+    state.asset.path = artPath(gif);
     state.fileHandle = null;
   }
   if (window.showSaveFilePicker) {
@@ -1549,7 +1563,7 @@ async function save(saveAs) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   state.dirty = false;
-  if (toAsset) await artSaved(state.asset.role);
+  if (toAsset) await artSaved(state.asset.path);
   else state.asset = null;  // the image is now a file of its own
   updateChrome();
 }
@@ -1560,41 +1574,44 @@ window.addEventListener("beforeunload", (e) => {
 
 // --- Layout ----------------------------------------------------------------
 
-// Layout places the boxes of assets/layout.toml. A box shows its part of
-// docs/central.png or docs/peripheral.png, which the generator draws from the
-// layout, so it looks as it does on the display. A widget box at the size
-// that Add gives it shows its part of docs/widgets.png, also when no box of
-// the layout has the widget. An image box shows its art. A widget or text
-// box at another size shows a hatch until make assets draws the previews
-// again. assets/assets.toml gives the icon and art files.
-// docs/editor.json, from the generator, gives the widgets, their asset roles,
-// the smallest box of each widget and the fonts. Save writes the lines of the
-// new and changed boxes and roles and keeps all other lines, so the comments
-// stay.
+// Layout places the boxes of a theme. docs/themes.json gives the themes.
+// The files of theme t are themes/t.toml and the generator output in
+// docs/themes/t/. A box shows its part of central.png or peripheral.png,
+// which the generator draws from the theme, so it looks as it does on the
+// display. A widget box at the size that Add gives it shows its part of
+// widgets.png, also when no box of the theme has the widget. An art box
+// shows its file. A widget or text box at another size shows a hatch until
+// make assets draws the previews again. editor.json, from the generator,
+// gives the widgets with their images, the art files, the smallest box of
+// each widget and the fonts. All themes share these files. Save writes the
+// lines of the new and changed boxes and keeps all other lines, so the
+// comments stay.
 
-const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
+const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in the theme files
 const HALVES = ["central", "peripheral"];
-const KINDS = ["widget", "image", "text"];
+const KINDS = ["widget", "text"];
 const ALIGNS = ["left", "center", "right"];
-const FIELDS = ["kind", "name", "x", "y", "w", "h", "align", "font"];
+const FIELDS = ["kind", "name", "file", "x", "y", "w", "h", "align", "font"];
 const EDGE = 5;  // css px around a box edge where a drag resizes the box
 const BAD = "#f7768e";
-const SECTIONS = ["fonts", "icons", "art"];
-const ROLE_RE = /^[a-z][a-z0-9_]*$/;  // a role is a C name
+const ART = "art";  // the widget that shows the image that a box names with file
+const ART_DIR = "art";  // the images that the art boxes name
+const NAME_RE = /^[a-z][a-z0-9_]*$/;  // the name of an art file is part of a C name
 
 let view = "layout";  // the view on the screen: "layout" or "pixels"
 
 const layout = {
-  text: null,        // assets/layout.toml as opened or last saved
+  theme: null,       // the open theme: themes/<theme>.toml
+  themes: [],        // docs/themes.json: the themes
+  text: null,        // the theme file as opened or last saved
   lines: [],         // its lines
   ends: {},          // half -> the line of the ] that ends its list
   empty: {},         // half -> true if its list is "half = []" on one line
   original: { central: [], peripheral: [] },  // half -> the lines of its boxes in the file
   boxes: { central: [], peripheral: [] },
-  index: null,       // docs/editor.json: the widgets and the fonts
-  manifest: null,    // assets/assets.toml: {text, lines, entries, last}
-  files: {},         // repo path -> {bits, w, h, canvas} of an icon or art file, or {missing}
-  previews: {},      // half or "widgets" -> {img, scale}: docs/<half>.png, docs/widgets.png
+  index: null,       // editor.json of the theme: the widgets and the fonts
+  files: {},         // repo path -> {bits, w, h, canvas} of a widget image or art file, or {missing}. A new file has its blob too.
+  previews: {},      // half or "widgets" -> {img, scale}: <half>.png, widgets.png of the theme
   shots: [],         // where each box of the file is in the previews: {half, kind, name, x, y, w, h, align}
   fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
   half: "central",
@@ -1630,7 +1647,7 @@ const sameFields = (a, b) => FIELDS.every((k) => a[k] === b[k]);
 
 // Each box is an inline table on its own line in `central = [` or
 // `peripheral = [`. The generator reads the same file with a full TOML parser.
-// A text with no font uses defaultFont, the folder of screen_font.
+// A text with no font uses defaultFont, the font of the theme.
 function parseLayout(text, defaultFont) {
   const lines = text.split("\n");
   const boxes = { central: [], peripheral: [] }, ends = {}, empty = {};
@@ -1651,11 +1668,11 @@ function parseLayout(text, defaultFont) {
     }
     const kind = KINDS.find((k) => typeof v[k] === "string");
     if (!kind || ![v.x, v.y, v.w, v.h].every(Number.isInteger)) {
-      throw new Error(`line ${i + 1}: a box needs widget, image or text, and x, y, w and h`);
+      throw new Error(`line ${i + 1}: a box needs widget or text, and x, y, w and h`);
     }
     const font = kind === "text" ? v.font ?? defaultFont : "";
-    const b = { kind, name: v[kind], x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", font, line: i };
-    b.file = fieldsOf(b);  // as in the file: a line changes only if the box changes
+    const b = { kind, name: v[kind], file: v.file ?? "", x: v.x, y: v.y, w: v.w, h: v.h, align: v.align ?? "left", font, line: i };
+    b.orig = fieldsOf(b);  // as in the file: a line changes only if the box changes
     b.shot = fieldsOf(b);  // where the box is in the preview images
     boxes[half].push(b);
   });
@@ -1667,8 +1684,9 @@ function parseLayout(text, defaultFont) {
 
 function formatBox(b) {
   const align = b.kind === "text" && b.align !== "left" ? `, align = "${b.align}"` : "";
-  const font = b.kind === "text" && b.font !== layout.index.text_font ? `, font = ${JSON.stringify(b.font)}` : "";
-  return `{ ${b.kind} = ${JSON.stringify(b.name)}, x = ${b.x}, y = ${b.y}, w = ${b.w}, h = ${b.h}${align}${font} },`;
+  const font = b.kind === "text" && b.font && b.font !== layout.index.text_font ? `, font = ${JSON.stringify(b.font)}` : "";
+  const file = b.file ? `, file = ${JSON.stringify(b.file)}` : "";
+  return `{ ${b.kind} = ${JSON.stringify(b.name)}${file}, x = ${b.x}, y = ${b.y}, w = ${b.w}, h = ${b.h}${align}${font} },`;
 }
 
 // The file with the changes: a changed box gets a new line (its comment
@@ -1700,7 +1718,7 @@ function layoutText() {
     }
     const b = current.get(i);
     if (b) {
-      out.push(sameFields(b, b.file) ? raw : raw.match(/^\s*/)[0] + formatBox(b) + raw.slice(codeOf(raw).trimEnd().length));
+      out.push(sameFields(b, b.orig) ? raw : raw.match(/^\s*/)[0] + formatBox(b) + raw.slice(codeOf(raw).trimEnd().length));
     } else if (!boxLines.has(i)) {
       out.push(raw);
     }
@@ -1708,73 +1726,52 @@ function layoutText() {
   return out.join("\n");
 }
 
-// assets/assets.toml: [section] lines and role = "path" lines. An entry
-// keeps its line, so Save changes only the lines of the changed roles.
-function parseManifest(text) {
-  const lines = text.split("\n");
-  const entries = [], last = {};
-  let section = null;
-  lines.forEach((raw, i) => {
-    const code = codeOf(raw).trim();
-    const head = code.match(/^\[(\w+)\]$/);
-    if (head) { section = head[1]; last[section] = i; return; }
-    const m = code.match(/^(\w+)\s*=\s*("(?:[^"\\]|\\.)*")$/);
-    if (!m || !section) return;
-    const e = { section, role: m[1], path: JSON.parse(m[2]), line: i };
-    e.file = { role: e.role, path: e.path };
-    entries.push(e);
-    last[section] = i;
-  });
-  return { text, lines, entries, last, roleLines: new Set(entries.map((e) => e.line)) };
-}
-
-// The manifest with the changes: a changed role gets a new line (its comment
-// stays), a removed role loses its line, and a new role goes after the last
-// line of its section.
-function manifestText() {
-  const m = layout.manifest;
-  const line = (e) => `${e.role} = ${JSON.stringify(e.path)}`;
-  const byLine = new Map(m.entries.filter((e) => e.line !== null).map((e) => [e.line, e]));
-  const added = (section) => m.entries.filter((e) => e.line === null && e.section === section).map(line);
-  const out = [];
-  m.lines.forEach((raw, i) => {
-    const e = byLine.get(i);
-    if (e) out.push(e.role === e.file.role && e.path === e.file.path ? raw : line(e) + raw.slice(codeOf(raw).trimEnd().length));
-    else if (!m.roleLines.has(i)) out.push(raw);
-    for (const section of SECTIONS) if (m.last[section] === i) out.push(...added(section));
-  });
-  const end = out.at(-1) === "" ? out.pop() : null;
-  for (const section of SECTIONS) {
-    if (m.last[section] === undefined && added(section).length) out.push("", `[${section}]`, ...added(section));
-  }
-  if (end !== null) out.push(end);
-  return out.join("\n");
-}
-
-const layoutDirty = () => layout.text !== null && (layoutText() !== layout.text || manifestText() !== layout.manifest.text || newFiles().length > 0);
+const layoutDirty = () => layout.text !== null && (layoutText() !== layout.text || newFiles().length > 0);
 const allBoxes = () => HALVES.flatMap((r) => layout.boxes[r]);
 
-// The manifest entry of an icon or art role, or null.
-const entryOf = (role) => layout.manifest?.entries.find((e) => e.role === role && e.section !== "fonts") ?? null;
-const artRoles = () => (layout.manifest?.entries ?? []).filter((e) => e.section === "art").map((e) => e.role);
-const fileOf = (e) => layout.files[`assets/${e.path}`] ?? null;
+const isArt = (b) => b.kind === "widget" && b.name === ART;
+const artPath = (file) => `${ART_DIR}/${file}`;
+const stemOf = (name) => name.replace(/\.[^.]*$/, "");
 
-// The file of an asset role: {path, w, h, font?, missing?}, or null. Icons
-// and art come from assets.toml, the font sheets from docs/editor.json.
-function assetInfo(role) {
-  const e = entryOf(role);
-  if (!e) return layout.index?.assets[role] ?? null;
-  const f = fileOf(e);
-  return { path: `assets/${e.path}`, w: f?.w ?? 0, h: f?.h ?? 0, missing: !f || f.missing };
+// The art files that the editor knows, by name: the files of ART_DIR.
+const artFiles = () => Object.keys(layout.files)
+  .filter((p) => p.startsWith(`${ART_DIR}/`) && !layout.files[p].missing)
+  .map((p) => p.slice(ART_DIR.length + 1)).sort();
+
+// The font folder of a font sheet (a repo path), or undefined.
+const sheetFont = (path) => Object.keys(layout.index?.fonts ?? {}).find((f) => layout.index.fonts[f].sheet === path);
+
+// An asset file (a repo path): {path, w, h, missing?}.
+function assetInfo(path) {
+  const font = sheetFont(path);
+  if (font) return { path, w: layout.index.fonts[font].w, h: layout.index.fonts[font].h };
+  const f = layout.files[path];
+  return { path, w: f?.w ?? 0, h: f?.h ?? 0, missing: !f || f.missing };
 }
 
-// A role that no widget names in C can change its name.
-const renamable = (e) => e.section !== "fonts" && !Object.values(layout.index?.widgets ?? {}).some((w) => w.assets.includes(e.role));
+// The short name of an asset file: <widget folder>/<file>, or
+// fonts/<folder>/sheet.png.
+const assetName = (path) => path.split("/").slice(-3).filter((p) => p !== "assets").join("/");
 
 // A file that is not in the repo yet keeps its blob: Edit opens it, and
 // Save layout writes it (or downloads it with no repo folder).
-const newFiles = () => [...new Map((layout.manifest?.entries ?? [])
-  .map((e) => [`assets/${e.path}`, fileOf(e)]).filter(([, f]) => f?.blob && !f.downloaded)).entries()];
+const newFiles = () => Object.entries(layout.files).filter(([, f]) => f.blob && !f.downloaded);
+
+// The C name part of a file name: a-z, 0-9 and _, from a letter.
+function cName(name) {
+  const r = name.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  return /^[a-z]/.test(r) ? r : `art_${r}`.replace(/_$/, "");
+}
+
+// A name for an art file with extension ext: stem, else stem_2, stem_3 and
+// so on. Two art files with one name and other extensions have one C name.
+// except is an art file that does not count.
+function freeStem(stem, ext, except = null) {
+  const taken = (s) => artFiles().some((f) => stemOf(f) === s && f !== `${s}.${ext}` && f !== except);
+  let s = stem;
+  for (let n = 2; taken(s); n++) s = `${stem}_${n}`;
+  return s;
+}
 
 async function sameBytes(a, b) {
   const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
@@ -1783,13 +1780,20 @@ async function sameBytes(a, b) {
   return u.every((n, i) => n === v[i]);
 }
 
+// The folder ART_DIR of the open repo folder, or undefined.
+async function artDir() {
+  let d = layout.dir;
+  for (const p of ART_DIR.split("/")) d = d && await d.getDirectoryHandle(p).catch(() => null);
+  return d ?? undefined;
+}
+
 // PNG or GIF files that the user picks from any folder, in name order (f2
-// before f10): {files, path}. path is the place in assets/ of one file in
+// before f10): {files, file}. file is the name of one file of ART_DIR in
 // the repo folder, else null.
 async function pickImages() {
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
   if (window.showOpenFilePicker) {
-    const startIn = await layout.dir?.getDirectoryHandle("assets").catch(() => undefined);
+    const startIn = await artDir();
     let handles;
     try {
       handles = await showOpenFilePicker({ types: [OPEN_TYPE], multiple: true, ...(startIn && { startIn }) });
@@ -1798,8 +1802,8 @@ async function pickImages() {
     }
     const files = (await Promise.all(handles.map((h) => h.getFile()))).sort(byName);
     const parts = layout.dir && handles.length === 1 ? await layout.dir.resolve(handles[0]) : null;
-    const path = parts?.[0] === "assets" && parts.length > 1 ? parts.slice(1).join("/") : null;
-    return { files, path };
+    const file = parts && parts.slice(0, -1).join("/") === ART_DIR ? parts.at(-1) : null;
+    return { files, file };
   }
   const input = $("pickInput");
   input.value = "";
@@ -1808,7 +1812,7 @@ async function pickImages() {
     input.addEventListener("cancel", () => resolve([]), { once: true });
     input.click();
   });
-  return files.length ? { files: files.sort(byName), path: null } : null;
+  return files.length ? { files: files.sort(byName), file: null } : null;
 }
 
 // The name of picked files without the extension: the stem of one file, or
@@ -1819,19 +1823,20 @@ function pickStem(files) {
   return base || "frames";
 }
 
-// The asset path (in assets/) of picked files, or null. A file in the repo
-// keeps its path. Files from outside the repo go through the Import dialog,
-// and the result becomes a new file in assets/<section>/: a GIF for more
-// than one frame, else a PNG.
-async function assetPath(pick, section) {
-  if (pick.path) {
-    const art = await readArt(async () => pick.files[0], pick.path);
+// The art file (a name in ART_DIR) of picked files, or null. A file of
+// ART_DIR keeps its name. Files from other folders go through the Shrink
+// and crop dialog, and the result becomes a new file of ART_DIR: a GIF for
+// more than one frame, else a PNG. stem is its name, by default from the
+// name of the picked file.
+async function importArt(pick, stem = null) {
+  if (pick.file) {
+    const art = await readArt(async () => pick.files[0], pick.file);
     if (art.missing) {
       alert(`Cannot read ${pick.files[0].name}: give a PNG or GIF file.`);
       return null;
     }
-    layout.files[`assets/${pick.path}`] = art;
-    return pick.path;
+    layout.files[artPath(pick.file)] = art;
+    return pick.file;
   }
   let img;
   try {
@@ -1841,9 +1846,14 @@ async function assetPath(pick, section) {
     return null;
   }
   if (!img) return null;
-  const gif = img.frames.length > 1;
-  const name = `${section}/${pickStem(pick.files).replace(/[^A-Za-z0-9._-]/g, "_")}.${gif ? "gif" : "png"}`;
-  const full = `assets/${name}`;
+  const gif = img.frames.length > 1, ext = gif ? "gif" : "png";
+  if (stem === null) {
+    stem = freeStem(cName(pickStem(pick.files)), ext);
+  } else if (freeStem(stem, ext) !== stem) {
+    alert(`${stem} is the name of other art: give another name.`);
+    return null;
+  }
+  const name = `${stem}.${ext}`, full = artPath(name);
   const blob = gif
     ? new Blob([encodeGif(img.w, img.h, img.frames, img.durations)], { type: "image/gif" })
     : await pngBlob(img.frames[0], img.w, img.h);
@@ -2298,21 +2308,23 @@ async function readArt(read, path) {
 }
 const curBoxes = () => layout.boxes[layout.half];
 const selBox = () => (view === "layout" && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
-const label = (b) => `${b.kind}: ${b.name}`;
+// The kind and the name of a box as the editor shows them: an art box
+// shows its file.
+const labelParts = (b) => (isArt(b) ? [ART, b.file || "no file"] : [b.kind, b.name]);
+const label = (b) => labelParts(b).join(": ");
 
-// The asset roles of a box: the files that make up what it shows.
+// The asset files of a box (repo paths): the files that make up what it shows.
 function boxAssets(b) {
   const index = layout.index;
   if (!index || !b) return [];
-  if (b.kind === "image") return entryOf(b.name) ? [b.name] : [];
-  if (b.kind === "text") return index.fonts[b.font] ? [index.fonts[b.font].asset] : [];
+  if (isArt(b)) return b.file ? [artPath(b.file)] : [];
+  if (b.kind === "text") return index.fonts[b.font] ? [index.fonts[b.font].sheet] : [];
   return index.widgets[b.name]?.assets ?? [];
 }
 
-// The size that a box must have, or null: an image is the size of its art.
-function artSize(name) {
-  const e = entryOf(name);
-  const f = e && fileOf(e);
+// The size of an art file, or null: an art box is the size of its art.
+function artSize(file) {
+  const f = layout.files[artPath(file)];
   return f && !f.missing ? { w: f.w, h: f.h } : null;
 }
 
@@ -2325,15 +2337,20 @@ function problems(boxes) {
       bad.set(i, "off the screen");
     } else if (index && b.kind === "widget" && !index.widgets[b.name]) {
       bad.set(i, `no widget ${b.name}`);
+    } else if (b.file && !isArt(b)) {
+      bad.set(i, `file is only for an ${ART} box`);
+    } else if (index && isArt(b)) {
+      const size = b.file ? artSize(b.file) : null;
+      if (!b.file) bad.set(i, `no file: name a PNG or GIF of ${ART_DIR}/`);
+      else if (!size) bad.set(i, `no art ${b.file}`);
+      else if (b.w !== size.w || b.h !== size.h) bad.set(i, `the art is ${size.w} x ${size.h} px`);
     } else if (index && b.kind === "widget" && index.widgets[b.name].min) {
       const [w, h] = index.widgets[b.name].min;
       if (b.w < w || b.h < h) bad.set(i, `too small: its icons need ${w} x ${h} px`);
-    } else if (index && b.kind === "image") {
-      const size = artSize(b.name);
-      if (!size) bad.set(i, entryOf(b.name) ? `no file ${assetInfo(b.name).path}` : `no art ${b.name}`);
-      else if (b.w !== size.w || b.h !== size.h) bad.set(i, `the art is ${size.w} x ${size.h} px`);
     } else if (b.kind === "text" && !b.name) {
       bad.set(i, "no text");
+    } else if (index && b.kind === "text" && !b.font) {
+      bad.set(i, "no font: the theme has no font");
     } else if (index && b.kind === "text" && !index.fonts[b.font]) {
       bad.set(i, `no font ${b.font}`);
     } else if (b.kind === "text" && layout.fonts[b.font]) {
@@ -2382,10 +2399,10 @@ async function firstFrame(blob, path) {
   return { bits: imageFrame(bitmap), w: bitmap.width, h: bitmap.height };
 }
 
-// A font of assets/fonts/, as Font in tools/gen_assets.py reads it: the
+// A font of fonts/, as Font in tools/gen_assets.py reads it: the
 // glyph of a character is the ink of its cell, drawn from the left edge of
 // the cell. Its advance is the width from that edge to the right of the ink,
-// plus 1 px. An empty cell has no glyph. meta is the font in docs/editor.json.
+// plus 1 px. An empty cell has no glyph. meta is the font in editor.json.
 function makeFont(meta, bits, sheetW) {
   const [cw, ch] = meta.cell;
   const glyphs = new Map([[" ", { adv: meta.space_advance, cx: -1, cy: -1 }]]);
@@ -2426,31 +2443,42 @@ function textBits(font, text, w, h, align) {
   return { bits, width };
 }
 
+// The files of a theme, relative to the repo folder.
+const themeFile = (theme) => `themes/${theme}.toml`;
+const themeDoc = (theme, name) => `docs/themes/${theme}/${name}`;
+
 // read(path) gives the file at path, relative to the repo folder, as a Blob.
-async function loadLayout(read, dir, quiet) {
+// theme is the theme to open, or null for the default theme.
+async function loadLayout(read, dir, quiet, theme = null) {
   try {
-    const text = await (await read("assets/layout.toml")).text();
+    let themes;
+    try {
+      themes = JSON.parse(await (await read("docs/themes.json")).text());
+      if (!themes.themes?.length) throw new Error();
+    } catch {
+      throw new Error("docs/themes.json is missing: run make assets");
+    }
+    theme = themes.themes.includes(theme) ? theme : themes.default;
+    const text = await (await read(themeFile(theme))).text();
     let index;
     try {
-      index = JSON.parse(await (await read("docs/editor.json")).text());
-      if (!index.fonts) throw new Error();
+      index = JSON.parse(await (await read(themeDoc(theme, "editor.json"))).text());
+      if (!index.fonts || !index.art) throw new Error();
     } catch {
-      throw new Error("docs/editor.json is missing or old: run make assets");
+      throw new Error(`${themeDoc(theme, "editor.json")} is missing or old: run make assets`);
     }
     const parsed = parseLayout(text, index.text_font);
     const previews = {};
     for (const sheet of [...HALVES, "widgets"]) {
-      const img = await createImageBitmap(await read(`docs/${sheet}.png`));
+      const img = await createImageBitmap(await read(themeDoc(theme, `${sheet}.png`)));
       previews[sheet] = { img, scale: img.width / SCREEN_W };
     }
-    const manifest = parseManifest(await (await read("assets/assets.toml")).text());
     const files = {}, fonts = {};
-    for (const e of manifest.entries) {
-      if (e.section !== "fonts") files[`assets/${e.path}`] ??= await readArt(read, `assets/${e.path}`);
+    for (const path of new Set([...index.art, ...Object.values(index.widgets).flatMap((w) => w.assets)])) {
+      files[path] = await readArt(read, path);
     }
     for (const [folder, meta] of Object.entries(index.fonts)) {
-      const path = index.assets[meta.asset].path;
-      const img = await firstFrame(await read(path), path);
+      const img = await firstFrame(await read(meta.sheet), meta.sheet);
       fonts[folder] = makeFont(meta, img.bits, img.w);
     }
     // The boxes of the layout first, then each widget at the size that Add gives it.
@@ -2459,13 +2487,34 @@ async function loadLayout(read, dir, quiet) {
       ...Object.entries(index.widgets).filter(([, w]) => w.shot)
         .map(([name, w]) => ({ kind: "widget", name, align: "left", ...w.shot, half: "widgets" })),
     ];
-    Object.assign(layout, parsed, { text, index, manifest, files, previews, shots, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
+    Object.assign(layout, parsed, { theme, themes: themes.themes, text, index, files, previews, shots, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
     layout.original = Object.fromEntries(HALVES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {
     if (!quiet) alert(`Cannot open the layout: ${e.message}`);
   }
+  renderThemes();
   renderLayout();
 }
+
+// The Theme select: the themes of docs/themes.json, with the open theme.
+function renderThemes() {
+  const sel = $("themeSel");
+  sel.replaceChildren(...layout.themes.map((name) => new Option(name, name, false, name === layout.theme)));
+  sel.disabled = layout.text === null;
+}
+
+$("themeSel").addEventListener("change", async (e) => {
+  const sel = e.target;
+  sel.blur();
+  if (sel.value === layout.theme) return;
+  if (layoutDirty() && !confirm(`Discard the unsaved changes of the ${layout.theme} theme?`)) {
+    sel.value = layout.theme;
+    return;
+  }
+  const half = layout.half;
+  await loadLayout(layout.read, layout.dir, false, sel.value);
+  setHalf(half);
+});
 
 async function handleAt(dir, path, create = false) {
   const parts = path.split("/");
@@ -2515,10 +2564,8 @@ async function saveLayout() {
     alert(`Correct the red boxes of the ${bad} layout first: the generator does not accept them.`);
     return;
   }
-  const text = layoutText(), manifest = manifestText(), added = newFiles();
-  const writes = [["assets/layout.toml", text, layout.text], ["assets/assets.toml", manifest, layout.manifest.text]]
-    .filter(([path, now, was], i) => i === 0 || now !== was)
-    .concat(added.map(([path, f]) => [path, f.blob]));
+  const text = layoutText(), added = newFiles();
+  const writes = [[themeFile(layout.theme), text], ...added.map(([path, f]) => [path, f.blob])];
   try {
     for (const [path, now] of writes) {
       const data = typeof now === "string" ? new Blob([now], { type: "text/plain" }) : now;
@@ -2547,7 +2594,7 @@ async function saveLayout() {
   // as they are until make assets.
   const parsed = parseLayout(text, layout.index.text_font);
   for (const half of HALVES) parsed.boxes[half].forEach((b, i) => { b.shot = layout.boxes[half][i].shot; });
-  Object.assign(layout, parsed, { text, manifest: parseManifest(manifest) });
+  Object.assign(layout, parsed, { text });
   layout.original = Object.fromEntries(HALVES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   // The undo steps refer to the lines of the file before the save.
   layout.undo = [];
@@ -2558,44 +2605,44 @@ async function saveLayout() {
   renderLayout();
 }
 
-// Open an asset of a box in Pixels. With a repo folder (Chrome, Edge), Save
-// writes back to the asset.
-async function openAsset(role) {
-  const info = assetInfo(role);
-  if (!info) return;
+// Open an asset file (a repo path) in Pixels. With a repo folder (Chrome,
+// Edge), Save writes back to the file.
+async function openAsset(path) {
+  const info = assetInfo(path);
   if (info.missing) {
-    alert(`${info.path} does not exist. Make it with Edit > New asset, or give the role another file.`);
+    alert(`${path} does not exist.`);
     return;
   }
   if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
   try {
-    const added = layout.files[info.path]?.blob;
-    const blob = added ?? await layout.read(info.path);
-    const name = info.path.split("/").at(-1);
+    const added = layout.files[path]?.blob;
+    const blob = added ?? await layout.read(path);
+    const name = path.split("/").at(-1);
     const file = blob instanceof File ? blob : new File([blob], name, { type: blob.type });
-    const handle = layout.dir && !added ? await handleAt(layout.dir, info.path) : null;
-    await loadFile(file, handle, { role, path: info.path });
+    const handle = layout.dir && !added ? await handleAt(layout.dir, path) : null;
+    await loadFile(file, handle, { path });
   } catch (e) {
-    alert(`Cannot open ${info.path}: ${e.message}`);
+    alert(`Cannot open ${path}: ${e.message}`);
   }
 }
 
 function openArt() {
-  const roles = boxAssets(selBox());
-  if (roles.length) openAsset(roles[0]);
+  const paths = boxAssets(selBox());
+  if (paths.length) openAsset(paths[0]);
 }
 
-// After a save in Pixels: an image box shows the new art at once, and keeps
-// the size of the art. The text boxes of a font sheet show the new glyphs.
-async function artSaved(role) {
-  const font = layout.index?.assets[role]?.font;
-  if (font) layout.fonts[font] = makeFont(layout.index.fonts[font], state.frames[0].slice(), W);
-  const e = entryOf(role);
-  if (!e) return;
+// After a save in Pixels: the boxes show the new image at once, and an art
+// box keeps the size of its art. The text boxes of a font sheet show the
+// new glyphs.
+async function artSaved(path) {
+  const font = sheetFont(path);
+  if (font) {
+    layout.fonts[font] = makeFont(layout.index.fonts[font], state.frames[0].slice(), W);
+    return;
+  }
   const bits = state.frames[0].slice();
-  layout.files[`assets/${e.path}`] = { bits, w: W, h: H, canvas: bitsCanvas(bits, W, H) };
-  if (e.section !== "art") return;
-  const boxes = allBoxes().filter((b) => b.kind === "image" && b.name === role);
+  layout.files[path] = { bits, w: W, h: H, canvas: bitsCanvas(bits, W, H) };
+  const boxes = allBoxes().filter((b) => isArt(b) && artPath(b.file) === path);
   if (boxes.some((b) => b.w !== W || b.h !== H)) {
     layoutPush();
     for (const b of boxes) Object.assign(b, { w: W, h: H });
@@ -2604,7 +2651,7 @@ async function artSaved(role) {
 
 // --- Layout: edit
 
-const layoutSnapshot = () => structuredClone({ boxes: layout.boxes, entries: layout.manifest?.entries ?? [] });
+const layoutSnapshot = () => structuredClone(layout.boxes);
 
 function layoutPush() {
   layout.undo.push(layoutSnapshot());
@@ -2617,8 +2664,7 @@ function layoutRestore(from, to) {
   if (!from.length) return;
   to.push(layoutSnapshot());
   const snap = from.pop();
-  layout.boxes = snap.boxes;
-  if (layout.manifest) layout.manifest.entries = snap.entries;
+  layout.boxes = snap;
   if (layout.sel !== null && layout.sel >= curBoxes().length) layout.sel = null;
   renderLayout();
 }
@@ -2634,150 +2680,91 @@ function editBox(fn, b = selBox()) {
   renderLayout();
 }
 
-// Give an asset role a new name. The image boxes of an art role follow it.
-function renameRole(e, name) {
-  blurProps();  // so the asset list draws again with the new entries
-  name = name.trim();
-  if (name === e.role || !layout.manifest.entries.includes(e)) return renderLayout();
-  if (!ROLE_RE.test(name)) {
-    alert(`${name}: a role name is a-z, 0-9 and _, and starts with a letter (it is a C name).`);
-    return renderLayout();
-  }
-  if (layout.manifest.entries.some((x) => x.role === name)) {
-    alert(`${name} is already a role.`);
-    return renderLayout();
-  }
-  layoutPush();
-  for (const b of allBoxes()) if (b.kind === "image" && b.name === e.role) b.name = name;
-  if (state.asset?.role === e.role) state.asset.role = name;
-  e.role = name;
-  renderLayout();
-}
-
-// Point a role at a file that the user picks. A file from outside the repo
-// is copied into assets/ when the layout is saved. Its image boxes take the
+// Show another file in an art box: a file from any folder. A file from
+// outside ART_DIR goes into it when the layout is saved. The box takes the
 // size of the file.
-async function chooseFile(e) {
+async function chooseArt(b) {
   const pick = await pickImages();
-  if (!pick || !layout.manifest.entries.includes(e)) return;
-  const path = await assetPath(pick, e.section);
-  if (path === null) return renderLayout();
-  layoutPush();
-  pointEntry(e, path);
-  renderLayout();
+  if (!pick) return;
+  const file = await importArt(pick);
+  if (file === null) return renderLayout();
+  editBox((x) => Object.assign(x, { file }, artSize(file)), b);
 }
 
-// Remove a role that no widget names in C. Its image boxes show a problem.
-function removeRole(e) {
-  if (!layout.manifest.entries.includes(e)) return;
-  layoutPush();
-  layout.manifest.entries.splice(layout.manifest.entries.indexOf(e), 1);
-  renderLayout();
-}
+let artPick = null;
 
-function pointEntry(e, path) {
-  e.path = path;
-  const f = fileOf(e);
-  if (e.section !== "art" || !f || f.missing) return;
-  for (const b of allBoxes()) if (b.kind === "image" && b.name === e.role) Object.assign(b, { w: f.w, h: f.h });
-}
-
-// Save in Pixels: the asset of role is now the file at path (a repo path).
-function pointRole(role, path) {
-  const e = entryOf(role);
-  if (!e) return;
-  layoutPush();
-  e.path = path.replace(/^assets\//, "");
-}
-
-// The role name for a file name: a C name.
-function roleFromName(name) {
-  const r = name.replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
-  return /^[a-z]/.test(r) ? r : `art_${r}`;
-}
-
-let assetPick = null;
-
-function fillAssetDialog() {
-  const file = $("assetFrom").value === "file";
+function fillArtDialog() {
+  const file = $("artFrom").value === "file";
   for (const el of document.querySelectorAll(".fromFile")) el.classList.toggle("off", !file);
   for (const el of document.querySelectorAll(".fromBlank")) el.classList.toggle("off", file);
 }
-$("assetFrom").addEventListener("change", fillAssetDialog);
-$("assetPick").addEventListener("click", async () => {
+$("artFrom").addEventListener("change", fillArtDialog);
+$("artPick").addEventListener("click", async () => {
   const pick = await pickImages();
   if (!pick) return;
-  assetPick = pick;
+  artPick = pick;
   const n = pick.files.length;
-  $("assetFile").textContent = pick.path ? `assets/${pick.path}`
+  $("artFile").textContent = pick.file ? artPath(pick.file)
     : n > 1 ? `${n} files, ${pick.files[0].name} to ${pick.files[n - 1].name}` : pick.files[0].name;
-  if (!$("assetRole").value) $("assetRole").value = roleFromName(pickStem(pick.files));
+  if (!$("artName").value) $("artName").value = cName(pickStem(pick.files));
 });
 
-// A new art or icon role: from a file in any folder, or a blank image that
-// opens in Pixels. A file that is not in the repo yet goes into assets/ when
-// the layout is saved.
-async function newAsset() {
-  if (!layout.manifest) return;
-  const dialog = $("assetDialog");
-  assetPick = null;
-  $("assetFile").textContent = "no file";
-  $("assetRole").value = "";
-  fillAssetDialog();
+// New art: from a file in any folder, or a blank image that opens in
+// Pixels. The new file goes into ART_DIR when the layout is saved.
+async function newArt() {
+  if (!layout.index) return;
+  const dialog = $("artDialog");
+  artPick = null;
+  $("artFile").textContent = "no file";
+  $("artName").value = "";
+  fillArtDialog();
   dialog.returnValue = "";
   dialog.showModal();
   await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
   if (dialog.returnValue !== "ok") return;
-  const section = $("assetKind").value, role = $("assetRole").value.trim();
-  if (!ROLE_RE.test(role) || layout.manifest.entries.some((e) => e.role === role)) {
-    alert(`${role}: give a new role name of a-z, 0-9 and _ that starts with a letter.`);
+  const stem = $("artName").value.trim();
+  if (!NAME_RE.test(stem)) {
+    alert(`${stem}: give a name of a-z, 0-9 and _ that starts with a letter (it is part of a C name).`);
     return;
   }
-  if ($("assetFrom").value === "file") {
-    if (!assetPick) {
-      alert("Choose a file for the new asset.");
+  if ($("artFrom").value === "file") {
+    if (!artPick) {
+      alert("Choose a file for the new art.");
       return;
     }
-    const path = await assetPath(assetPick, section);
-    if (path === null) return;
-    layoutPush();
-    layout.manifest.entries.push({ section, role, path, line: null, file: null });
-    const copy = layout.files[`assets/${path}`]?.blob ? " Save the layout to copy the file into the repo." : "";
-    layout.message = `${role} uses assets/${path}.${copy}`;
+    const file = await importArt(artPick, artPick.file ? null : stem);
+    if (file === null) return;
+    const path = artPath(file);
+    layout.message = layout.files[path].blob ? `${path} is new. Save the layout to write it.` : `${path} is art of the repo.`;
     renderLayout();
     return;
   }
-  const w = Math.round(Number($("assetW").value)), h = Math.round(Number($("assetH").value));
+  const w = Math.round(Number($("artW").value)), h = Math.round(Number($("artH").value));
   if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
     alert("The size must be from 1 to 512 px on each side.");
     return;
   }
-  if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
-  const path = `${section}/${role}.png`, full = `assets/${path}`;
-  const found = await readArt(layout.read, full);
-  layoutPush();
-  layout.manifest.entries.push({ section, role, path, line: null, file: null });
-  if (!found.missing) {
-    layout.files[full] = found;
-    layout.message = `${role} uses the file ${full}.`;
-    renderLayout();
+  const path = artPath(`${stem}.png`);
+  if (artFiles().some((f) => stemOf(f) === stem) || !(await readArt(layout.read, path)).missing) {
+    alert(`${stem} is the name of other art: give another name.`);
     return;
   }
+  if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
   const bits = new Uint8Array(w * h);
-  layout.files[full] = { bits, w, h, canvas: bitsCanvas(bits, w, h), blob: await pngBlob(bits, w, h) };
+  layout.files[path] = { bits, w, h, canvas: bitsCanvas(bits, w, h), blob: await pngBlob(bits, w, h) };
   setView("pixels");
   setSize(w, h);
-  resetDocument([new Uint8Array(w * h)], [FRAME_MS], `${role}.png`, null, { role, path: full });
+  resetDocument([new Uint8Array(w * h)], [FRAME_MS], `${stem}.png`, null, { path });
   state.dirty = true;
   updateChrome();
 }
 
-// An image box is the size of its art: a new size changes the canvas of the
+// An art box is the size of its art: a new size changes the canvas of the
 // art in Pixels, and Save there resizes the box.
 async function resizeArt(b, w, h) {
-  if (w < 1 || h < 1) return renderLayout();
-  await openAsset(b.name);
-  if (state.asset?.role === b.name) resizeCanvas(w, h);
+  if (w < 1 || h < 1 || !b.file) return renderLayout();
+  await openAsset(artPath(b.file));
+  if (state.asset?.path === artPath(b.file)) resizeCanvas(w, h);
 }
 
 function moveBox(dx, dy) {
@@ -2786,7 +2773,7 @@ function moveBox(dx, dy) {
 
 function resizeBox(dw, dh) {
   const b = selBox();
-  if (!b || b.kind === "image") return;
+  if (!b || isArt(b)) return;
   const w = Math.max(1, b.w + dw), h = Math.max(1, b.h + dh);
   if (w !== b.w || h !== b.h) editBox((x) => { x.w = w; x.h = h; });
 }
@@ -2812,8 +2799,7 @@ function freeSpot(w, h) {
 
 function fillAddNames() {
   const kind = $("addKind").value;
-  const names = kind === "widget" ? Object.keys(layout.index.widgets) : artRoles();
-  $("addName").replaceChildren(...names.map((n) => new Option(n, n)));
+  $("addName").replaceChildren(...Object.keys(layout.index.widgets).map((n) => new Option(n, n)));
   $("addName").classList.toggle("off", kind === "text");
   $("addText").classList.toggle("off", kind !== "text");
   for (const el of document.querySelectorAll(".fontRow")) el.classList.toggle("off", kind !== "text");
@@ -2821,8 +2807,17 @@ function fillAddNames() {
   if ([...$("addFont").options].map((o) => o.value).join() !== fonts.join()) {
     $("addFont").replaceChildren(...fonts.map((f) => new Option(f, f, false, f === layout.index.text_font)));
   }
+  $("addFile").replaceChildren(...artFiles().map((f) => new Option(f, f)));
+  fillAddFile();
 }
 $("addKind").addEventListener("change", fillAddNames);
+
+// The File row is for the art widget only.
+function fillAddFile() {
+  const art = $("addKind").value === "widget" && $("addName").value === ART;
+  for (const el of document.querySelectorAll(".fileRow")) el.classList.toggle("off", !art);
+}
+$("addName").addEventListener("change", fillAddFile);
 
 // A new box gets the smallest size of its widget, the size of its art, or
 // the size of its text. It goes to the first free place.
@@ -2837,21 +2832,26 @@ async function addBox() {
   const kind = $("addKind").value;
   const name = kind === "text" ? $("addText").value : $("addName").value;
   const font = kind === "text" ? $("addFont").value : "";
+  const file = kind === "widget" && name === ART ? $("addFile").value : "";
   if (!name) return;
+  if (kind === "widget" && name === ART && !file) {
+    alert("There is no art file: make one with Edit > New art.");
+    return;
+  }
   let size = { w: SCREEN_W, h: 16 };
   const widget = kind === "widget" ? layout.index.widgets[name] : null;
-  if (widget?.size || widget?.min) {
+  if (file) {
+    size = artSize(file);
+  } else if (widget?.size || widget?.min) {
     const [w, h] = widget.size ?? widget.min;
     size = { w, h };
-  } else if (kind === "image") {
-    size = artSize(name);
   } else if (kind === "text") {
     const f = layout.fonts[font];
     const width = f ? textBits(f, name, SCREEN_W, 1, "left").width ?? SCREEN_W : SCREEN_W;
     size = { w: Math.max(1, Math.min(SCREEN_W, width - 1)), h: f ? f.meta.line_height : 16 };
   }
   layoutPush();
-  const b = { kind, name, ...size, ...freeSpot(size.w, size.h), align: "left", font, line: null, file: null, shot: null };
+  const b = { kind, name, file, ...size, ...freeSpot(size.w, size.h), align: "left", font, line: null, orig: null, shot: null };
   curBoxes().push(b);
   layout.sel = curBoxes().length - 1;
   renderLayout();
@@ -2886,11 +2886,11 @@ function boxAt(c) {
   return null;
 }
 
-// The edges of the selected box under the pointer, or null. An image box
+// The edges of the selected box under the pointer, or null. An art box
 // keeps the size of its art.
 function edgesAt(e) {
   const b = selBox();
-  if (!b || b.kind === "image") return null;
+  if (!b || isArt(b)) return null;
   const r = lcanvas.getBoundingClientRect(), s = layout.scale;
   const px = e.clientX - r.left, py = e.clientY - r.top;
   const x0 = b.x * s, x1 = (b.x + b.w) * s, y0 = b.y * s, y1 = (b.y + b.h) * s;
@@ -2994,8 +2994,7 @@ const hatch = (() => {
 })();
 
 function drawBox(b, s) {
-  const entry = b.kind === "image" ? entryOf(b.name) : null;
-  const art = entry ? fileOf(entry)?.canvas ?? null : null;
+  const art = isArt(b) ? layout.files[artPath(b.file)]?.canvas ?? null : null;
   if (art) {
     lctx.drawImage(art, b.x * s, b.y * s, art.width * s, art.height * s);
     return;
@@ -3042,8 +3041,8 @@ function renderProps(b, problem) {
   };
   const number = (key) => {
     const input = Object.assign(document.createElement("input"), { type: "number", value: b[key] });
-    const art = b.kind === "image" && (key === "w" || key === "h");
-    input.title = art ? `${key}: an image box is the size of its art. A new size changes the art canvas in Pixels.` : key;
+    const art = isArt(b) && (key === "w" || key === "h");
+    input.title = art ? `${key}: an art box is the size of its art. A new size changes the art canvas in Pixels.` : key;
     input.addEventListener("change", () => {
       const v = Math.round(Number(input.value));
       if (!Number.isFinite(v) || v === b[key]) return;
@@ -3057,7 +3056,7 @@ function renderProps(b, problem) {
     s.append(...values.map((v) => new Option(v, v, false, v === b[key])));
     s.addEventListener("change", () => editBox((x) => {
       x[key] = s.value;
-      if (x.kind === "image" && key === "name") Object.assign(x, artSize(x.name));
+      if (key === "file") Object.assign(x, artSize(x.file));
     }, b));
     return s;
   };
@@ -3067,9 +3066,13 @@ function renderProps(b, problem) {
     const input = Object.assign(document.createElement("input"), { type: "text", value: b.name });
     input.addEventListener("change", () => editBox((x) => { x.name = input.value; }, b));
     row("text", input);
+  } else if (isArt(b)) {
+    row("widget", Object.assign(document.createElement("span"), { textContent: ART }));
+    const files = artFiles();
+    row("file", select("file", files.includes(b.file) ? files : [b.file, ...files]));
   } else {
-    const names = b.kind === "widget" ? Object.keys(layout.index?.widgets ?? {}) : artRoles();
-    row(b.kind, select("name", names.includes(b.name) ? names : [b.name, ...names]));
+    const names = Object.keys(layout.index?.widgets ?? {}).filter((n) => n !== ART);
+    row("widget", select("name", names.includes(b.name) ? names : [b.name, ...names]));
   }
   const xywh = document.createElement("span");
   xywh.className = "xywh";
@@ -3082,60 +3085,50 @@ function renderProps(b, problem) {
   if (problem) props.append(Object.assign(document.createElement("span"), { className: "problem", textContent: problem }));
 }
 
-// The assets of the selected box, or all icons and art with no box. A role
-// that no widget names in C can change its name, and an icon or art role can
-// change its file.
+// The asset files of the selected box, or with no box all art files and the
+// images of the widgets. Edit opens a file in Pixels. Choose gives an art
+// box a file from any folder.
 function renderArtList(b) {
   const list = $("artList");
-  // Keep the role field that the user types in.
-  if (list.box === b && isField(document.activeElement) && list.contains(document.activeElement)) return;
   list.box = b;
   $("assetsTitle").textContent = b ? "Assets of the box" : "Assets";
-  const roles = b ? boxAssets(b) : (layout.manifest?.entries ?? []).filter((e) => e.section !== "fonts").map((e) => e.role);
-  const rows = roles.map((role) => {
-    const info = assetInfo(role), e = entryOf(role);
+  const images = Object.values(layout.index?.widgets ?? {}).flatMap((w) => w.assets);
+  const paths = b ? boxAssets(b) : layout.index ? [...new Set([...artFiles().map(artPath), ...images])] : [];
+  const span = (className, textContent) => Object.assign(document.createElement("span"), { className, textContent });
+  const rows = paths.map((path) => {
+    const info = assetInfo(path);
     const row = document.createElement("div");
     row.className = "asset" + (info.missing ? " bad" : "");
-    row.dataset.role = role;
-    let name;
-    if (e && renamable(e)) {
-      name = Object.assign(document.createElement("input"), { type: "text", value: role, className: "role", title: "The role name" });
-      name.addEventListener("change", () => renameRole(e, name.value));
-    } else {
-      name = Object.assign(document.createElement("span"), { className: "role", textContent: role });
-      name.title = e ? "A widget uses this name in C" : "A font sheet";
-    }
-    const size = Object.assign(document.createElement("span"), { className: "size", textContent: info.missing ? "no file" : `${info.w}x${info.h}` });
-    const edit = Object.assign(document.createElement("button"), { textContent: "Edit", title: `Edit ${info.path} in Pixels` });
-    edit.addEventListener("click", () => openAsset(role));
+    row.dataset.path = path;
+    const edit = Object.assign(document.createElement("button"), { textContent: "Edit", title: `Edit ${path} in Pixels` });
+    edit.addEventListener("click", () => openAsset(path));
     const file = document.createElement("div");
     file.className = "file";
-    const path = Object.assign(document.createElement("span"), { className: "path", textContent: info.path, title: info.path });
-    file.append(path);
-    if (e && fileOf(e)?.blob && !fileOf(e).downloaded) {
-      file.append(Object.assign(document.createElement("span"), { className: "new", textContent: "new", title: "Save layout writes this file" }));
+    file.append(Object.assign(span("path", path), { title: path }));
+    if (layout.files[path]?.blob && !layout.files[path].downloaded) {
+      file.append(Object.assign(span("new", "new"), { title: "Save layout writes this file" }));
     }
-    if (e) {
-      const choose = Object.assign(document.createElement("button"), { textContent: "Choose...", title: "Give the role a PNG or GIF from any folder" });
-      choose.addEventListener("click", () => chooseFile(e));
+    if (b && isArt(b)) {
+      const choose = Object.assign(document.createElement("button"), { textContent: "Choose...", title: "Show a PNG or GIF from any folder in the box" });
+      choose.addEventListener("click", () => chooseArt(b));
       file.append(choose);
     }
-    if (e && renamable(e)) {
-      const remove = Object.assign(document.createElement("button"), { textContent: "Remove", title: "Remove the role from assets.toml" });
-      remove.addEventListener("click", () => removeRole(e));
-      file.append(remove);
-    }
-    row.append(name, size, edit, file);
+    row.append(span("name", assetName(path)), span("size", info.missing ? "no file" : `${info.w}x${info.h}`), edit, file);
     return row;
   });
-  if (!b && layout.manifest) {
-    const add = Object.assign(document.createElement("button"), { textContent: "New asset..." });
-    add.dataset.act = "newAsset";
+  if (!b && layout.index) {
+    const add = Object.assign(document.createElement("button"), { textContent: "New art..." });
+    add.dataset.act = "newArt";
     rows.push(add);
+  }
+  if (b && isArt(b) && !b.file) {
+    const choose = Object.assign(document.createElement("button"), { textContent: "Choose...", title: "Show a PNG or GIF from any folder in the box" });
+    choose.addEventListener("click", () => chooseArt(b));
+    rows.push(choose);
   }
   if (!rows.length) {
     const text = b ? "This box has no asset files." : "Open the repo to see its assets.";
-    rows.push(Object.assign(document.createElement("span"), { className: "note", textContent: text }));
+    rows.push(span("note", text));
   }
   list.replaceChildren(...rows);
 }
@@ -3170,7 +3163,8 @@ function renderLayout() {
   if (sel) {
     // The tag of the selected box: its kind in bold, then its name.
     const bold = "bold 11px ui-monospace, Menlo, monospace", plain = "11px ui-monospace, Menlo, monospace";
-    const kind = `${sel.kind}:`, name = ` ${sel.name}`;
+    const [k, n] = labelParts(sel);
+    const kind = `${k}:`, name = ` ${n}`;
     lctx.font = bold;
     const kw = lctx.measureText(kind).width;
     lctx.font = plain;
@@ -3190,7 +3184,8 @@ function renderLayout() {
     const row = document.createElement("div");
     row.className = (i === layout.sel ? "cur " : "") + (bad.has(i) ? "bad" : "");
     const span = (className, text) => Object.assign(document.createElement("span"), { className, textContent: text });
-    row.append(span("kind", b.kind), ` ${b.name} `, span("where", `${b.x},${b.y} ${b.w}x${b.h}`));
+    const [kind, name] = labelParts(b);
+    row.append(span("kind", kind), ` ${name} `, span("where", `${b.x},${b.y} ${b.w}x${b.h}`));
     row.title = bad.get(i) ?? "";
     row.addEventListener("click", () => selectBox(i));
     return row;
@@ -3206,10 +3201,10 @@ function renderLayout() {
   } else {
     const where = layout.hover ? `x ${layout.hover.x} y ${layout.hover.y}   ` : "";
     const what = sel ? `${label(sel)} at ${sel.x},${sel.y} ${sel.w}x${sel.h}${bad.has(layout.sel) ? ": " + bad.get(layout.sel) : ""}   ` : "";
-    status = `${where}${what}${layout.message || "layout.toml"}${layoutDirty() ? " *" : ""}`;
+    status = `${where}${what}${layout.message || `${layout.theme}.toml`}${layoutDirty() ? " *" : ""}`;
   }
   $("status").textContent = status;
-  document.title = `${layoutDirty() ? "* " : ""}layout.toml - 1-bit pixel editor`;
+  document.title = `${layoutDirty() ? "* " : ""}${layout.theme ?? "layout"} - 1-bit pixel editor`;
 }
 
 // Pixels: the asset that Layout opened, and the way back.
@@ -3221,7 +3216,7 @@ function renderAssetInfo() {
   }
   const back = Object.assign(document.createElement("button"), { textContent: "Back to layout" });
   back.dataset.act = "layoutView";
-  info.replaceChildren(`${state.asset.role}`, back);
+  info.replaceChildren(assetName(state.asset.path), back);
   info.title = state.asset.path;
 }
 
@@ -3310,7 +3305,7 @@ const ACTIONS = {
   copy: { run: copySel },
   cut: { run: cutSel },
   paste: { run: pasteMenu },
-  newAsset: { run: newAsset, enabled: () => layout.manifest !== null },
+  newArt: { run: newArt, enabled: () => layout.index !== null },
   layoutView: { run: () => setView("layout"), pressed: () => view === "layout" },
   pixelView: { run: () => setView("pixels"), pressed: () => view !== "layout" },
   central: { run: () => setHalf("central"), pressed: () => layout.half === "central" },

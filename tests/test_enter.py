@@ -39,14 +39,13 @@ def test_enter_and_escape(editor: Editor) -> None:
     ed.finish()
     assert ed.js("(n) => curBoxes().length === n + 1", before), "Escape adds no box"
 
-    # New asset: Enter in the role field creates it.
-    ed.start("newAsset()")
-    page.select_option("#assetFrom", "blank")
-    page.select_option("#assetKind", "icons")
-    page.fill("#assetRole", "enter_icon")
-    page.press("#assetRole", "Enter")
+    # New art: Enter in the name field creates it.
+    ed.start("newArt()")
+    page.select_option("#artFrom", "blank")
+    page.fill("#artName", "enter_art")
+    page.press("#artName", "Enter")
     ed.finish()
-    assert ed.js("() => entryOf('enter_icon') !== null && document.body.classList.contains('pixels')"), "Enter creates the new asset"
+    assert ed.js("() => artFiles().includes('enter_art.png') && document.body.classList.contains('pixels')"), "Enter creates the new art"
 
     # New image: Enter in the width field makes the image.
     ed.start("(state.dirty = false, newImage())")

@@ -151,7 +151,7 @@ def test_edit_boxes_and_save(ed: Editor) -> None:
 
     # Save: the changed lines only, the new box at the end of central.
     _, saved = ed.download(lambda: page.keyboard.press("ControlOrMeta+s"))
-    a, b = (ed.site / "assets/layout.toml").read_text().split("\n"), saved.split("\n")
+    a, b = (ed.site / "themes/eye.toml").read_text().split("\n"), saved.split("\n")
     removed = [line for line in a if line not in b]
     added = [line for line in b if line not in a]
     assert len(removed) == 3 and len(added) == 3, f"save changes 3 lines and adds 1:\nremoved {removed}\nadded {added}"
@@ -163,13 +163,13 @@ def test_edit_boxes_and_save(ed: Editor) -> None:
 def test_output_lists_its_badges(ed: Editor) -> None:
     ed.page.click("#boxList div:nth-child(2)")
     art = ed.page.eval_on_selector_all("#artList > div", "(ds) => ds.map((d) => d.textContent)")
-    assert len(art) == 4 and art[0].startswith("output_icon_bt"), f"output lists its 4 badges: {art}"
+    assert len(art) == 4 and art[0].startswith("output/bt.png"), f"output lists its 4 badges: {art}"
 
 
 def test_text_draws_as_the_previews(ed: Editor) -> None:
     # The editor draws each text box from the font sheet as the generator does.
-    same = ed.js("""() => HALVES.flatMap((role) => layout.boxes[role].filter((b) => b.kind === "text" && b.shot).map((b) => {
-      const pv = layout.previews[role], p = pv.scale;
+    same = ed.js("""() => HALVES.flatMap((half) => layout.boxes[half].filter((b) => b.kind === "text" && b.shot).map((b) => {
+      const pv = layout.previews[half], p = pv.scale;
       const c = document.createElement("canvas");
       c.width = pv.img.width;
       c.height = pv.img.height;
@@ -182,7 +182,7 @@ def test_text_draws_as_the_previews(ed: Editor) -> None:
         const i = (((b.shot.y + y) * p + (p >> 1)) * c.width + (b.shot.x + x) * p + (p >> 1)) * 4;
         if ((d[i] > 128 ? 1 : 0) !== t.bits[y * b.w + x]) diff++;
       }
-      return `${role} ${b.name}: ${diff}`;
+      return `${half} ${b.name}: ${diff}`;
     }))""")
     assert same and all(x.endswith(": 0") for x in same), f"the editor draws each text as the previews: {same}"
 
@@ -195,7 +195,7 @@ def test_open_assets_in_pixels(ed: Editor) -> None:
     page.click("#boxList div:nth-child(2)")
     page.click("#artList .asset:nth-child(1) button")
     page.wait_for_function("() => document.body.classList.contains('pixels')")
-    assert "bluetooth.png" in status(ed) and "output_icon_bt" in (page.text_content("#assetInfo") or ""), (
+    assert "bt.png" in status(ed) and "output/bt.png" in (page.text_content("#assetInfo") or ""), (
         f"Pixels opens the badge: {status(ed)}"
     )
     assert page.is_visible('[data-act="pen"]') and page.is_hidden('[data-act="addBox"]'), "pixel tools shown, layout tools hidden"
