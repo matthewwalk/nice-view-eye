@@ -82,6 +82,26 @@ def drag(ed: Editor, a: tuple[float, float], b: tuple[float, float], steps: int 
         keyboard.up("Shift")
 
 
+def crop_outline(ed: Editor, w: int, h: int) -> tuple[int, int, int, int]:
+    """The crop box (x, y, w, h) in px of the w x h shrunk image, from its outline in the accent color."""
+    return tuple(ed.js(
+        """([w, h]) => {
+          const c = $("shrinkCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+          for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4;
+            if (d[i] === 0x7a && d[i + 1] === 0xa2 && d[i + 2] === 0xf7) {
+              x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+            }
+          }
+          const kx = c.width / w, ky = c.height / h;
+          const x = Math.round(x0 / kx), y = Math.round(y0 / ky);
+          return [x, y, Math.round((x1 + 1) / kx) - x, Math.round((y1 + 1) / ky) - y];
+        }""",
+        [w, h],
+    ))
+
+
 def lit_counts(ed: Editor) -> list[int]:
     return ed.js("() => state.frames.map((f) => f.reduce((a, v) => a + v, 0))")
 
@@ -256,6 +276,52 @@ def test_crop_target_and_frames_from_pngs(editor: Editor, sample_art: SampleArt)
 
 def check_dialogs(ed: Editor) -> None:
     assert all(d.startswith("Discard") for d in ed.dialogs), f"no other dialogs {ed.dialogs}"
+
+
+def test_move_crop(editor: Editor, sample_art: SampleArt) -> None:
+    # 5b. A drag that starts in the crop moves it, and the crop stays in the image.
+    ed = editor
+    open_editor(ed)
+    full_w, full_h = sample_art.gif_size[0] // 2, sample_art.gif_size[1] // 2
+    new_from_files(ed, "art", [file_payload(sample_art.gif)])
+    ed.page.fill("#assetRole", "skull_move")
+    ok_create(ed)
+    dialog_open(ed)
+    ed.js("() => { $('shrinkTrim').checked = false; $('shrinkTrim').dispatchEvent(new Event('change')); }")
+    box = canvas_box(ed)
+
+    def px(x: float, y: float) -> tuple[float, float]:
+        return box["x"] + (x / full_w) * box["w"], box["y"] + (y / full_h) * box["h"]
+
+    def cursor() -> str:
+        return ed.js("() => $('shrinkStage').style.cursor")
+
+    ed.page.mouse.move(*px(45, 85))
+    assert cursor() == "", "with no crop, the stage has the crop cursor"
+    drag(ed, px(20, 50), px(70, 120))
+    assert crop_outline(ed, full_w, full_h) == (20, 50, 50, 70), f"the crop: {crop_outline(ed, full_w, full_h)}"
+
+    ed.page.mouse.move(*px(45, 85))
+    assert cursor() == "move", "the pointer on the crop shows the move cursor"
+    drag(ed, px(45, 85), px(60, 95))
+    moved = crop_outline(ed, full_w, full_h)
+    assert moved == (35, 60, 50, 70), f"a drag in the crop moves it 15 px right and 10 px down: {moved}"
+    assert result(st(ed)["text"]) == (50, 70), "the moved crop keeps its size"
+
+    drag(ed, px(60, 95), (box["x"] + box["w"] + 200, box["y"] + box["h"] + 200))
+    corner = crop_outline(ed, full_w, full_h)
+    assert corner == (full_w - 50, full_h - 70, 50, 70), f"the crop stops at the bottom right corner: {corner}"
+
+    drag(ed, px(full_w - 40, full_h - 60), px(full_w - 10, full_h - 20), shift=True)
+    shaped = result(st(ed)["text"])
+    assert shaped != (50, 70), f"Shift+drag in the crop makes a new crop: {shaped}"
+
+    ed.page.click("#shrinkWhole")
+    ed.page.mouse.move(*px(45, 85))
+    assert cursor() == "", "the whole image is no crop: a drag on it makes a crop"
+    ed.page.click('#shrinkDialog button[value="cancel"]')
+    ed.finish()
+    check_dialogs(ed)
 
 
 def test_open_image_shows_the_dialog(editor: Editor, sample_art: SampleArt) -> None:

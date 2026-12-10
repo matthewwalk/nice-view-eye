@@ -264,7 +264,7 @@
         <button class="px" data-act="zoomIn">Zoom in <kbd>+</kbd></button>
         <button class="px" data-act="zoomOut">Zoom out <kbd>-</kbd></button>
         <button class="px" data-act="zoomFit">Fit to window <kbd>0</kbd></button>
-        <button class="px" data-act="grid">Grid <kbd>G</kbd></button>
+        <button data-act="grid">Grid <kbd>G</kbd></button>
         <button class="px" data-act="onion">Onion skin <kbd>O</kbd></button>
       </div>
     </div>
@@ -339,7 +339,7 @@
         <dt>A, Delete</dt><dd>add, delete a box</dd>
         <dt>Tab, Esc</dt><dd>next box, no box</dd>
         <dt>C, P</dt><dd>central, peripheral</dd>
-        <dt>L</dt><dd>pixels</dd>
+        <dt>G, L</dt><dd>grid, pixels</dd>
       </dl>
     </details>
     <p class="note">A red box is off the screen, overlaps a box or is too small. A box with a hatch
@@ -442,6 +442,7 @@
     <input id="shrinkMs" class="shrinkMany" type="number" min="10" max="65530" value="100">
     <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
     <p class="note wide">Drag to crop, also from outside the image. Shift keeps the shape of the target.
+      Drag in the crop to move it.
       <button type="button" id="shrinkWhole">Whole image</button></p>
     <p id="shrinkSize" class="note wide"></p>
     <div class="buttons"><button value="ok" id="shrinkOk">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
@@ -515,22 +516,7 @@ function renderEditor() {
   ectx.imageSmoothingEnabled = false;
   ectx.drawImage(buffer, 0, 0, W * s, H * s);
   const font = state.grid ? glyphGrid() : null;
-  if (state.grid && s >= 4) {
-    ectx.lineWidth = 1;
-    ectx.strokeStyle = "rgba(255,255,255,0.07)";
-    ectx.beginPath();
-    for (let x = 1; x < W; x++) { ectx.moveTo(x * s + 0.5, 0); ectx.lineTo(x * s + 0.5, H * s); }
-    for (let y = 1; y < H; y++) { ectx.moveTo(0, y * s + 0.5); ectx.lineTo(W * s, y * s + 0.5); }
-    ectx.stroke();
-    if (!font) {
-      // The center lines help with symmetric art.
-      ectx.strokeStyle = "rgba(122,162,247,0.35)";
-      ectx.beginPath();
-      ectx.moveTo((W / 2) * s + 0.5, 0); ectx.lineTo((W / 2) * s + 0.5, H * s);
-      ectx.moveTo(0, (H / 2) * s + 0.5); ectx.lineTo(W * s, (H / 2) * s + 0.5);
-      ectx.stroke();
-    }
-  }
+  if (state.grid && s >= 4) drawGrid(ectx, W, H, s, !font);
   // The glyph grid shows at each zoom, so you can find a glyph from far out.
   if (font && s >= 2) drawGlyphGrid(font, s);
   if (state.sel) {
@@ -553,6 +539,23 @@ function renderEditor() {
 
 // The font of the open image, if it is a font sheet that Layout opened, at
 // the size that its font.toml gives. Else null.
+// The pixel grid of a w x h image drawn at s canvas px for each px. The
+// center lines help with symmetric art and with boxes that you center.
+function drawGrid(ctx, w, h, s, center) {
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,0.07)";
+  ctx.beginPath();
+  for (let x = 1; x < w; x++) { ctx.moveTo(x * s + 0.5, 0); ctx.lineTo(x * s + 0.5, h * s); }
+  for (let y = 1; y < h; y++) { ctx.moveTo(0, y * s + 0.5); ctx.lineTo(w * s, y * s + 0.5); }
+  ctx.stroke();
+  if (!center) return;
+  ctx.strokeStyle = "rgba(122,162,247,0.35)";
+  ctx.beginPath();
+  ctx.moveTo((w / 2) * s + 0.5, 0); ctx.lineTo((w / 2) * s + 0.5, h * s);
+  ctx.moveTo(0, (h / 2) * s + 0.5); ctx.lineTo(w * s, (h / 2) * s + 0.5);
+  ctx.stroke();
+}
+
 function glyphGrid() {
   const info = state.asset && layout.index?.assets[state.asset.role];
   const font = info?.font && layout.index.fonts[info.font];
@@ -1590,6 +1593,7 @@ const layout = {
   fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
   half: "central",
   sel: null,         // the index of the selected box in boxes[half]
+  grid: false,       // the pixel grid (G), off until you need it to align boxes
   hover: null,       // the screen pixel under the pointer
   drag: null,        // {start, rect, edges, pushed}; edges is null for a move
   undo: [],
@@ -2135,14 +2139,27 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
   // outside the image, on the black of the stage: its points stop at the
   // edges of the image, so a drag across the whole width crops only the top
   // and the bottom. With Shift the box has the shape of the target, so Fit
-  // makes it fill the target.
+  // makes it fill the target. A drag that starts in the crop box moves the
+  // box, and the box stays in the image.
   const stage = $("shrinkStage");
-  const at = (e) => {
+  stage.style.cursor = "";
+  const at = (e, round = Math.round) => {
     const g = gridOf(ss, params().s), r = c.getBoundingClientRect();
     return {
-      x: Math.min(g.w, Math.max(0, Math.round(((e.clientX - r.left) / r.width) * g.w))),
-      y: Math.min(g.h, Math.max(0, Math.round(((e.clientY - r.top) / r.height) * g.h))),
+      x: Math.min(g.w, Math.max(0, round(((e.clientX - r.left) / r.width) * g.w))),
+      y: Math.min(g.h, Math.max(0, round(((e.clientY - r.top) / r.height) * g.h))),
     };
+  };
+  const cropBox = () => {
+    const g = gridOf(ss, params().s);
+    const x = Math.round(crop.x0 * g.w), y = Math.round(crop.y0 * g.h);
+    return { x, y, w: Math.round(crop.x1 * g.w) - x, h: Math.round(crop.y1 * g.h) - y };
+  };
+  // The whole image is no crop: a drag on it makes a crop.
+  const onCrop = (e) => {
+    if (e.shiftKey || (crop.x0 === 0 && crop.y0 === 0 && crop.x1 === 1 && crop.y1 === 1)) return false;
+    const p = at(e, (v) => v), b = cropBox();
+    return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
   };
   const dragBox = (a, b, shape) => {
     let w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
@@ -2162,12 +2179,22 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
     if (e.button !== 0) return;
     stage.setPointerCapture(e.pointerId);
     const p = at(e);
-    drag = { from: p, box: dragBox(p, p, e.shiftKey) };
+    drag = onCrop(e) ? { move: p, start: cropBox(), box: cropBox() } : { from: p, box: dragBox(p, p, e.shiftKey) };
     show();
   };
   stage.onpointermove = (e) => {
-    if (!drag) return;
-    drag.box = dragBox(drag.from, at(e), e.shiftKey);
+    if (!drag) {
+      stage.style.cursor = onCrop(e) ? "move" : "";
+      return;
+    }
+    if (drag.move) {
+      const g = gridOf(ss, params().s), p = at(e), b = drag.start;
+      const x = Math.min(g.w - b.w, Math.max(0, b.x + p.x - drag.move.x));
+      const y = Math.min(g.h - b.h, Math.max(0, b.y + p.y - drag.move.y));
+      drag.box = { ...b, x, y };
+    } else {
+      drag.box = dragBox(drag.from, at(e), e.shiftKey);
+    }
     show();
   };
   stage.onpointerup = () => {
@@ -3069,6 +3096,7 @@ function renderLayout() {
   lctx.fillStyle = `rgb(${DARK})`;
   lctx.fillRect(0, 0, lcanvas.width, lcanvas.height);
   for (const b of boxes) drawBox(b, s);
+  if (layout.grid && s >= 3) drawGrid(lctx, SCREEN_W, SCREEN_H, s, true);
   boxes.forEach((b, i) => {
     const cur = i === layout.sel;
     lctx.lineWidth = cur ? 2 : 1;
@@ -3182,6 +3210,7 @@ function layoutKey(e) {
   } else if (k === "escape") selectBox(null);
   else if (k === "c") setHalf("central");
   else if (k === "p") setHalf("peripheral");
+  else if (k === "g") ACTIONS.grid.run();
   else if (k === "l") setView("pixels");
   else return;
   e.preventDefault();
@@ -3226,7 +3255,10 @@ const ACTIONS = {
   zoomIn: { run: () => zoomStep(1), enabled: () => state.scale < ZOOMS.at(-1) },
   zoomOut: { run: () => zoomStep(-1), enabled: () => state.scale > ZOOMS[0] },
   zoomFit: { run: zoomFit },
-  grid: { run: () => toggle("grid"), pressed: () => state.grid },
+  grid: {
+    run: () => (view === "layout" ? ((layout.grid = !layout.grid), renderLayout()) : toggle("grid")),
+    pressed: () => (view === "layout" ? layout.grid : state.grid),
+  },
   onion: { run: () => toggle("onion"), pressed: () => state.onion },
   pen: { run: () => setTool("pen"), pressed: () => state.tool === "pen" },
   eraser: { run: () => setTool("eraser"), pressed: () => state.tool === "eraser" },
