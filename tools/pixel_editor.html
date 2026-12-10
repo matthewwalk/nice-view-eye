@@ -1680,9 +1680,9 @@ async function sameBytes(a, b) {
 // its place in assets/ when it is in the repo folder, else null.
 async function pickImage() {
   if (window.showOpenFilePicker) {
+    const startIn = await layout.dir?.getDirectoryHandle("assets").catch(() => undefined);
     let handle;
     try {
-      const startIn = layout.dir ? await layout.dir.getDirectoryHandle("assets") : undefined;
       [handle] = await showOpenFilePicker({ types: [OPEN_TYPE], ...(startIn && { startIn }) });
     } catch {
       return null;  // the user closed the picker
