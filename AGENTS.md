@@ -36,15 +36,19 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   `tools/gen_assets.py.lock`. There is no `pyproject.toml`.
 - **Format:** `.clang-format` (LLVM base, 4-space indent, 100 columns), run
   as a pinned clang-format through `uvx`.
-- **Tools:** only uv is needed. The Makefile pins the versions.
+- **Tests:** pytest with Playwright (`tests/`). uv installs the pinned
+  packages. The browser tests use the Google Chrome of the computer.
+- **Tools:** only uv is needed (and Google Chrome for `make test`). The
+  Makefile pins the versions.
 
 ## Key commands
 
 ```bash
-# The Makefile has these as `make assets` and `make format`. `make editor`
-# serves the repo on 127.0.0.1 and opens tools/pixel_editor.html. `make`
-# alone lists the targets. docs/pixel-editor.md is the user guide for the
-# editor: change it when you change the editor's controls.
+# The Makefile has these as `make assets`, `make format` and `make test`.
+# `make editor` serves the repo on 127.0.0.1 and opens
+# tools/pixel_editor.html. `make` alone lists the targets.
+# docs/pixel-editor.md is the user guide for the editor: change it when you
+# change the editor's controls.
 #
 # A push to main that changes tools/pixel_editor.html publishes it on GitHub
 # Pages (.github/workflows/pages.yml). A pushed v* tag makes a GitHub release
@@ -57,6 +61,9 @@ uv run --locked tools/gen_assets.py
 # Format C code with the pinned clang-format (version in the Makefile).
 find boards -name '*.[ch]' ! -path '*/generated/*' | xargs uvx clang-format@23.1.5 -i
 
+# Run the tests (the pinned pytest command is in the Makefile).
+make test
+
 # Local firmware build from a ZMK checkout (west workspace). Build each half
 # separately. The module path must be absolute.
 west build -d build/left -b nice_nano//zmk -- \
@@ -64,9 +71,25 @@ west build -d build/left -b nice_nano//zmk -- \
   -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-eye"
 ```
 
-There are no tests. A change is verified when the firmware builds for both
-the central and the peripheral half, and when the previews in `docs/` look
-correct. The user's zmk-configs are sibling checkouts
+`make test` runs the tests in `tests/`. It needs uv and Google Chrome, and
+it writes nothing into the repo. The tests cover:
+
+- **The editor** (`tools/pixel_editor.html`): the Layout view (boxes,
+  problems, undo, Save layout), the asset list (roles, new files, import),
+  the Shrink and crop dialog, Pixels, and the dialogs. Each test opens the
+  editor in headless Chrome from a local server. The server gives `tools/`
+  of the worktree, and `assets/` and `docs/` of the last commit, so that
+  art that is not committed yet does not change the result. The art for
+  the Shrink and crop dialog is made with Pillow when the tests start.
+- **The generator** (`tools/gen_assets.py`): `make assets` gives no change
+  to the generated files (if this test fails, run `make assets`), each
+  problem in the layout, the icons or the fonts stops the generator with
+  its message, the default font, and the rule of a lit pixel (`to_1bit`).
+
+Run `make test` after a change to the editor or to the generator. A change
+to the firmware is verified when the firmware builds for both the central
+and the peripheral half, and when the previews in `docs/` look correct.
+The user's zmk-configs are sibling checkouts
 (`../zmk-config-soflechocwireless`, `../corne-wireless-view-zmk-config`).
 Their GitHub Actions also build the firmware.
 
@@ -205,7 +228,7 @@ match the files you change:
 │   ├── Kconfig.shield, Kconfig.defconfig, *.conf, *.overlay, *.zmk.yml
 ├── zephyr/module.yml            # makes the repo a Zephyr module
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
-├── Makefile                     # make assets, make editor, make format
+├── Makefile                     # make assets, make editor, make format, make test
 ├── assets/
 │   ├── assets.toml              # the manifest: role -> asset file
 │   ├── layout.toml              # the boxes of each half: widgets, images, text
@@ -215,5 +238,6 @@ match the files you change:
 ├── GLOSSARY.md                  # the words for the screen, the assets and the editor
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
 ├── tools/pixel_editor.html      # the editor: Layout view (layout.toml), Pixels view (the images)
+├── tests/                       # pytest: the editor in headless Chrome, and the generator
 └── docs/                        # previews and editor.json (generated), editor screenshots, pixel-editor.md
 ```

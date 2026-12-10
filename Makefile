@@ -1,12 +1,14 @@
 # Regenerate the generated sources and the docs/ previews, serve the pixel
-# editor, and format the C code. Run `make` alone for the list of targets.
+# editor, format the C code, and run the tests. Run `make` alone for the list of targets.
 
-.PHONY: help assets editor format
+.PHONY: help assets editor format test
 .DEFAULT_GOAL := help
 
 EDITOR_PORT ?= 8000
-# uv pins the tools: the generator's lockfile, and this clang-format.
+# uv pins the tools: the generator's lockfile, this clang-format, and the
+# test packages.
 CLANG_FORMAT = uvx clang-format@23.1.5
+PYTEST = uv run --no-project --python '>=3.11' --with pytest==9.2.0 --with playwright==1.65.3 --with pillow==13.0.0 pytest
 EDITOR_URL = http://127.0.0.1:$(EDITOR_PORT)/tools/pixel_editor.html
 
 # The text after `##` on a target line is its help.
@@ -28,3 +30,7 @@ editor: ## Serve the repo on 127.0.0.1 and open the pixel editor (EDITOR_PORT=80
 # Generated files stay as written.
 format: ## Format the C sources with clang-format
 	find boards -name '*.[ch]' ! -path '*/generated/*' | xargs $(CLANG_FORMAT) -i
+
+# The browser tests use Google Chrome. The tests write nothing into the repo.
+test: ## Run the tests
+	PYTHONDONTWRITEBYTECODE=1 $(PYTEST) -p no:cacheprovider tests
