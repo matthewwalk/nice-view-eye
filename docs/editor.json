@@ -69,6 +69,24 @@
         9
       ]
     },
+    "profiles_skulls": {
+      "file": "boards/shields/nice_view_eye/widgets/profile_skulls.c",
+      "assets": [
+        "skull_icon_active",
+        "skull_icon_inactive",
+        "profile_number_1",
+        "profile_number_2",
+        "profile_number_3",
+        "profile_number_4",
+        "profile_number_5",
+        "profile_indicator"
+      ],
+      "min": [
+        43,
+        32
+      ],
+      "size": null
+    },
     "wpm_chart": {
       "file": "boards/shields/nice_view_eye/widgets/wpm.c",
       "assets": [

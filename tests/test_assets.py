@@ -234,8 +234,8 @@ def test_roles_files_new_assets_and_save(ed: Editor, manifest: str) -> None:
 
     files2 = ed.downloads(4, lambda: ed.js("() => { saveLayout(); }"))
     lines = files2["assets.toml"].split("\n")
-    inactive = next(i for i, line in enumerate(lines) if line.startswith("profile_icon_inactive"))
-    assert lines.index('test_icon = "icons/test_icon.png"') == inactive + 1, "the new role goes at the end of [icons]"
+    last = next(i for i, line in enumerate(lines) if line.startswith("profile_indicator"))
+    assert lines.index('test_icon = "icons/test_icon.png"') == last + 1, "the new role goes at the end of [icons]"
     assert 'my_eye = "art/My_Eye.gif"' in lines, "the new art role is in [art]"
     assert "test_icon.png" in files2 and "My_Eye.gif" in files2, f"Save downloads the new files: {list(files2)}"
     assert not any(new for *_, new in asset_rows(ed)) and ed.js("() => !layoutDirty()"), "after the save no file is marked new"
