@@ -210,6 +210,7 @@
   #shrinkDialog .row { display: flex; align-items: center; gap: 6px; }
   #shrinkRange { flex: 1; }
   #shrinkScale { width: 64px; }
+  #shrinkTW, #shrinkTH { width: 56px; }
   #shrinkStage { background: #000; display: flex; justify-content: center; align-items: center; height: 360px; width: 460px; overflow: hidden; }
   #shrinkStage { cursor: crosshair; touch-action: none; user-select: none; }
 </style>
@@ -424,6 +425,10 @@
     <label for="shrinkScale">Shrink</label>
     <span class="row"><input id="shrinkRange" type="range" min="1" max="16" step="0.05" aria-label="Shrink">
       <input id="shrinkScale" type="number" min="1" max="16" step="0.05"> <button type="button" id="shrinkFit">Fit</button></span>
+    <label for="shrinkTW">Target</label>
+    <span class="row"><input id="shrinkTW" type="number" min="1" max="512" aria-label="Target width"> x
+      <input id="shrinkTH" type="number" min="1" max="512" aria-label="Target height">
+      <span class="note">px: Fit and Shift+drag use it</span></span>
     <label for="shrinkInk">Ink</label>
     <span><input id="shrinkInk" type="number" min="0" max="100" step="5" value="40"> <span class="note">% of a cell that must be lit</span></span>
     <label for="shrinkTrim">Border</label>
@@ -433,7 +438,7 @@
     <label for="shrinkMs" class="shrinkMany">Frame ms</label>
     <input id="shrinkMs" class="shrinkMany" type="number" min="10" max="65530" value="100">
     <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
-    <p class="note wide">Drag to crop, also from outside the image. Shift keeps the shape of the display.
+    <p class="note wide">Drag to crop, also from outside the image. Shift keeps the shape of the target.
       <button type="button" id="shrinkWhole">Whole image</button></p>
     <p id="shrinkSize" class="note wide"></p>
     <div class="buttons"><button value="ok" id="shrinkOk">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
@@ -2018,15 +2023,23 @@ function shrinkAll(ss, s, ink, crop, trim) {
 
 const roundSize = (v) => Math.round(v * 20) / 20;  // steps of 0.05
 
-// The smallest shrink at which the result fits the display.
-function fitShrink(ss, s, ink, crop, trim) {
+// The smallest shrink at which the result fits target {w, h}.
+function fitShrink(ss, s, ink, crop, trim, target) {
   const box = keptBox(ss, gridOf(ss, s), ink, crop, trim);
-  let t = Math.max(1, roundSize(s * Math.max(box.w / SCREEN_W, box.h / SCREEN_H) - 0.5));
+  let t = Math.max(1, roundSize(s * Math.max(box.w / target.w, box.h / target.h) - 0.5));
   for (; t < 16; t = roundSize(t + 0.05)) {
     const b = keptBox(ss, gridOf(ss, t), ink, crop, trim);
-    if (b.w <= SCREEN_W && b.h <= SCREEN_H) return t;
+    if (b.w <= target.w && b.h <= target.h) return t;
   }
   return 16;
+}
+
+// The target of the Shrink and crop dialog: the whole display, or the size
+// that the user gave last (for example the box of the art), in this browser.
+const TARGET_KEY = "nice-view-eye.shrinkTarget";
+function savedTarget() {
+  const m = /^(\d+)x(\d+)$/.exec(localStorage.getItem(TARGET_KEY) ?? "");
+  return m ? { w: Number(m[1]), h: Number(m[2]) } : { w: SCREEN_W, h: SCREEN_H };
 }
 
 // The shrunk frame, with the part outside box dimmed and box outlined.
@@ -2071,9 +2084,16 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
   $("shrinkInk").value = 40;
   const setScale = (v) => { $("shrinkScale").value = v; $("shrinkRange").value = v; };
   setScale(found);
+  const t0 = savedTarget();
+  $("shrinkTW").value = t0.w;
+  $("shrinkTH").value = t0.h;
+  const target = () => ({
+    w: Math.min(512, Math.max(1, Math.round(Number($("shrinkTW").value) || SCREEN_W))),
+    h: Math.min(512, Math.max(1, Math.round(Number($("shrinkTH").value) || SCREEN_H))),
+  });
   const g0 = gridOf(ss, found);
-  // Keep the border of art that fits the display: it places the art in its box.
-  $("shrinkTrim").checked = g0.w > SCREEN_W || g0.h > SCREEN_H;
+  // Keep the border of art that fits the target: it places the art in its box.
+  $("shrinkTrim").checked = g0.w > t0.w || g0.h > t0.h;
   let crop = { x0: 0, y0: 0, x1: 1, y1: 1 }, drag = null;
   const params = () => ({
     s: roundSize(Math.min(16, Math.max(1, Number($("shrinkScale").value) || 1))),
@@ -2087,11 +2107,11 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
     const fi = Number($("shrinkFrame").value);
     drawShrinkPreview(shrinkFrame(src.frames[fi], src.w, src.h, g, ink), g.w, g.h, box);
     $("shrinkFrameNo").textContent = `${fi + 1} of ${src.frames.length}`;
-    const big = box.w > SCREEN_W || box.h > SCREEN_H;
+    const t = target(), big = box.w > t.w || box.h > t.h;
     const count = src.frames.length > 1 ? ` (${src.frames.length} frames)` : "";
     const size = $("shrinkSize");
     size.textContent = `The file is ${src.w} x ${src.h} px${count}. The result is ${box.w} x ${box.h} px.` +
-      (big ? ` That is larger than the ${SCREEN_W} x ${SCREEN_H} px display: shrink more, crop, or click Fit.` : "");
+      (big ? ` That is larger than the ${t.w} x ${t.h} px target: shrink more, crop, or click Fit.` : "");
     size.classList.toggle("bad", big);
   };
   $("shrinkRange").oninput = () => { $("shrinkScale").value = $("shrinkRange").value; show(); };
@@ -2099,13 +2119,18 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
   $("shrinkInk").oninput = show;
   $("shrinkTrim").onchange = show;
   $("shrinkFrame").oninput = show;
-  $("shrinkFit").onclick = () => { const { s, ink, trim } = params(); setScale(fitShrink(ss, s, ink, crop, trim)); show(); };
+  $("shrinkFit").onclick = () => { const { s, ink, trim } = params(); setScale(fitShrink(ss, s, ink, crop, trim, target())); show(); };
+  $("shrinkTW").oninput = $("shrinkTH").oninput = () => {
+    const t = target();
+    localStorage.setItem(TARGET_KEY, `${t.w}x${t.h}`);
+    show();
+  };
   $("shrinkWhole").onclick = () => { crop = { x0: 0, y0: 0, x1: 1, y1: 1 }; show(); };
   // Drag to crop: the box is in px of the shrunk image. A drag can start
   // outside the image, on the black of the stage: its points stop at the
   // edges of the image, so a drag across the whole width crops only the top
-  // and the bottom. With Shift the box has the shape of the display, so Fit
-  // makes it fill the display.
+  // and the bottom. With Shift the box has the shape of the target, so Fit
+  // makes it fill the target.
   const stage = $("shrinkStage");
   const at = (e) => {
     const g = gridOf(ss, params().s), r = c.getBoundingClientRect();
@@ -2119,7 +2144,7 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
     if (shape) {
       const g = gridOf(ss, params().s);
       const room = { w: b.x >= a.x ? g.w - a.x : a.x, h: b.y >= a.y ? g.h - a.y : a.y };
-      const k = SCREEN_W / SCREEN_H;
+      const t = target(), k = t.w / t.h;
       w = Math.min(Math.max(w, h * k), room.w, room.h * k);
       h = Math.round(w / k);
       w = Math.round(w);

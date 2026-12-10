@@ -157,8 +157,11 @@ and crop** in Pixels. The preview shows the result as the display shows it:
   art, so that each art pixel becomes one display pixel: 2 for art drawn
   with 2 x 2 blocks, 2.25 for art with dots on a 2.25 px grid, and 1 for
   art that is ready. A larger shrink makes the result smaller.
-- **Fit:** sets the smallest shrink at which the result fits the 68 x 160
-  px display.
+- **Target:** the size that the result must fit, 68 x 160 px (the whole
+  display) at first. Give the size of the box for the art, for example
+  68 x 126 for the peripheral art. The editor keeps the last target in this
+  browser.
+- **Fit:** sets the smallest shrink at which the result fits the target.
 - **Ink:** the % of a cell that must be lit for a lit pixel. A lower value
   keeps thin lines and single dots. A higher value keeps only solid shapes.
 - **Border:** removes the rows and columns that no frame lights. It is on
@@ -167,9 +170,9 @@ and crop** in Pixels. The preview shows the result as the display shows it:
 - **Crop:** drag to keep only part of the image. A drag can start outside
   the image, on the black around it: a drag from the left of the image to
   its right keeps the full width and crops only the top and the bottom.
-  With Shift, the crop has the shape of the display (68 x 160), so **Fit**
-  makes it fill the display: Shift+drag across the width that you want, then
-  click Fit. The crop stays on the same part when you change the shrink.
+  With Shift, the crop has the shape of the target, so **Fit** makes it
+  fill the target: Shift+drag across the width that you want, then click
+  Fit. The crop stays on the same part when you change the shrink.
   **Whole image** removes it.
 - **Frame:** shows another frame, so that you can crop for all frames.
 - **Frame ms:** the duration of each frame, when you import several PNGs.
@@ -178,8 +181,8 @@ and crop** in Pixels. The preview shows the result as the display shows it:
 A pixel of any color is lit when the brightest of its red, green and blue
 is 128 or more, so red art shows. Several files become one GIF, in the
 order of their names (`f2` before `f10`). They must have the same size.
-If the result is larger than the display, the dialog shows its size in red,
-and an image box for the art is red.
+If the result is larger than the target, the dialog shows its size in red.
+An image box for art that is larger than the display is red.
 
 An image that you open with **File > Open image** and change in the dialog
 has no file: **Save image** asks where to save it, so the original file
