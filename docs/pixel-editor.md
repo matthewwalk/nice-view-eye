@@ -125,23 +125,47 @@ With no box selected, **Assets** lists all icons and art of
   field: type a new name and press Enter. The image boxes of the role take
   the new name. A role that a widget names in C keeps its name.
 - **The file** shows the path of the file. **Choose...** gives the role
-  another PNG or GIF, from any folder. A file from outside the repo shows
-  **new**: Save layout copies it into `assets/art/` or `assets/icons/`
-  (with no repo folder, it downloads the file). The image boxes of an art
-  role take the size of the new file.
+  another PNG or GIF, from any folder. A file in `assets/` keeps its path.
+  Files from outside the repo go through the [Import](#import) dialog, and
+  the result shows **new**: Save layout writes it into `assets/art/` or
+  `assets/icons/` (with no repo folder, it downloads the file). The image
+  boxes of an art role take the size of the new file.
 - **Remove** removes a role that no widget names from `assets/assets.toml`.
   Its image boxes become red. Undo puts the role back.
 - **New asset** (Edit menu, or the button at the end of the list) adds an
   art or icon role:
   - **From a file:** click **Choose...** and select a PNG or GIF from any
-    folder, for example an animated GIF in your Downloads folder. The role
-    name comes from the file name, and the role has the size and all the
-    frames of the file.
+    folder, for example an animated GIF in your Downloads folder, or
+    several PNGs that are the frames of one animation (`f1.png`,
+    `f2.png`, ...). The role name comes from the file name, without the
+    frame number. Then the [Import](#import) dialog opens.
   - **Blank:** a blank image of the size that you give opens in Pixels. If
     `assets/art/<role>.png` (or `icons/`) exists, the role uses it.
 
   **Edit** opens a new file before you save the layout. Then add an image
   box for new art with **Add**.
+
+### Import
+
+The Import dialog makes 1-bit frames for the display from the files that
+you pick, and shows the first frame as the display shows it:
+
+- **Pixel size:** the px of the file for one px of the display. Art that is
+  drawn at 2 x 2 px for each pixel has a pixel size of 2, and art with dots
+  on a grid can have a size such as 2.25. The dialog finds the size. If the
+  preview looks wrong, type another size.
+- **Border:** removes the rows and columns that no frame lights. It is on
+  when the art is larger than the display. Art that fits keeps its border,
+  because the border places the art in its box.
+- **Frame ms:** the duration of each frame, when you import several PNGs.
+  A GIF keeps its own durations.
+
+A pixel of any color is lit when the brightest of its red, green and blue
+is 128 or more, so red art shows. Several files become one GIF, in the
+order of their names (`f2` before `f10`). They must have the same size.
+The display is 68 x 160 px: if the result is larger, the dialog shows it in
+red, and an image box for the art is red. Then make the art smaller in
+Pixels before you add a box for it.
 
 An image box is the size of its art. A new **w** or **h** in the panel
 opens the art in Pixels at the new canvas size. Save it there, and the box

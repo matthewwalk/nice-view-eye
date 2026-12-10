@@ -203,6 +203,9 @@
   dialog form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; }
   dialog h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; }
   dialog .buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+  #importDialog .wide { grid-column: 1 / -1; margin: 0; max-width: 420px; }
+  #importDialog .bad { color: var(--bad); }
+  #importStage { background: #000; display: flex; justify-content: center; align-items: center; height: 340px; width: 420px; overflow: hidden; }
 </style>
 </head>
 <body class="layout">
@@ -407,7 +410,22 @@
   </form>
 </dialog>
 
-<input id="pickInput" type="file" accept=".png,.gif,image/png,image/gif" hidden>
+<dialog id="importDialog">
+  <form method="dialog">
+    <h3 id="importTitle">Import</h3>
+    <label for="importScale">Pixel size</label>
+    <span><input id="importScale" type="number" min="1" max="8" step="0.05"> <span class="note">file px for 1 display px</span></span>
+    <label for="importTrim">Border</label>
+    <label><input id="importTrim" type="checkbox" checked> remove the empty border</label>
+    <label for="importMs" class="importMany">Frame ms</label>
+    <input id="importMs" class="importMany" type="number" min="10" max="65530" value="100">
+    <div id="importStage" class="wide"><canvas id="importCanvas" class="px-art"></canvas></div>
+    <p id="importSize" class="note wide"></p>
+    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Import</button></div>
+  </form>
+</dialog>
+
+<input id="pickInput" type="file" accept=".png,.gif,image/png,image/gif" multiple hidden>
 
 <script>
 let W = 68, H = 126;            // the canvas size, from New, Canvas size or the opened image
@@ -1219,6 +1237,11 @@ function encodeGif(w, h, frames, durations) {
 
 // --- Files -----------------------------------------------------------------
 
+// Pixel i of RGBA data d is lit when it is opaque (alpha 128 or more) and
+// its brightest channel is 128 or more, so a color such as red is lit too.
+// to_1bit in tools/gen_assets.py has the same rule: keep them in step.
+const isLit = (d, i) => d[i * 4 + 3] >= 128 && Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) >= 128 ? 1 : 0;
+
 // A PNG is one frame, at the size of the image.
 function imageFrame(bitmap) {
   const c = document.createElement("canvas");
@@ -1228,10 +1251,7 @@ function imageFrame(bitmap) {
   ctx.drawImage(bitmap, 0, 0);
   const d = ctx.getImageData(0, 0, c.width, c.height).data;
   const f = new Uint8Array(c.width * c.height);
-  for (let i = 0; i < f.length; i++) {
-    const lum = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
-    f[i] = d[i * 4 + 3] >= 128 && lum >= 128 ? 1 : 0;
-  }
+  for (let i = 0; i < f.length; i++) f[i] = isLit(d, i);
   return f;
 }
 
@@ -1344,10 +1364,7 @@ function loadGif(buf) {
   const gif = decodeGif(buf);
   const frames = gif.frames.map((rgba) => {
     const f = new Uint8Array(gif.w * gif.h);
-    for (let i = 0; i < f.length; i++) {
-      const lum = (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
-      f[i] = rgba[i * 4 + 3] >= 128 && lum >= 128 ? 1 : 0;
-    }
+    for (let i = 0; i < f.length; i++) f[i] = isLit(rgba, i);
     return f;
   });
   return { ...gif, frames };
@@ -1676,53 +1693,260 @@ async function sameBytes(a, b) {
   return u.every((n, i) => n === v[i]);
 }
 
-// A PNG or GIF that the user picks from any folder: {file, path}. path is
-// its place in assets/ when it is in the repo folder, else null.
-async function pickImage() {
+// PNG or GIF files that the user picks from any folder, in name order (f2
+// before f10): {files, path}. path is the place in assets/ of one file in
+// the repo folder, else null.
+async function pickImages() {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
   if (window.showOpenFilePicker) {
     const startIn = await layout.dir?.getDirectoryHandle("assets").catch(() => undefined);
-    let handle;
+    let handles;
     try {
-      [handle] = await showOpenFilePicker({ types: [OPEN_TYPE], ...(startIn && { startIn }) });
+      handles = await showOpenFilePicker({ types: [OPEN_TYPE], multiple: true, ...(startIn && { startIn }) });
     } catch {
       return null;  // the user closed the picker
     }
-    const parts = layout.dir ? await layout.dir.resolve(handle) : null;
+    const files = (await Promise.all(handles.map((h) => h.getFile()))).sort(byName);
+    const parts = layout.dir && handles.length === 1 ? await layout.dir.resolve(handles[0]) : null;
     const path = parts?.[0] === "assets" && parts.length > 1 ? parts.slice(1).join("/") : null;
-    return { file: await handle.getFile(), path };
+    return { files, path };
   }
   const input = $("pickInput");
   input.value = "";
-  const file = await new Promise((resolve) => {
-    input.addEventListener("change", () => resolve(input.files[0] ?? null), { once: true });
-    input.addEventListener("cancel", () => resolve(null), { once: true });
+  const files = await new Promise((resolve) => {
+    input.addEventListener("change", () => resolve([...input.files]), { once: true });
+    input.addEventListener("cancel", () => resolve([]), { once: true });
     input.click();
   });
-  return file && { file, path: null };
+  return files.length ? { files: files.sort(byName), path: null } : null;
 }
 
-// The asset path (in assets/) of a picked file, or null. A file from outside
-// the repo becomes a new file in assets/<section>/.
+// The name of picked files without the extension: the stem of one file, or
+// the stem of the first file without its frame number (f1.png -> f).
+function pickStem(files) {
+  const stem = files[0].name.replace(/\.[^.]*$/, "");
+  const base = files.length > 1 ? stem.replace(/[-_ ]*\d+$/, "") : stem;
+  return base || "frames";
+}
+
+// The asset path (in assets/) of picked files, or null. A file in the repo
+// keeps its path. Files from outside the repo go through the Import dialog,
+// and the result becomes a new file in assets/<section>/: a GIF for more
+// than one frame, else a PNG.
 async function assetPath(pick, section) {
-  const name = pick.path ?? `${section}/${pick.file.name.replace(/[^A-Za-z0-9._-]/g, "_")}`;
-  const full = `assets/${name}`;
-  const art = await readArt(async () => pick.file, name);
-  if (art.missing) {
-    alert(`Cannot read ${pick.file.name}: give a PNG or GIF file.`);
+  if (pick.path) {
+    const art = await readArt(async () => pick.files[0], pick.path);
+    if (art.missing) {
+      alert(`Cannot read ${pick.files[0].name}: give a PNG or GIF file.`);
+      return null;
+    }
+    layout.files[`assets/${pick.path}`] = art;
+    return pick.path;
+  }
+  let img;
+  try {
+    img = await importImages(pick.files);
+  } catch (e) {
+    alert(e.message);
     return null;
   }
-  if (pick.path) {
-    layout.files[full] = art;
-    return name;
-  }
+  if (!img) return null;
+  const gif = img.frames.length > 1;
+  const name = `${section}/${pickStem(pick.files).replace(/[^A-Za-z0-9._-]/g, "_")}.${gif ? "gif" : "png"}`;
+  const full = `assets/${name}`;
+  const blob = gif
+    ? new Blob([encodeGif(img.w, img.h, img.frames, img.durations)], { type: "image/gif" })
+    : await pngBlob(img.frames[0], img.w, img.h);
+  const art = { bits: img.frames[0], w: img.w, h: img.h, canvas: bitsCanvas(img.frames[0], img.w, img.h) };
   const old = layout.files[full]?.blob ?? await layout.read(full).catch(() => null);
-  if (old && await sameBytes(old, pick.file)) {
+  if (old && await sameBytes(old, blob)) {
     if (!layout.files[full] || layout.files[full].missing) layout.files[full] = art;
     return name;
   }
-  if (old && !confirm(`${full} exists. Replace it with ${pick.file.name} when you save the layout?`)) return null;
-  layout.files[full] = { ...art, blob: pick.file };
+  if (old && !confirm(`${full} exists. Replace it with the imported art when you save the layout?`)) return null;
+  layout.files[full] = { ...art, blob };
   return name;
+}
+
+// --- Import: art from any folder, as 1-bit frames at 1 px for each display px
+
+// The frames of picked files: {w, h, frames, durations}. A GIF gives its
+// frames and durations, a PNG one frame of ms. All files must have one size.
+async function readFrames(files, ms) {
+  let w = 0, h = 0;
+  const frames = [], durations = [];
+  for (const file of files) {
+    let img;
+    try {
+      if (isGif(file.name)) {
+        img = loadGif(await file.arrayBuffer());
+      } else {
+        const bitmap = await createImageBitmap(file);
+        img = { w: bitmap.width, h: bitmap.height, frames: [imageFrame(bitmap)], durations: [ms] };
+      }
+    } catch {
+      throw new Error(`Cannot read ${file.name}: give a PNG or GIF file.`);
+    }
+    if (frames.length && (img.w !== w || img.h !== h)) {
+      throw new Error(`${file.name} is ${img.w} x ${img.h} px, and ${files[0].name} is ${w} x ${h} px: the frames must have one size.`);
+    }
+    [w, h] = [img.w, img.h];
+    frames.push(...img.frames);
+    durations.push(...img.durations);
+  }
+  return { w, h, frames, durations };
+}
+
+function popcount(v) {
+  v -= (v >>> 1) & 0x55555555;
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+// The lines of one axis of a 1-bit image as bit sets: the columns (x) or the
+// rows (y), so that two lines compare with XOR.
+function axisLines(bits, w, h, axis) {
+  const [n, len] = axis === "x" ? [w, h] : [h, w];
+  const words = (len + 31) >>> 5;
+  const lines = new Uint32Array(n * words);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!bits[y * w + x]) continue;
+      const [line, k] = axis === "x" ? [x, y] : [y, x];
+      lines[line * words + (k >>> 5)] |= 1 << (k & 31);
+    }
+  }
+  return { n, words, lines };
+}
+
+// The line at the center of the cell of line i, at pixel size s and phase ph.
+const centerOf = (i, s, ph, n) => Math.min(n - 1, Math.max(0, Math.floor(ph + (Math.floor((i - ph) / s) + 0.5) * s)));
+
+// The error of pixel size s on one axis at its best phase: the lit pixels
+// that change when each line becomes the line at the center of its cell.
+function axisError(a, s) {
+  let best = { err: Infinity, ph: 0 };
+  for (let ph = 0; ph < s; ph += 0.1) {
+    let err = 0;
+    for (let i = 0; i < a.n && err < best.err; i++) {
+      const c = centerOf(i, s, ph, a.n);
+      if (c === i) continue;
+      for (let k = 0; k < a.words; k++) err += popcount(a.lines[i * a.words + k] ^ a.lines[c * a.words + k]);
+    }
+    if (err < best.err) best = { err, ph };
+  }
+  return best;
+}
+
+const SIZES = Array.from({ length: 141 }, (_, k) => 1 + k * 0.05);
+
+// The lit pixels of all frames together.
+function unionBits(frames, n) {
+  const all = new Uint8Array(n);
+  for (const f of frames) for (let i = 0; i < n; i++) all[i] |= f[i];
+  return all;
+}
+
+// The pixel size of art drawn with blocks or dots of more than 1 px, maybe
+// not a whole number (2.25). At the size, the error is a sharp low point:
+// less than half the error 0.25 px to each side. A smaller size that takes
+// more samples than art pixels (1.8 for 2.25) can also be a low point, so
+// the size is the largest one. With no low point the art is at 1 px.
+function pixelSize(frames, w, h) {
+  const all = unionBits(frames, w * h);
+  const total = all.reduce((a, v) => a + v, 0) || 1;
+  const ax = axisLines(all, w, h, "x"), ay = axisLines(all, w, h, "y");
+  const err = SIZES.map((s) => (axisError(ax, s).err + axisError(ay, s).err) / total);
+  let best = 1;
+  SIZES.forEach((s, k) => {
+    if (k < 5) return;
+    const near = [err[k - 5], err[k + 5]].filter((e) => e !== undefined);
+    const around = near.reduce((a, e) => a + e, 0) / near.length;
+    if (err[k] < 0.5 && err[k] < 0.5 * around) best = s;
+  });
+  return Math.round(best * 100) / 100;
+}
+
+// Frames at 1 px for each art pixel: each pixel is the pixel at the center
+// of its cell. trim removes the rows and columns that no frame lights.
+function reduceFrames(src, s, trim) {
+  const all = unionBits(src.frames, src.w * src.h);
+  const phx = s === 1 ? 0 : axisError(axisLines(all, src.w, src.h, "x"), s).ph;
+  const phy = s === 1 ? 0 : axisError(axisLines(all, src.w, src.h, "y"), s).ph;
+  let w = Math.max(1, Math.floor((src.w - phx) / s)), h = Math.max(1, Math.floor((src.h - phy) / s));
+  const xs = Array.from({ length: w }, (_, i) => Math.min(src.w - 1, Math.floor(phx + (i + 0.5) * s)));
+  const ys = Array.from({ length: h }, (_, j) => Math.min(src.h - 1, Math.floor(phy + (j + 0.5) * s)));
+  let frames = src.frames.map((f) => {
+    const out = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[j * w + i] = f[ys[j] * src.w + xs[i]];
+    return out;
+  });
+  if (trim) {
+    const lit = unionBits(frames, w * h);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        if (!lit[j * w + i]) continue;
+        x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
+      }
+    }
+    if (x1 >= 0) {
+      const tw = x1 - x0 + 1, th = y1 - y0 + 1;
+      frames = frames.map((f) => {
+        const out = new Uint8Array(tw * th);
+        for (let j = 0; j < th; j++) out.set(f.subarray((y0 + j) * w + x0, (y0 + j) * w + x0 + tw), j * tw);
+        return out;
+      });
+      [w, h] = [tw, th];
+    }
+  }
+  return { w, h, frames, durations: src.durations.slice() };
+}
+
+// The Import dialog: the picked files as 1-bit frames at the pixel size that
+// it finds (the user can change it), with a preview of the first frame.
+// Gives {w, h, frames, durations}, or null if the user cancels.
+async function importImages(files) {
+  const many = files.length > 1;
+  const src = await readFrames(files, FRAME_MS);
+  const dialog = $("importDialog");
+  $("importTitle").textContent = many ? `Import ${files.length} files as frames` : `Import ${files[0].name}`;
+  for (const el of document.querySelectorAll(".importMany")) el.classList.toggle("off", !many);
+  const found = pixelSize(src.frames, src.w, src.h);
+  $("importScale").value = found;
+  // Keep the border of art that fits the display: it places the art in its box.
+  const full = reduceFrames(src, found, false);
+  $("importTrim").checked = full.w > SCREEN_W || full.h > SCREEN_H;
+  let result = null;
+  const show = () => {
+    const s = Math.min(8, Math.max(1, Number($("importScale").value) || 1));
+    result = reduceFrames(src, s, $("importTrim").checked);
+    const c = $("importCanvas"), stage = $("importStage");
+    const z = Math.max(1, Math.min(4, Math.floor(Math.min(stage.clientWidth / result.w, stage.clientHeight / result.h))));
+    c.width = result.w;
+    c.height = result.h;
+    c.style.width = `${result.w * z}px`;
+    c.style.height = `${result.h * z}px`;
+    paintBits(c.getContext("2d"), result.frames[0], result.w, result.h);
+    const big = result.w > SCREEN_W || result.h > SCREEN_H;
+    const count = result.frames.length > 1 ? `, ${result.frames.length} frames` : "";
+    const size = $("importSize");
+    size.textContent = `${src.w} x ${src.h} px in the file, ${result.w} x ${result.h} px on the display${count}.` +
+      (big ? ` That is larger than the ${SCREEN_W} x ${SCREEN_H} px display: an image box for it is red.` : "");
+    size.classList.toggle("bad", big);
+  };
+  $("importScale").oninput = show;
+  $("importTrim").onchange = show;
+  dialog.returnValue = "";
+  dialog.showModal();
+  show();
+  await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+  if (dialog.returnValue !== "ok") return null;
+  if (many) {
+    const ms = Math.min(65530, Math.max(10, Math.round(Number($("importMs").value) || FRAME_MS)));
+    result.durations = result.durations.map(() => ms);
+  }
+  return result;
 }
 
 async function readArt(read, path) {
@@ -1816,17 +2040,7 @@ async function firstFrame(blob, path) {
     return { bits: gif.frames[0], w: gif.w, h: gif.h };
   }
   const bitmap = await createImageBitmap(blob);
-  const c = document.createElement("canvas");
-  c.width = bitmap.width;
-  c.height = bitmap.height;
-  const ctx = c.getContext("2d");
-  ctx.drawImage(bitmap, 0, 0);
-  const d = ctx.getImageData(0, 0, c.width, c.height).data;
-  const bits = new Uint8Array(c.width * c.height);
-  for (let i = 0; i < bits.length; i++) {
-    bits[i] = d[i * 4 + 3] >= 128 && (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 >= 128 ? 1 : 0;
-  }
-  return { bits, w: c.width, h: c.height };
+  return { bits: imageFrame(bitmap), w: bitmap.width, h: bitmap.height };
 }
 
 // A font of assets/fonts/, as Font in tools/gen_assets.py reads it: the
@@ -2100,7 +2314,7 @@ function renameRole(e, name) {
 // is copied into assets/ when the layout is saved. Its image boxes take the
 // size of the file.
 async function chooseFile(e) {
-  const pick = await pickImage();
+  const pick = await pickImages();
   if (!pick || !layout.manifest.entries.includes(e)) return;
   const path = await assetPath(pick, e.section);
   if (path === null || path === e.path) return renderLayout();
@@ -2147,11 +2361,13 @@ function fillAssetDialog() {
 }
 $("assetFrom").addEventListener("change", fillAssetDialog);
 $("assetPick").addEventListener("click", async () => {
-  const pick = await pickImage();
+  const pick = await pickImages();
   if (!pick) return;
   assetPick = pick;
-  $("assetFile").textContent = pick.path ? `assets/${pick.path}` : pick.file.name;
-  if (!$("assetRole").value) $("assetRole").value = roleFromName(pick.file.name);
+  const n = pick.files.length;
+  $("assetFile").textContent = pick.path ? `assets/${pick.path}`
+    : n > 1 ? `${n} files, ${pick.files[0].name} to ${pick.files[n - 1].name}` : pick.files[0].name;
+  if (!$("assetRole").value) $("assetRole").value = roleFromName(pickStem(pick.files));
 });
 
 // A new art or icon role: from a file in any folder, or a blank image that

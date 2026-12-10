@@ -64,14 +64,17 @@ PALETTE = [
 
 
 def to_1bit(img: Image.Image) -> Image.Image:
-    """Lit where alpha >= 128 and the mean of R, G and B >= 128: the rule of the pixel editor."""
+    """Lit where alpha >= 128 and the brightest of R, G and B >= 128: the rule of the pixel editor.
+
+    A color such as red is lit, so art with colors keeps all of its ink.
+    """
     rgba = img.convert("RGBA")
     out = Image.new("1", rgba.size, 0)
     src, px = rgba.load(), out.load()
     for y in range(rgba.height):
         for x in range(rgba.width):
             r, g, b, a = src[x, y]
-            if a >= 128 and r + g + b >= 3 * 128:
+            if a >= 128 and max(r, g, b) >= 128:
                 px[x, y] = 1
     return out
 

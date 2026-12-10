@@ -127,6 +127,16 @@ An asset file that the editor has but the repo does not have yet. Save
 layout writes it into `assets/`.
 _Avoid_: pending file, staged file, upload
 
+**Import**:
+Make the art of a role from files outside the repo: 1-bit frames at one
+pixel for each display pixel.
+_Avoid_: upload, convert
+
+**Pixel size**:
+The px of a file for one pixel of the display, for example 2 for art that
+is drawn with 2 x 2 blocks.
+_Avoid_: scale, zoom, block size
+
 **Problem**:
 The reason that `make assets` refuses a box. A box with a problem is red.
 _Avoid_: error, invalid, bad

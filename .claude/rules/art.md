@@ -12,9 +12,9 @@ paths:
 - `assets/` holds the assets: `fonts/<name>/` (a glyph sheet and its
   `font.toml`), `icons/*.png` and `art/*.png`. All images are 1-bit, white
   is a lit pixel, drawn in portrait as they look on the display. A pixel is
-  lit when its alpha is 128 or more and the mean of R, G and B is 128 or
-  more: `to_1bit` in the generator and the pixel editor use the same rule.
-  Keep them in step.
+  lit when its alpha is 128 or more and the brightest of R, G and B is 128
+  or more, so a color such as red is lit: `to_1bit` in the generator and
+  `isLit` in the pixel editor use the same rule. Keep them in step.
 - `assets/assets.toml` (the manifest) maps each role to its asset file. The C code uses only the
   role names (`screen_font`, `output_icon_bt`, `profile_icon_active`,
   `peripheral_art` and the others), so a new asset file needs only a change in
@@ -48,10 +48,12 @@ paths:
   Save writes the lines of the roles that it renames, points at another
   file or adds, and removes the lines of the roles that it removes. Keep
   each role on one line (`role = "path"`) under its `[section]`. A role
-  that a widget names in C keeps its name in the editor. A file that the
-  user picks from outside the repo is a new file: the editor keeps it in
-  memory, Edit opens it, and Save layout writes it into
-  `assets/<section>/`.
+  that a widget names in C keeps its name in the editor. Files that the
+  user picks from outside the repo go through the Import dialog
+  (`importImages`): it finds the pixel size (`pixelSize`), reduces each
+  cell to 1 px and can trim the empty border. The result is a new file (a
+  GIF for more than one frame, else a PNG): the editor keeps it in memory,
+  Edit opens it, and Save layout writes it into `assets/<section>/`.
 - Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
   `_` (it is part of a C name). A `text` box names its font folder with
   `font`, and the default is the folder of `screen_font`. The generator

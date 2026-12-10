@@ -195,7 +195,9 @@ To use another image or font, change the path in the manifest and run
 `make assets`. The C code uses only the role names, so it does not change.
 
 - The art (`[art]`) is 1-bit, drawn as it looks on the display: white is a
-  lit pixel and black is the background. A PNG gives a still image. An
+  lit pixel and black is the background. Art with colors also works: a
+  pixel is lit when the brightest of its red, green and blue is 128 or more,
+  so a red pixel is lit and a dark gray pixel is not. A PNG gives a still image. An
   animated GIF plays in a loop, and each frame stays for its duration in the
   GIF. The preview shows the first frame. The layout gives its place, and its
   box has the size of the image.
