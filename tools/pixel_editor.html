@@ -202,7 +202,9 @@
   dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   dialog form { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; }
   dialog h3 { grid-column: 1 / -1; margin: 0; font-size: 13px; }
-  dialog .buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+  /* The first submit button is the one that Enter clicks: OK is first in the
+     markup, and the row shows it on the right. */
+  dialog .buttons { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 6px; }
   #shrinkDialog .wide { grid-column: 1 / -1; margin: 0; max-width: 460px; }
   #shrinkDialog .bad { color: var(--bad); }
   #shrinkDialog .row { display: flex; align-items: center; gap: 6px; }
@@ -382,7 +384,7 @@
     <h3 id="sizeTitle"></h3>
     <label for="sizeW">Width</label><input id="sizeW" type="number" min="1" max="512">
     <label for="sizeH">Height</label><input id="sizeH" type="number" min="1" max="512">
-    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">OK</button></div>
+    <div class="buttons"><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
 
@@ -395,7 +397,7 @@
     <span><select id="addName"></select><input id="addText" type="text" value="TXT"></span>
     <label for="addFont" class="fontRow">Font</label>
     <select id="addFont" class="fontRow"></select>
-    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Add</button></div>
+    <div class="buttons"><button value="ok">Add</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
 
@@ -412,7 +414,7 @@
     <input id="assetRole" type="text" pattern="[a-z][a-z0-9_]*" required title="a-z, 0-9 and _: it is a C name">
     <label for="assetW" class="fromBlank">Width</label><input id="assetW" class="fromBlank" type="number" min="1" max="512" value="68">
     <label for="assetH" class="fromBlank">Height</label><input id="assetH" class="fromBlank" type="number" min="1" max="512" value="34">
-    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Create</button></div>
+    <div class="buttons"><button value="ok">Create</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
 
@@ -433,7 +435,7 @@
     <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
     <p class="note wide">Drag on the image to crop it. <button type="button" id="shrinkWhole">Whole image</button></p>
     <p id="shrinkSize" class="note wide"></p>
-    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok" id="shrinkOk">OK</button></div>
+    <div class="buttons"><button value="ok" id="shrinkOk">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
 </dialog>
 
