@@ -5,7 +5,7 @@
 
 /* The boxes of this theme for this half (layout.c). */
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-#define LAYOUT_COUNT 10
+#define LAYOUT_COUNT 8
 #define LAYOUT_MAX_W 68
 #define LAYOUT_MAX_H 38
 #else

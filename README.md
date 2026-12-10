@@ -105,7 +105,7 @@ CONFIG_NICE_VIEW_EYE_THEME="skulls"
 | Theme | Shows |
 | --- | --- |
 | `eye` | The default. The Bluetooth profiles as eyes, and an eye that blinks on the peripheral half. |
-| `skulls` | The Bluetooth profiles as skulls in two rows. |
+| `skulls` | The Bluetooth profiles as skulls in two rows, with no WPM number on the central half, and a skull and a candle on the peripheral half. |
 
 The build stops with the list of the themes if the option names no theme.
 Both halves of a keyboard use the same `.conf`, so they show the same

@@ -52,7 +52,7 @@
       ],
       "shot": {
         "x": 0,
-        "y": 145,
+        "y": 129,
         "w": 68,
         "h": 15
       }
@@ -146,16 +146,8 @@
         "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
       ],
       "min": null,
-      "size": [
-        38,
-        16
-      ],
-      "shot": {
-        "x": 0,
-        "y": 129,
-        "w": 38,
-        "h": 16
-      }
+      "size": null,
+      "shot": null
     }
   },
   "art": [

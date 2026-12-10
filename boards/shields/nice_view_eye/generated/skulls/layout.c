@@ -10,7 +10,6 @@ extern const struct widget output_widget;
 extern const struct widget battery_widget;
 extern const struct widget keyname_widget;
 extern const struct widget wpm_chart_widget;
-extern const struct widget wpm_widget;
 extern const struct widget profiles_skulls_widget;
 extern const struct widget layer_widget;
 
@@ -20,22 +19,18 @@ static uint8_t layout_buf_2[LV_CANVAS_BUF_SIZE(16, 25, 8, LV_DRAW_BUF_STRIDE_ALI
 static uint8_t layout_buf_3[LV_CANVAS_BUF_SIZE(16, 42, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget battery */
 static uint8_t layout_buf_4[LV_CANVAS_BUF_SIZE(16, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget keyname */
 static uint8_t layout_buf_5[LV_CANVAS_BUF_SIZE(35, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget wpm_chart */
-static uint8_t layout_buf_6[LV_CANVAS_BUF_SIZE(16, 29, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* text WPM */
-static uint8_t layout_buf_7[LV_CANVAS_BUF_SIZE(16, 38, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget wpm */
-static uint8_t layout_buf_8[LV_CANVAS_BUF_SIZE(38, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget profiles_skulls */
-static uint8_t layout_buf_9[LV_CANVAS_BUF_SIZE(15, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget layer */
+static uint8_t layout_buf_6[LV_CANVAS_BUF_SIZE(38, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget profiles_skulls */
+static uint8_t layout_buf_7[LV_CANVAS_BUF_SIZE(15, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget layer */
 
 const struct box layout[LAYOUT_COUNT] = {
     {.kind = BOX_TEXT, .x = 0, .y = 0, .w = 25, .h = 16, .text = "SIG", .font = &font_alkhemikal, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_0},
     {.kind = BOX_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
     {.kind = BOX_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &font_alkhemikal, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
     {.kind = BOX_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
-    {.kind = BOX_WIDGET, .x = 0, .y = 36, .w = 68, .h = 16, .widget = &keyname_widget, .buf = layout_buf_4},
-    {.kind = BOX_WIDGET, .x = 0, .y = 53, .w = 68, .h = 35, .widget = &wpm_chart_widget, .buf = layout_buf_5},
-    {.kind = BOX_TEXT, .x = 0, .y = 89, .w = 29, .h = 16, .text = "WPM", .font = &font_alkhemikal, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_6},
-    {.kind = BOX_WIDGET, .x = 30, .y = 89, .w = 38, .h = 16, .widget = &wpm_widget, .buf = layout_buf_7},
-    {.kind = BOX_WIDGET, .x = 0, .y = 106, .w = 68, .h = 38, .widget = &profiles_skulls_widget, .buf = layout_buf_8},
-    {.kind = BOX_WIDGET, .x = 0, .y = 145, .w = 68, .h = 15, .widget = &layer_widget, .buf = layout_buf_9},
+    {.kind = BOX_WIDGET, .x = 0, .y = 47, .w = 68, .h = 16, .widget = &keyname_widget, .buf = layout_buf_4},
+    {.kind = BOX_WIDGET, .x = 0, .y = 64, .w = 68, .h = 35, .widget = &wpm_chart_widget, .buf = layout_buf_5},
+    {.kind = BOX_WIDGET, .x = 0, .y = 103, .w = 68, .h = 38, .widget = &profiles_skulls_widget, .buf = layout_buf_6},
+    {.kind = BOX_WIDGET, .x = 0, .y = 145, .w = 68, .h = 15, .widget = &layer_widget, .buf = layout_buf_7},
 };
 
 #else

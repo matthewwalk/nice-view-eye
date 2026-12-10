@@ -134,7 +134,7 @@ def default_theme(name: str) -> Callable[[Path], None]:
     return edit
 
 
-SKULLS_BOX = '{ widget = "profiles_skulls", x = 0, y = 106, w = 68, h = 38 }'
+SKULLS_BOX = '{ widget = "profiles_skulls", x = 0, y = 103, w = 68, h = 38 }'
 
 # Each case breaks the layout, an image or a font in one way. The generator
 # must stop with the message.
