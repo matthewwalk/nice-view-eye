@@ -130,7 +130,7 @@ A box shows one of these:
 | `wpm_chart` | The WPM of the last 10 updates as a line on the grid. | central |
 | `wpm` | The current WPM. | central |
 | `profiles` | The 5 Bluetooth profiles, and which one is active. | central |
-| `profiles_skulls` | The 5 Bluetooth profiles as skulls in two rows, with their numbers. The active profile has crossed bones and the indicator below its number. | central |
+| `profiles_skulls` | The 5 Bluetooth profiles as skulls in two rows. The active profile has crossed bones and the indicator above it. | central |
 | `layer` | The name of the highest active layer. | central |
 
 The peripheral half gets only its battery and its link to the central. A
@@ -205,13 +205,14 @@ To use another image or font, change the path in the manifest and run
 - The two Bluetooth profile icons are 1-bit and must be the same size. Five
   of them with 3 px between them must fit in the width of the `profiles`
   box. The row stays centered in the box.
-- The `profiles_skulls` widget uses the two skull icons, the five numbers and the
-  indicator. The skulls of neighbor profiles are 1 px apart (in different
-  rows), so two skulls in one row are 2 x (skull width + 1) px apart. The
-  active skull is centered on the inactive skull, on the same bottom line,
-  so its bones can go above and to the sides. Each number and the
-  indicator is centered below its skull. The group stays centered in the
-  box.
+- The `profiles_skulls` widget uses the two skull icons and the indicator.
+  Profiles 1, 3 and 5 are in the top row, and 2 and 4 in the bottom row.
+  Neighbor columns overlap 1 px (in different rows), so two skulls in one
+  row are 2 x (skull width - 1) px apart. The active skull is centered on
+  the inactive skull, on the same bottom line, so its bones can go above
+  and to the sides. The indicator is 1 px above the active skull. The
+  group stays centered in the box. Draw the icons at even widths: the
+  screen is 68 px wide, so only a group of even width is in the center.
 - The output icons are the full badge (24 x 15 px), and the widget centers
   them in its box. The other icons (`assets/icons/`) are 1-bit PNGs of the
   same kind.

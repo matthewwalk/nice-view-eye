@@ -147,13 +147,16 @@ CASES: dict[str, tuple[Callable[[Path], None], str]] = {
     "wide bolt": (icon("bolt.png", (7, 9)), "battery_icon_charging is 7 px wide: at most 6 px fits"),
     "small profiles_skulls box": (
         replace('{ widget = "profiles", x = 0, y = 126, w = 68, h = 9 }', '{ widget = "profiles_skulls", x = 0, y = 117, w = 68, h = 20 }'),
-        "the profiles_skulls icons need 43 x 32 px, more than its box (68 x 20)",
+        "the profiles_skulls icons need 60 x 38 px, more than its box (68 x 20)",
     ),
     "wide active skull": (
-        icon("skull_enabled.png", (17, 10)),
-        "skull_icon_active is 17 px wide: skulls in one row are 16 px apart, so they overlap",
+        icon("skull_active.png", (34, 17)),
+        "profiles_skulls: skull_icon_active of profile 1 overlaps skull_icon_inactive of profile 3 when profile 1 is active",
     ),
-    "wide number": (icon("num_3.png", (9, 5)), "a profile_number icon is 9 px wide: the numbers are 8 px apart, so they overlap"),
+    "wide indicator": (
+        icon("caret.png", (14, 2)),
+        "profiles_skulls: skull_icon_inactive of profile 1 overlaps profile_indicator of profile 2 when profile 2 is active",
+    ),
     "font on a widget": (replace(BATTERY, BATTERY.replace(" }", ', font = "alkhemikal" }')), "font is for text only"),
     "unknown font": (replace(BAT, BAT.replace(" }", ', font = "nope" }')), "no font 'nope'"),
     "bad font folder name": (bad_font_folder, "assets/fonts/Bad-Name: use a-z, 0-9 and _ in the name of a font folder"),
