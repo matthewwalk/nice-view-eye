@@ -11,7 +11,8 @@ the box of each widget, image and text on each half. Writes:
 
 - boards/shields/nice_view_eye/generated/assets.h: declares each role, and
   the size of the layout of each split role.
-- generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp, no fallback).
+- generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp). Each font falls
+  back to LV_FONT_DEFAULT for a character that it does not have.
 - generated/icon_data.c: the icons (LV_COLOR_FORMAT_I1).
 - generated/art_data.c: the art, rotated for the landscape panel. An
   animated GIF gives one image for each different frame, and a list of the
@@ -21,10 +22,13 @@ the box of each widget, image and text on each half. Writes:
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn from the layout with the same glyphs and
   icons.
+- docs/editor.json: the widgets, art and asset files that the Layout mode of
+  tools/pixel_editor.html shows.
 
 Usage: uv run --locked tools/gen_assets.py (make assets)
 """
 
+import json
 import re
 import tomllib
 from collections.abc import Callable
@@ -59,10 +63,23 @@ PALETTE = [
 ]
 
 
+def to_1bit(img: Image.Image) -> Image.Image:
+    """Lit where alpha >= 128 and the mean of R, G and B >= 128: the rule of the pixel editor."""
+    rgba = img.convert("RGBA")
+    out = Image.new("1", rgba.size, 0)
+    src, px = rgba.load(), out.load()
+    for y in range(rgba.height):
+        for x in range(rgba.width):
+            r, g, b, a = src[x, y]
+            if a >= 128 and r + g + b >= 3 * 128:
+                px[x, y] = 1
+    return out
+
+
 def load_1bit(path: Path) -> Image.Image:
     if not path.is_file():
         raise SystemExit(f"{path.relative_to(ROOT)} does not exist")
-    return Image.open(path).convert("1")
+    return to_1bit(Image.open(path))
 
 
 Frame = tuple[Image.Image, int]  # the image and its time on the display in ms
@@ -76,7 +93,7 @@ def load_art(path: Path) -> list[Frame]:
     frames = []
     for i in range(getattr(src, "n_frames", 1)):
         src.seek(i)
-        frames.append((src.convert("1"), src.info.get("duration", 0)))
+        frames.append((to_1bit(src), src.info.get("duration", 0)))
     if len(frames) > 1 and not all(0 < ms <= 0xFFFF for _, ms in frames):
         raise SystemExit(f"{path.relative_to(ROOT)}: each frame needs a duration from 1 to 65535 ms")
     return frames
@@ -122,6 +139,7 @@ class Font:
         cols, chars = meta["columns"], meta["chars"]
         self.line_height, self.base_line = meta["line_height"], meta["base_line"]
         sheet = load_1bit(folder / "sheet.png")
+        self.sheet_size = sheet.size
         size = (cols * cell_w, -(-len(chars) // cols) * cell_h)
         if sheet.size != size:
             raise SystemExit(f"{folder / 'sheet.png'} must be {size[0]} x {size[1]} px, not {sheet.width} x {sheet.height}")
@@ -145,8 +163,14 @@ class Font:
     def width(self, text: str) -> int:
         return sum(self.glyph(c).adv for c in text)
 
-    def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left") -> None:
-        """Draw as lv_draw_label does in the area from x1 to x1 + max_w."""
+    def draw(self, img: Image.Image, x1: int, y: int, max_w: int, text: str, align: str = "left", strict: bool = True) -> None:
+        """Draw as lv_draw_label does in the area from x1 to x1 + max_w.
+
+        With strict False, skip each character that the font does not have.
+        The firmware draws it from the fallback font, which the previews do not have.
+        """
+        if not strict:
+            text = "".join(c for c in text if c in self.glyphs)
         area_w = max_w + 1
         if self.width(text) > area_w:
             # LVGL breaks a first word that is wider than its area onto a second line.
@@ -228,7 +252,7 @@ class Font:
             "    .underline_position = -3,",
             "    .underline_thickness = 1,",
             f"    .dsc = &{name}_dsc,",
-            "    .fallback = NULL,",
+            "    .fallback = LV_FONT_DEFAULT,",
             "    .user_data = NULL,",
             "};",
             "",
@@ -303,6 +327,7 @@ class Placement:
     w: int
     h: int
     align: str = "left"
+    font: str = ""  # a text: the font folder in assets/fonts/
 
     @property
     def label(self) -> str:
@@ -315,15 +340,34 @@ KINDS = ("widget", "image", "text")
 ALIGNS = ("left", "center", "right")
 
 
-def known_widgets() -> set[str]:
-    """The names that widgets/*.c give to WIDGET_DEFINE."""
-    names = set()
-    for path in WIDGETS.glob("*.c"):
-        names |= set(re.findall(r"^WIDGET_DEFINE\(\s*(\w+)", path.read_text(), re.M))
+def load_fonts(manifest: dict) -> tuple[dict[str, "Font"], dict[str, str]]:
+    """Each folder in assets/fonts/ (folder -> Font), and the folder of each [fonts] role."""
+    fonts = {}
+    for folder in sorted((SRC / "fonts").iterdir()):
+        if not (folder / "font.toml").is_file():
+            continue
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", folder.name):
+            raise SystemExit(f"assets/fonts/{folder.name}: use a-z, 0-9 and _ in the name of a font folder: it is a C name")
+        fonts[folder.name] = Font(folder)
+    roles = {}
+    for role, path in manifest["fonts"].items():
+        folder = SRC / path
+        if folder.parent != SRC / "fonts" or folder.name not in fonts:
+            raise SystemExit(f"assets.toml: {role} = {path!r}: a font is a folder in assets/fonts/ with a font.toml")
+        roles[role] = folder.name
+    return fonts, roles
+
+
+def known_widgets() -> dict[str, Path]:
+    """The names that widgets/*.c give to WIDGET_DEFINE, and the file of each."""
+    names = {}
+    for path in sorted(WIDGETS.glob("*.c")):
+        for name in re.findall(r"^WIDGET_DEFINE\(\s*(\w+)", path.read_text(), re.M):
+            names[name] = path
     return names
 
 
-def load_layout(art: dict[str, list[Frame]]) -> Layout:
+def load_layout(art: dict[str, list[Frame]], fonts: dict[str, "Font"], default_font: str) -> Layout:
     path = SRC / "layout.toml"
     layout = tomllib.loads(path.read_text())
     widgets = known_widgets()
@@ -340,7 +384,7 @@ def load_layout(art: dict[str, list[Frame]]) -> Layout:
             if len(kinds) != 1:
                 raise SystemExit(f"layout.toml: {role}: each placement needs one of {', '.join(KINDS)}: {entry}")
             kind = kinds[0]
-            extra = set(entry) - {kind, "x", "y", "w", "h", "align"}
+            extra = set(entry) - {kind, "x", "y", "w", "h", "align", "font"}
             if extra:
                 raise SystemExit(f"layout.toml: {role}: unknown keys {sorted(extra)} in {entry}")
             name = entry[kind]
@@ -358,7 +402,12 @@ def load_layout(art: dict[str, list[Frame]]) -> Layout:
             align = entry.get("align", "left")
             if align not in ALIGNS or (align != "left" and kind != "text"):
                 raise SystemExit(f"layout.toml: {role}: align is for text only, and is one of {', '.join(ALIGNS)}")
-            p = Placement(kind, name, entry["x"], entry["y"], entry["w"], entry["h"], align)
+            font = entry.get("font", default_font if kind == "text" else "")
+            if kind != "text" and "font" in entry:
+                raise SystemExit(f"layout.toml: {role}: font is for text only: {entry}")
+            if kind == "text" and font not in fonts:
+                raise SystemExit(f"layout.toml: {role}: no font {font!r}. The fonts are the folders in assets/fonts/: {', '.join(fonts)}")
+            p = Placement(kind, name, entry["x"], entry["y"], entry["w"], entry["h"], align, font)
             if p.w < 1 or p.h < 1 or p.x < 0 or p.y < 0 or p.x + p.w > SCREEN_W or p.y + p.h > SCREEN_H:
                 raise SystemExit(
                     f"layout.toml: {role}: {p.label}, {p.w} x {p.h} px, is not on the {SCREEN_W} x {SCREEN_H} px screen"
@@ -370,8 +419,8 @@ def load_layout(art: dict[str, list[Frame]]) -> Layout:
     return out
 
 
-def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
-    """The icons of a widget, where its C draws them, must fit in each box of that widget."""
+def widget_min_sizes(icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]]:
+    """The smallest box (w, h) of each widget that draws icons: where its C draws them, they fit."""
     on, off = icons["bt_indicator_icon_enabled"], icons["bt_indicator_icon_disabled"]
     if on.size != off.size:
         raise SystemExit("bt_indicator_icon_enabled and bt_indicator_icon_disabled must be the same size")
@@ -380,13 +429,18 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
         raise SystemExit(f"battery_icon_charging is {bolt.width} px wide: at most {BOLT_SPACE - 1} px fits at the right of the battery box")
     outputs = [img for n, img in icons.items() if n.startswith("output_icon_")]
     grid = icons["wpm_grid"]
-    sizes = {
+    return {
         "profiles": (PROFILE_COUNT * on.width + (PROFILE_COUNT - 1) * PROFILE_GAP, on.height),
         # The widest and the tallest output icon: the widget centers each one.
         "output": (max(i.width for i in outputs), max(i.height for i in outputs)),
         "wpm_chart": (grid.width, grid.height + 1),  # the grid is 1 px below the top of the box
         "battery": (BOLT_SPACE, bolt.height + 3),
     }
+
+
+def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
+    """The icons of a widget, where its C draws them, must fit in each box of that widget."""
+    sizes = widget_min_sizes(icons)
     for role, placements in layout.items():
         for p in placements:
             if p.kind == "widget" and p.name in sizes:
@@ -395,11 +449,57 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
                     raise SystemExit(f"layout.toml: {role}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
 
 
+def editor_index(
+    manifest: dict, icons: dict[str, Image.Image], art: dict[str, list[Frame]], fonts: dict[str, "Font"], font_roles: dict[str, str]
+) -> dict:
+    """docs/editor.json, for the Layout mode of tools/pixel_editor.html.
+
+    It lists what a box can show (the widgets, the art roles and the fonts),
+    the smallest box of a widget, and the asset files of each widget: each
+    asset role that the widget's file names. The editor opens these files
+    from a box, and draws text with the font sheets, so it needs no list of
+    its own. A font sheet is an asset twice: by its role (screen_font), and
+    as fonts/<folder> for the text boxes.
+    """
+    assets = {}
+    for role, path in manifest["icons"].items():
+        assets[role] = {"path": f"assets/{path}", "w": icons[role].width, "h": icons[role].height}
+    for role, path in manifest["art"].items():
+        img = art[role][0][0]
+        assets[role] = {"path": f"assets/{path}", "w": img.width, "h": img.height}
+    sheets = {}
+    for folder, f in fonts.items():
+        w, h = f.sheet_size
+        sheets[folder] = {"path": f"assets/fonts/{folder}/sheet.png", "w": w, "h": h, "font": folder}
+    for role, folder in font_roles.items():
+        assets[role] = sheets[folder]
+    for folder, sheet in sheets.items():
+        assets[f"fonts/{folder}"] = sheet
+    mins = widget_min_sizes(icons)
+    widgets = {}
+    for name, path in known_widgets().items():
+        code = path.read_text()
+        widgets[name] = {
+            "file": str(path.relative_to(ROOT)),
+            "assets": [role for role in assets if re.search(rf"\b{role}\b", code)],
+            "min": mins.get(name),
+        }
+    keys = ("name", "cell", "columns", "chars", "baseline", "line_height", "base_line", "space_advance")
+    font_index = {folder: {"asset": f"fonts/{folder}"} | {k: f.meta[k] for k in keys} for folder, f in fonts.items()}
+    return {
+        "widgets": widgets,
+        "images": list(manifest["art"]),
+        "fonts": font_index,
+        "text_font": font_roles["screen_font"],
+        "assets": assets,
+    }
+
+
 def c_string(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def layout_c(layout: Layout) -> tuple[list[str], list[str]]:
+def layout_c(layout: Layout, font_names: dict[str, str]) -> tuple[list[str], list[str]]:
     """generated/layout.c (the placement table of each role) and generated/layout.h."""
     body, header = [], []
     for role, cond in (("central", "#if " + CENTRAL), ("peripheral", "#else")):
@@ -421,7 +521,7 @@ def layout_c(layout: Layout) -> tuple[list[str], list[str]]:
             if p.kind == "widget":
                 fields.append(f".widget = &{p.name}_widget")
             elif p.kind == "text":
-                fields += [f".text = {c_string(p.name)}", f".align = LV_TEXT_ALIGN_{p.align.upper()}"]
+                fields += [f".text = {c_string(p.name)}", f".font = &{font_names[p.font]}", f".align = LV_TEXT_ALIGN_{p.align.upper()}"]
             else:
                 fields.append(f".art = &{p.name}")
             if p.kind != "image":
@@ -498,14 +598,14 @@ def preview_output(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) 
 
 def preview_battery(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
     box = Image.new("1", (w, h), 0)
-    font.draw(box, 0, 0, w, "87%", align="right")
+    font.draw(box, 0, 0, w, "87%", align="right", strict=False)
     return box
 
 
 def preview_text(sample: str) -> Preview:
     def draw(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
         box = Image.new("1", (w, h), 0)
-        font.draw(box, 0, 0, w, sample, align="center")
+        font.draw(box, 0, 0, w, sample, align="center", strict=False)
         return box
 
     return draw
@@ -516,7 +616,7 @@ WPM_SAMPLE = [20, 35, 42, 50, 47, 55, 61, 58, 49, 42]
 
 def preview_wpm(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
     box = Image.new("1", (w, h), 0)
-    font.draw(box, 0, 0, w, str(WPM_SAMPLE[-1]), align="right")
+    font.draw(box, 0, 0, w, str(WPM_SAMPLE[-1]), align="right", strict=False)
     return box
 
 
@@ -560,14 +660,17 @@ def show(screen: Image.Image, scale: int = 4) -> Image.Image:
     )
 
 
-def preview(placements: list[Placement], font: "Font", icons: dict[str, Image.Image], art: dict[str, list[Frame]]) -> Image.Image:
+def preview(
+    placements: list[Placement], fonts: dict[str, "Font"], font: "Font", icons: dict[str, Image.Image], art: dict[str, list[Frame]]
+) -> Image.Image:
+    """The screen of one role. Each text uses its font, and the widgets use font (screen_font)."""
     screen = Image.new("1", (SCREEN_W, SCREEN_H), 0)
     for p in placements:
         if p.kind == "image":
             box = art[p.name][0][0]
         elif p.kind == "text":
             box = Image.new("1", (p.w, p.h), 0)
-            font.draw(box, 0, 0, p.w, p.name, align=p.align)
+            fonts[p.font].draw(box, 0, 0, p.w, p.name, align=p.align)
         elif p.name in PREVIEWS:
             box = PREVIEWS[p.name](p.w, p.h, font, icons)
         else:
@@ -580,30 +683,41 @@ def preview(placements: list[Placement], font: "Font", icons: dict[str, Image.Im
 
 def main() -> None:
     manifest = tomllib.loads((SRC / "assets.toml").read_text())
-    fonts = {role: Font(SRC / path) for role, path in manifest["fonts"].items()}
+    fonts, font_roles = load_fonts(manifest)
     icons = {role: load_1bit(SRC / path) for role, path in manifest["icons"].items()}
     art = {role: load_art(SRC / path) for role, path in manifest["art"].items()}
-    layout = load_layout(art)
+    layout = load_layout(art, fonts, font_roles["screen_font"])
     check_widget_icons(layout, icons)
 
     # The previews come first: a text that does not fit in its box stops the script here.
-    font = fonts["screen_font"]
-    previews = {role: preview(layout[role], font, icons, art) for role in ROLES}
+    font = fonts[font_roles["screen_font"]]
+    previews = {role: preview(layout[role], fonts, font, icons, art) for role in ROLES}
+
+    # The C name of each font: each role, and font_<folder> for a font that only text boxes use.
+    compiled = {role: fonts[folder] for role, folder in font_roles.items()}
+    font_names = {}
+    for role, folder in font_roles.items():
+        font_names.setdefault(folder, role)
+    for p in (p for placements in layout.values() for p in placements if p.kind == "text"):
+        if p.font not in font_names:
+            font_names[p.font] = f"font_{p.font}"
+            compiled[font_names[p.font]] = fonts[p.font]
 
     OUT.mkdir(exist_ok=True)
-    layout_body, layout_h = layout_c(layout)
-    write("font_data.c", C_PRELUDE + [line for role, f in fonts.items() for line in f.to_c(role)])
+    layout_body, layout_h = layout_c(layout, font_names)
+    write("font_data.c", C_PRELUDE + [line for name, f in compiled.items() for line in f.to_c(name)])
     write("icon_data.c", C_PRELUDE + [line for role, img in icons.items() for line in image_c(role, img)])
     write("art_data.c", C_PRELUDE + ['#include "assets.h"', ""] + [line for role, frames in art.items() for line in art_c(role, frames)])
     write("layout.c", [NOTICE, '#include "assets.h"', '#include "../widgets/widget.h"', ""] + layout_body)
-    write_header(fonts, icons, art, layout_h)
+    write_header(compiled, icons, art, layout_h)
 
     DOCS.mkdir(exist_ok=True)
     for role, img in previews.items():
         img.save(DOCS / f"{role}.png")
-    for role, f in fonts.items():
+    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, art, fonts, font_roles), indent=2) + "\n")
+    for role, f in compiled.items():
         if f.empty:
-            print(f"{role}: empty cells, not in the font: {f.empty}")
+            print(f"{role}: empty cells, drawn from the LVGL default font: {f.empty}")
     print(f"wrote {OUT.relative_to(ROOT)}/ and the previews in {DOCS.relative_to(ROOT)}/")
 
 

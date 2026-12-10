@@ -3,6 +3,7 @@ paths:
   - "assets/**"
   - "tools/**"
   - "docs/*.png"
+  - "docs/editor.json"
   - "boards/shields/nice_view_eye/generated/**"
 ---
 
@@ -10,7 +11,10 @@ paths:
 
 - `assets/` holds the sources: `fonts/<name>/` (a glyph sheet and its
   `font.toml`), `icons/*.png` and `art/*.png`. All images are 1-bit, white
-  is a lit pixel, drawn in portrait as they look on the display.
+  is a lit pixel, drawn in portrait as they look on the display. A pixel is
+  lit when its alpha is 128 or more and the mean of R, G and B is 128 or
+  more: `to_1bit` in the generator and the pixel editor use the same rule.
+  Keep them in step.
 - `assets/assets.toml` maps each role to a source. The C code uses only the
   role names (`screen_font`, `output_icon_bt`, `bt_indicator_icon_enabled`,
   `peripheral_art` and the others), so a new source needs only a change in
@@ -18,24 +22,43 @@ paths:
 - A new role: add it to the manifest, run the generator, then use the name
   in a widget. `generated/assets.h` declares every role in the manifest.
 - `assets/layout.toml` places the widgets, images and text of each half in
-  boxes (portrait px). Keep each placement on one line: the pixel editor's
-  Layout mode reads and writes the file line by line. The generator stops
+  boxes (portrait px). Keep each placement on one line: the Layout view of
+  the pixel editor reads the file line by line, and it writes only the lines
+  of the boxes that it adds or changes. The generator stops
   if a box is off the 68 x 160 screen, if two boxes of one half overlap, if
   a widget or art role does not exist, if an image box is not the size of
   the image, if a widget's icons do not fit in its box where the C draws
   them (`check_widget_icons`), or if a section is not `central` or
   `peripheral`.
 - `tools/gen_assets.py` writes `generated/assets.h`, `font_data.c`,
-  `icon_data.c`, `art_data.c`, `layout.c` and `docs/*.png`. Do not edit these files by
-  hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
+  `icon_data.c`, `art_data.c`, `layout.c`, `docs/*.png` and
+  `docs/editor.json`. Do not edit these files by hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
+- `docs/editor.json` tells the editor's Layout view what a box can show and
+  which files make it up: the widgets, the art roles, the fonts with their
+  `font.toml` metrics, the smallest box of each widget (`widget_min_sizes`,
+  which `check_widget_icons` also uses) and the asset roles of each widget
+  (each role that its `.c` file names). The editor draws text from the font
+  sheets as `Font.draw` does: if you change how the generator draws text,
+  change `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
+  The editor has no list of its own, so a new widget or asset shows in it
+  after `make assets`.
+- Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
+  `_` (it is part of a C name). A `text` box names its font folder with
+  `font`, and the default is the folder of `screen_font`. The generator
+  compiles each `[fonts]` role, and `font_<folder>` for a font that only
+  text boxes use. A `[fonts]` role must point to a folder in `assets/fonts/`.
 - A font folder holds `sheet.png` and `font.toml`. `font.toml` gives the
   name, author, license and URL (they go into the generated C), the cell
   size, the columns, the baseline row, the LVGL `line_height` and
   `base_line`, the space advance and `chars`, the characters of the cells
   in reading order. Draw each glyph from the left edge of its cell. The
   advance width is the width of the ink plus 1 px. An empty cell leaves its
-  character out of the font, and the font has no fallback.
+  character out of the font. The generated font then falls back to
+  `LV_FONT_DEFAULT` (`.fallback` in `Font.to_c`), the LVGL default font of
+  the build (unscii 8 in the ZMK default config). The fallback is for live
+  text (key names, layer names). A `text` box must have all of its glyphs
+  in its own font: the generator and the editor stop on a missing glyph.
 - Text in a box has its baseline 12 px below the top of the box (line
   height 16, base line 4). A text can use 1 px more than the box width, for
   the space after its last glyph: so a right-aligned text ends at the right
@@ -59,7 +82,9 @@ paths:
   into the C. Each widget has a function in `PREVIEWS` that draws sample
   data in its box as the C does. If you change how a widget draws, change
   its preview function to match. A widget with no preview function shows as
-  the outline of its box.
+  the outline of its box. A widget preview skips a character that
+  `screen_font` does not have (`strict=False`), because the firmware draws
+  it from the fallback font.
 - The C images use `LV_COLOR_FORMAT_I1` with a two-color palette. The palette
   bytes switch on `CONFIG_NICE_VIEW_WIDGET_INVERTED`, so the images invert
   with the rest of the screen.

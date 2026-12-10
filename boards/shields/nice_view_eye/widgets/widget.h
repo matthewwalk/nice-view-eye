@@ -54,7 +54,8 @@ struct placement {
     enum placement_kind kind;
     int16_t x, y, w, h;
     const struct widget *widget; /* PLACEMENT_WIDGET */
-    const char *text;            /* PLACEMENT_TEXT, in screen_font */
+    const char *text;            /* PLACEMENT_TEXT */
+    const lv_font_t *font;       /* PLACEMENT_TEXT */
     lv_text_align_t align;       /* PLACEMENT_TEXT */
     const struct art *art;       /* PLACEMENT_IMAGE */
     uint8_t *buf;                /* the landscape canvas buffer (h x w), not for images */

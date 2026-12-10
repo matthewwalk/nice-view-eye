@@ -118,8 +118,9 @@ A box shows one of these:
 - **widget**: live state, drawn by C code in `boards/shields/nice_view_eye/widgets/`.
 - **image**: an art role of `assets/assets.toml`. A PNG is a still image, and
   an animated GIF plays. `w` and `h` are the size of the image.
-- **text**: a fixed label in the screen font. Add `align = "center"` or
-  `align = "right"` to align it in the box.
+- **text**: a fixed label. Add `font = "<folder>"` to use a font folder of
+  `assets/fonts/` (the default is the screen font), and `align = "center"`
+  or `align = "right"` to align it in the box.
 
 | Widget | Shows | Halves |
 | --- | --- | --- |
@@ -137,8 +138,9 @@ central widget on the peripheral shows no data.
 To move, add or remove something, change `assets/layout.toml` and run
 `make assets`. The script stops with a message if a box is off the screen,
 if two boxes overlap, or if a widget's icons do not fit in its box. Then look
-at the previews in `docs/` and build the firmware. To move the boxes with
-the mouse, use the Layout mode of the [pixel editor](#pixel-editor).
+at the previews in `docs/` and build the firmware. To add, move, resize or
+delete the boxes with the mouse, use the Layout view of the
+[pixel editor](#pixel-editor).
 
 ### Add a widget
 
@@ -227,27 +229,38 @@ The 1-bit pixel editor runs in your browser. Use one of these:
   and open it.
 - In a clone of this repo, run `make editor`.
 
-It has a pen, an eraser, a selection that you can move, undo, zoom, animation
-frames with onion skin, a duration for each frame, and a 1x preview that plays
-the animation. It opens and saves PNG and animated GIF files. In Chrome and
+It opens on the Layout view: add, move, resize and delete the boxes of
+`assets/layout.toml`, and open the art of a box. Its Pixels view has a pen,
+an eraser, a selection that you can move, undo, zoom, animation frames with
+onion skin, a duration for each frame, and a 1x preview that plays the
+animation. It opens and saves PNG and animated GIF files. In Chrome and
 Edge, Save writes back to the file that you opened. Other browsers download
-the file. Its Layout mode moves the boxes of `assets/layout.toml` with the
-mouse.
+the file.
 
 See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
 eye art, the shortcuts and the file formats.
 
 ### Fonts
 
-All text uses Alkhemikal, a gothic pixel font, at its native 16 px size. A
-font is a folder in `assets/fonts/` with a glyph sheet (`sheet.png`) and a
-`font.toml`. `font.toml` gives the cell size, the baseline, the line metrics,
+The screen font is Alkhemikal, a gothic pixel font, at its native 16 px
+size. The widgets use it (the `screen_font` role in `assets/assets.toml`),
+and so does each text box with no `font`. A font is a folder in
+`assets/fonts/` with a glyph sheet (`sheet.png`) and a `font.toml`. To use
+another font for a text box, add its folder and give the text box
+`font = "<folder>"`. The firmware gets only the fonts that it uses. `font.toml` gives the cell size, the baseline, the line metrics,
 the space width, the credit, and `chars`: the characters of the cells in
 reading order. The Alkhemikal sheet is 80 x 323 px, with cells of 16 x 17 px
 and 5 cells for each row, and it has all of printable ASCII. Draw each
 character from the left edge of its cell. Rows 0 to 11 of a cell are above
 the baseline, and rows 12 to 15 are for descenders. The space has no cell.
-If a cell is empty, the screen does not show its character.
+If a cell is empty, the screen draws its character from the LVGL default
+font (unscii 8, an 8 px font, in the ZMK default config). To use another
+default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
+keyboard's `.conf` and turn on its font (for example
+`CONFIG_LV_FONT_UNSCII_16=y` and `CONFIG_LV_FONT_DEFAULT_UNSCII_16=y`). The
+text of a text box must be in its own font. In the pixel
+editor, open the font from a text box: the sheet shows its cells, the
+baseline and the character of each cell.
 
 ## Credits
 

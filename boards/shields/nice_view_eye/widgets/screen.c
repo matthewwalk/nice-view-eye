@@ -57,7 +57,7 @@ static void draw_box(struct zmk_widget_screen *screen, int i) {
 
     if (p->kind == PLACEMENT_TEXT) {
         lv_draw_label_dsc_t label_dsc;
-        init_label_dsc(&label_dsc, LVGL_FOREGROUND, &screen_font, p->align);
+        init_label_dsc(&label_dsc, LVGL_FOREGROUND, p->font, p->align);
         canvas_draw_text(screen->scratch, 0, 0, p->w, &label_dsc, p->text);
     } else {
         p->widget->draw(screen->scratch, p->w, p->h, &screen->state);

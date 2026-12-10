@@ -1,5 +1,6 @@
 # The screen layout of each half: what shows where. Run `make assets` after a
-# change. The pixel editor (Layout mode) can move the boxes for you.
+# change. The Layout view of the pixel editor can add, move and resize the
+# boxes for you.
 #
 # Coordinates are in portrait px, as the art is drawn and as docs/central.png
 # shows: x goes from 0 to 67 across the short side, and y goes from 0 to 159
@@ -10,9 +11,11 @@
 #   widget = "<name>"   C code that shows live state (widgets/*.c, WIDGET_DEFINE).
 #   image = "<role>"    an [art] role of assets.toml (a PNG, or a GIF that plays).
 #                       w and h must be the size of the image.
-#   text = "<label>"    a fixed label in screen_font. align = "left" (the
-#                       default), "center" or "right". The text can use 1 px
-#                       more than w, for the space after the last glyph.
+#   text = "<label>"    a fixed label. font = "<folder>" names a font folder
+#                       in assets/fonts/ (the default is the folder of
+#                       screen_font). align = "left" (the default), "center"
+#                       or "right". The text can use 1 px more than w, for the
+#                       space after the last glyph.
 #
 # Widgets: output (the signal badge), battery, keyname, wpm (the value),
 # wpm_chart, profiles (the Bluetooth profile row), layer. The central half

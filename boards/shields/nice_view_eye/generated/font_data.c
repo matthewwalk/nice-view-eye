@@ -233,6 +233,6 @@ const lv_font_t screen_font = {
     .underline_position = -3,
     .underline_thickness = 1,
     .dsc = &screen_font_dsc,
-    .fallback = NULL,
+    .fallback = LV_FONT_DEFAULT,
     .user_data = NULL,
 };

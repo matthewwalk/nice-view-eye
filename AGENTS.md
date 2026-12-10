@@ -82,7 +82,8 @@ Each placement has a box (x, y, w, h) in portrait px and is one of these:
   (`widgets/widget.h`).
 - **image:** an `[art]` role, an `lv_img` with frames that the generator
   stores already rotated. `widgets/image.c` plays a GIF.
-- **text:** a fixed label in `screen_font`.
+- **text:** a fixed label in a font folder of `assets/fonts/` (`font`, by
+  default the folder of `screen_font`).
 
 `tools/gen_assets.py` checks the layout (boxes on the screen, no overlap,
 known widgets and art, icons that fit) and writes `generated/layout.c`: the
@@ -138,9 +139,12 @@ The widget files only draw. They do not subscribe to events.
   C changes.
 - `generated/` holds the output of `tools/gen_assets.py`: `assets.h`,
   `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
-  them.
-- The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII. It
-  has no fallback font.
+  them. The generator also writes `docs/editor.json`: the widgets, the art
+  and the asset files of each box, for the editor's Layout view.
+- The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII.
+  Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
+  font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
+  does not have.
 
 ## Upstream references
 
@@ -197,6 +201,6 @@ match the files you change:
 │   ├── icons/                   # 1-bit PNG icons
 │   └── art/                     # the art for image boxes (PNG or animated GIF)
 ├── tools/gen_assets.py          # assets/ -> generated/ C, and the docs/ previews
-├── tools/pixel_editor.html      # 1-bit editor for the images, and Layout mode for layout.toml
-└── docs/                        # previews (generated), editor screenshots, pixel-editor.md
+├── tools/pixel_editor.html      # the editor: Layout view (layout.toml), Pixels view (the images)
+└── docs/                        # previews and editor.json (generated), editor screenshots, pixel-editor.md
 ```
