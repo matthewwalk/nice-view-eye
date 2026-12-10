@@ -207,6 +207,9 @@
   dialog .buttons { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 6px; }
   #shrinkDialog .wide { grid-column: 1 / -1; margin: 0; max-width: 460px; }
   #shrinkDialog .bad { color: var(--bad); }
+  /* Room for the warning about the target in all states: a dialog that changes
+     its height centers itself again and moves the image under a crop drag. */
+  #shrinkSize { min-height: 3lh; }
   #shrinkDialog .row { display: flex; align-items: center; gap: 6px; }
   #shrinkRange { flex: 1; }
   #shrinkScale { width: 64px; }
