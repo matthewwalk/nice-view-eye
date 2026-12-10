@@ -90,8 +90,11 @@ looks as on the display. These previews come from the layout at the last
 `make assets`. A text box and an image box always show their font and art,
 so a changed text shows at once. A widget box at the size of a box in the
 last `make assets` shows that preview, also after you delete it and add it
-again. A widget box at a new size has a hatch until you save and run
-`make assets`, because only the C of the widget can draw it at that size.
+again. A widget box at the size that **Add** gives it shows its part of
+`docs/widgets.png`, so a widget that the layout does not use yet also
+shows when you add it. A widget box at a new size has a hatch until you
+save and run `make assets`, because only the C of the widget can draw it
+at that size.
 
 A red box is off the screen, overlaps another box, is too small for the
 icons of its widget, is not the size of its art, or has a text that is wider
@@ -320,6 +323,7 @@ the old size back.
 | Peripheral art | any size: its box in the layout takes the size of the art, 68 x 126 px now |
 | Output icons (the signal badge) | at most the size of the `output` box, 24 x 15 px now |
 | Bluetooth profile icons | both the same size, and five of them with 3 px between them fit in the `profiles` box |
+| Skull icons, numbers and indicator | any size: the active skull is at most 2 x (inactive skull width + 1) px wide, and a number at most inactive skull width + 1 px. The `profiles_skulls` box must hold the group (43 x 32 px now) |
 
 The file name sets the format:
 

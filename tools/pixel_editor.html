@@ -1553,9 +1553,11 @@ window.addEventListener("beforeunload", (e) => {
 
 // Layout places the boxes of assets/layout.toml. A box shows its part of
 // docs/central.png or docs/peripheral.png, which the generator draws from the
-// layout, so it looks as it does on the display. An image box shows its art.
-// A new or resized widget or text box shows a hatch until make assets draws
-// the previews again. assets/assets.toml gives the icon and art files.
+// layout, so it looks as it does on the display. A widget box at the size
+// that Add gives it shows its part of docs/widgets.png, also when no box of
+// the layout has the widget. An image box shows its art. A widget or text
+// box at another size shows a hatch until make assets draws the previews
+// again. assets/assets.toml gives the icon and art files.
 // docs/editor.json, from the generator, gives the widgets, their asset roles,
 // the smallest box of each widget and the fonts. Save writes the lines of the
 // new and changed boxes and roles and keeps all other lines, so the comments
@@ -1583,7 +1585,7 @@ const layout = {
   index: null,       // docs/editor.json: the widgets and the fonts
   manifest: null,    // assets/assets.toml: {text, lines, entries, last}
   files: {},         // repo path -> {bits, w, h, canvas} of an icon or art file, or {missing}
-  previews: {},      // half -> {img, scale}: docs/<half>.png
+  previews: {},      // half or "widgets" -> {img, scale}: docs/<half>.png, docs/widgets.png
   shots: [],         // where each box of the file is in the previews: {half, kind, name, x, y, w, h, align}
   fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
   half: "central",
@@ -2347,9 +2349,9 @@ async function loadLayout(read, dir, quiet) {
     }
     const parsed = parseLayout(text, index.text_font);
     const previews = {};
-    for (const half of HALVES) {
-      const img = await createImageBitmap(await read(`docs/${half}.png`));
-      previews[half] = { img, scale: img.width / SCREEN_W };
+    for (const sheet of [...HALVES, "widgets"]) {
+      const img = await createImageBitmap(await read(`docs/${sheet}.png`));
+      previews[sheet] = { img, scale: img.width / SCREEN_W };
     }
     const manifest = parseManifest(await (await read("assets/assets.toml")).text());
     const files = {}, fonts = {};
@@ -2361,7 +2363,12 @@ async function loadLayout(read, dir, quiet) {
       const img = await firstFrame(await read(path), path);
       fonts[folder] = makeFont(meta, img.bits, img.w);
     }
-    const shots = HALVES.flatMap((half) => parsed.boxes[half].map((b) => ({ ...b.shot, half })));
+    // The boxes of the layout first, then each widget at the size that Add gives it.
+    const shots = [
+      ...HALVES.flatMap((half) => parsed.boxes[half].map((b) => ({ ...b.shot, half }))),
+      ...Object.entries(index.widgets).filter(([, w]) => w.shot)
+        .map(([name, w]) => ({ kind: "widget", name, align: "left", ...w.shot, half: "widgets" })),
+    ];
     Object.assign(layout, parsed, { text, index, manifest, files, previews, shots, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
     layout.original = Object.fromEntries(HALVES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {

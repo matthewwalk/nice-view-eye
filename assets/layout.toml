@@ -18,9 +18,10 @@
 #                       space after the last glyph.
 #
 # Widgets: output (the signal badge), battery, keyname, wpm (the value),
-# wpm_chart, profiles (the Bluetooth profile row), layer. The central half
-# gets the key, layer, WPM and profile state. The peripheral half gets only
-# battery and connection state (output shows the link to the central).
+# wpm_chart, profiles (the Bluetooth profile row), profiles_skulls (the
+# Bluetooth profiles as skulls), layer. The central half gets the key,
+# layer, WPM and profile state. The peripheral half gets only battery and
+# connection state (output shows the link to the central).
 #
 # Keep each box on one line: the pixel editor reads and writes the file
 # one line at a time.

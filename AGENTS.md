@@ -163,9 +163,10 @@ The widget files only draw. They do not subscribe to events.
   C changes.
 - `generated/` holds the output of `tools/gen_assets.py`: `assets.h`,
   `font_data.c`, `icon_data.c`, `art_data.c` and `layout.c`. Do not edit
-  them. The generator also writes `docs/editor.json`: the widgets, their
-  asset roles and the fonts, for the editor's Layout view. The editor reads
-  and writes `assets/assets.toml` itself.
+  them. The generator also writes `docs/editor.json` (the widgets, their
+  asset roles and the fonts) and `docs/widgets.png` (each widget at the
+  size of a box that the editor adds), for the editor's Layout view. The
+  editor reads and writes `assets/assets.toml` itself.
 - The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII.
   Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it

@@ -192,3 +192,164 @@ const lv_img_dsc_t profile_icon_inactive = {
     .data_size = 26,
     .data = profile_icon_inactive_map,
 };
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t skull_icon_active_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0x40, 0x40, 0xdf, 0x60, 0x3f, 0x80, 0x3f, 0x80, 0x24, 0x80, 0x24, 0x80, 0x1b, 0x00, 0x2e, 0x80,
+    0xd1, 0x60, 0x4e, 0x40,
+};
+
+const lv_img_dsc_t skull_icon_active = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 11,
+    .header.h = 10,
+    .data_size = 28,
+    .data = skull_icon_active_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t skull_icon_inactive_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0x7c, 0xfe, 0xfe, 0x92, 0x92, 0x6c, 0xba, 0x44, 0x38,
+};
+
+const lv_img_dsc_t skull_icon_inactive = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 7,
+    .header.h = 9,
+    .data_size = 17,
+    .data = skull_icon_inactive_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_number_1_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0x40, 0xc0, 0x40, 0x40, 0xe0,
+};
+
+const lv_img_dsc_t profile_number_1 = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 5,
+    .data_size = 13,
+    .data = profile_number_1_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_number_2_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0xe0, 0x20, 0x40, 0x80, 0xe0,
+};
+
+const lv_img_dsc_t profile_number_2 = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 5,
+    .data_size = 13,
+    .data = profile_number_2_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_number_3_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0xe0, 0x20, 0x60, 0x20, 0xe0,
+};
+
+const lv_img_dsc_t profile_number_3 = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 5,
+    .data_size = 13,
+    .data = profile_number_3_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_number_4_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0xa0, 0xa0, 0xe0, 0x20, 0x20,
+};
+
+const lv_img_dsc_t profile_number_4 = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 5,
+    .data_size = 13,
+    .data = profile_number_4_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_number_5_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0xe0, 0x80, 0xe0, 0x20, 0xe0,
+};
+
+const lv_img_dsc_t profile_number_5 = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 5,
+    .data_size = 13,
+    .data = profile_number_5_map,
+};
+
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_indicator_map[] = {
+#if CONFIG_NICE_VIEW_WIDGET_INVERTED
+    0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
+    0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
+#else
+    0xff, 0xff, 0xff, 0xff, /*Color of index 0*/
+    0x00, 0x00, 0x00, 0xff, /*Color of index 1*/
+#endif
+
+    0x40, 0xe0,
+};
+
+const lv_img_dsc_t profile_indicator = {
+    .header.cf = LV_COLOR_FORMAT_I1,
+    .header.w = 3,
+    .header.h = 2,
+    .data_size = 10,
+    .data = profile_indicator_map,
+};
