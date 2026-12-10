@@ -1,24 +1,15 @@
-"""The asset list of the Layout view: roles, files, new assets and Save layout.
-
-The manifest gets one more art role, `extra_art`, that no box uses.
-"""
+"""The asset list of the Layout view: widget images, art files, new art and Save layout."""
 
 import json
 
 import pytest
 
-from conftest import Editor
+from conftest import ART_DIR, WIDGETS, Editor
 
 
 @pytest.fixture
-def manifest(editor: Editor) -> str:
-    return (editor.site / "assets/assets.toml").read_text() + 'extra_art = "art/eye.gif"\n'
-
-
-@pytest.fixture
-def ed(editor: Editor, manifest: str) -> Editor:
+def ed(editor: Editor) -> Editor:
     editor.page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=editor.url)
-    editor.page.route("**/assets/assets.toml", lambda r: r.fulfill(body=manifest, content_type="text/plain"))
     editor.goto()
     return editor
 
@@ -26,24 +17,17 @@ def ed(editor: Editor, manifest: str) -> Editor:
 def asset_rows(ed: Editor) -> list[list]:
     return ed.page.eval_on_selector_all(
         "#artList .asset",
-        """(rs) => rs.map((r) => [r.querySelector(".role").value ?? r.querySelector(".role").textContent,
-          r.querySelector(".size").textContent, r.querySelector(".file .path").textContent, !!r.querySelector(".file .new")])""",
+        """(rs) => rs.map((r) => [r.querySelector(".name").textContent, r.querySelector(".size").textContent,
+          r.querySelector(".file .path").textContent, !!r.querySelector(".file .new")])""",
     )
 
 
-def row_of(ed: Editor, role: str) -> list | None:
-    return next((r for r in asset_rows(ed) if r[0] == role), None)
+def row_of(ed: Editor, name: str) -> list | None:
+    return next((r for r in asset_rows(ed) if r[0] == name), None)
 
 
-def box(ed: Editor, name: str) -> list[int] | None:
-    return ed.js(
-        "(n) => { const b = [...layout.boxes.central, ...layout.boxes.peripheral].find((x) => x.name === n); return b ? [b.x, b.y, b.w, b.h] : null; }",
-        name,
-    )
-
-
-def asset_sel(role: str) -> str:
-    return f'#artList .asset[data-role="{role}"]'
+def art_box(ed: Editor) -> list | None:
+    return ed.js("() => { const b = layout.boxes.peripheral.find(isArt); return b ? [b.file, b.x, b.y, b.w, b.h] : null; }")
 
 
 def stub_pick(ed: Editor, url: str, name: str) -> None:
@@ -59,28 +43,50 @@ def stub_pick(ed: Editor, url: str, name: str) -> None:
     )
 
 
-def test_profiles_box_and_new_role(ed: Editor) -> None:
+def test_box_lists_its_images(ed: Editor) -> None:
     page = ed.page
 
-    # 1. The profiles box lists its roles, with the full file names.
+    # The profiles box lists the images of its widget folder.
     page.click('#boxList div:has-text("profiles")')
     prof = asset_rows(ed)
     assert prof == [
-        ["profile_icon_active", "9x9", "assets/icons/eye_open.png", False],
-        ["profile_icon_inactive", "9x9", "assets/icons/eye_closed.png", False],
+        ["profiles/active.png", "9x9", f"{WIDGETS}/profiles/assets/active.png", False],
+        ["profiles/inactive.png", "9x9", f"{WIDGETS}/profiles/assets/inactive.png", False],
     ], f"profiles assets: {json.dumps(prof)}"
-    assert len(page.query_selector_all("#artList .asset input.role")) == 0, "a role that C names cannot be renamed"
-    buttons = page.eval_on_selector_all("#artList .asset button", "(bs) => bs.map((b) => b.textContent).join()")
-    assert buttons == "Edit,Choose...,Edit,Choose...", "a role that C names has no Remove button"
+    buttons = page.eval_on_selector_all("#artList button", "(bs) => bs.map((b) => b.textContent).join()")
+    assert buttons == "Edit,Edit", "a widget image has no Choose button: the C file draws it"
 
-    # 2. A role added to assets.toml shows with no make assets.
+    # With no box: the art files, then the images of all widgets, and New art.
     page.keyboard.press("Escape")
-    rows = asset_rows(ed)
-    assert any(r == "extra_art" and size != "no file" for r, size, _, _ in rows), (
-        f"the new art role is in the asset list: {', '.join(r[0] for r in rows)}"
-    )
-    names = ed.js("() => { $('addKind').value = 'image'; fillAddNames(); return [...$('addName').options].map((o) => o.value); }")
-    assert "extra_art" in names, f"Add box offers the new art: {names}"
+    names = [r[0] for r in asset_rows(ed)]
+    assert names[0] == "art/eye.gif", names
+    assert "profiles_skulls/indicator.png" in names and "wpm/grid.png" in names, f"the theme lists the images of widgets that it does not use: {names}"
+    assert page.is_visible('#artList [data-act="newArt"]'), "New art is in the list"
+
+
+def test_add_art_box(ed: Editor) -> None:
+    # Add box: the art widget takes a file, and the box the size of the file.
+    page = ed.page
+    ed.js("() => { setHalf('peripheral'); layoutPush(); curBoxes().splice(curBoxes().findIndex(isArt), 1); renderLayout(); }")
+    ed.start("addBox()")
+    page.select_option("#addKind", "widget")
+    page.select_option("#addName", "battery")
+    assert page.is_hidden("#addFile"), "the File row is for the art widget only"
+    page.select_option("#addName", "art")
+    assert page.is_visible("#addFile"), "the art widget shows the File row"
+    page.select_option("#addFile", "eye.gif")
+    page.click('#addDialog button[value="ok"]')
+    ed.finish()
+    assert art_box(ed) == ["eye.gif", 0, 34, 68, 126], f"the art box at the first free place: {art_box(ed)}"
+    assert "art eye.gif" in (page.text_content("#boxList .cur") or ""), "the box list shows the file"
+
+    # The file select of the box shows another file, and the box takes its size.
+    ed.js("(icon) => { layout.files[artPath('still.png')] = { ...layout.files[icon] }; renderLayout(); }", f"{WIDGETS}/profiles/assets/active.png")
+    page.select_option("#props select", "still.png")
+    assert art_box(ed) == ["still.png", 0, 34, 9, 9] and ed.js("() => problems(curBoxes()).size") == 0, art_box(ed)
+    page.select_option("#props select", "eye.gif")
+    assert art_box(ed)[0] == "eye.gif" and ed.js("() => problems(curBoxes()).size") == 0
+    assert '{ widget = "art", file = "eye.gif", x = 0, y = 34, w = 68, h = 126 },' in ed.js("() => layoutText()"), "the line of the box"
 
 
 def test_default_font(ed: Editor) -> None:
@@ -125,168 +131,108 @@ def test_widget_box_added_again(ed: Editor) -> None:
     assert ed.js("() => layoutText() === layout.text"), "two undos give the layout of the file"
 
 
-def test_new_widget_shows_its_preview(ed: Editor) -> None:
-    # 2d. A widget that no box of the layout has shows its part of docs/widgets.png when you add it.
-    page = ed.page
-    assert not ed.js("() => HALVES.some((h) => layout.boxes[h].some((b) => b.name === 'profiles_skulls'))"), (
-        "the layout has no profiles_skulls box"
-    )
-    ed.js("() => { layoutPush(); curBoxes().splice(0); layout.sel = null; renderLayout(); }")
-    ed.start("addBox()")
-    page.select_option("#addKind", "widget")
-    page.select_option("#addName", "profiles_skulls")
-    page.click('#addDialog button[value="ok"]')
-    ed.finish()
-    ed.js("() => { layout.sel = null; renderLayout(); }")
-    w, h, lit, diff = ed.js("""() => {
-      const b = curBoxes().find((x) => x.name === "profiles_skulls"), s = layout.scale;
-      const shot = layout.index.widgets.profiles_skulls.shot, pv = layout.previews.widgets, p = pv.scale;
-      const c = document.createElement("canvas");
-      c.width = pv.img.width;
-      c.height = pv.img.height;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(pv.img, 0, 0);
-      const want = ctx.getImageData(0, 0, c.width, c.height).data;
-      const got = lctx.getImageData(0, 0, lctx.canvas.width, lctx.canvas.height).data;
-      let lit = 0, diff = 0;
-      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
-        const i = (((shot.y + y) * p + (p >> 1)) * c.width + (shot.x + x) * p + (p >> 1)) * 4;
-        const j = ((Math.floor((b.y + y + 0.5) * s)) * lctx.canvas.width + Math.floor((b.x + x + 0.5) * s)) * 4;
-        if (want[i] > 128) lit++;
-        if ((want[i] > 128) !== (got[j] > 128)) diff++;
-      }
-      return [b.w, b.h, lit, diff];
-    }""")
-    assert (w, h) == (60, 38), f"profiles_skulls gets its smallest box: {w} x {h}"
-    assert lit > 100, f"docs/widgets.png has the skulls: {lit} lit px"
-    assert diff == 0, f"the box shows its part of docs/widgets.png, not a hatch: {diff} px differ"
-
-
-def test_roles_files_new_assets_and_save(ed: Editor, manifest: str) -> None:
+def test_art_files_new_art_and_save(ed: Editor) -> None:
     page, kb = ed.page, ed.page.keyboard
+    theme = (ed.site / "themes/eye.toml").read_text()
 
-    # 3. Rename an art role: its image boxes follow. Undo puts it back.
+    # 1. Choose another file for the art box: the box takes its size. A file that is not an image is refused.
     kb.press("p")
-    kb.press("Escape")
-    page.fill(f"{asset_sel('peripheral_art')} input.role", "eye_art")
-    kb.press("Enter")
-    assert box(ed, "eye_art") is not None and box(ed, "peripheral_art") is None, "the image box takes the new role name"
-    kb.press("ControlOrMeta+z")
-    assert box(ed, "peripheral_art") is not None, "undo puts the old role name back"
-    kb.press("ControlOrMeta+Shift+z")
-    assert box(ed, "eye_art") is not None, "redo renames it again"
-
-    # 4. A bad name and a taken name are refused.
-    ed.dialogs.clear()
-    page.fill(f"{asset_sel('eye_art')} input.role", "Bad-Name")
-    kb.press("Enter")
-    page.fill(f"{asset_sel('eye_art')} input.role", "extra_art")
-    kb.press("Enter")
-    assert len(ed.dialogs) == 2 and box(ed, "eye_art") is not None, f"bad and taken names are refused: {' | '.join(ed.dialogs)}"
-
-    # 4b. Remove a role that no widget names. Undo puts it back.
-    page.click(f'{asset_sel("extra_art")} button:has-text("Remove")')
-    assert row_of(ed, "extra_art") is None, "Remove takes the role out of the list"
-    assert ed.js("() => !manifestText().includes('extra_art')"), "Remove takes the line out of assets.toml"
-    kb.press("ControlOrMeta+z")
-    assert row_of(ed, "extra_art") is not None, "undo puts the removed role back"
-
-    # 5. Choose another file for the role: the box takes its size. A file that is not an image is refused.
-    ed.dialogs.clear()
-    stub_pick(ed, "/assets/layout.toml", "notes.png")
-    page.click(f'{asset_sel("eye_art")} button:has-text("Choose...")')
+    page.click('#boxList div:has-text("eye.gif")')
+    stub_pick(ed, "/themes/eye.toml", "notes.png")
+    page.click('#artList button:has-text("Choose...")')
     page.wait_for_timeout(300)
-    assert len(ed.dialogs) == 1 and "Cannot read" in ed.dialogs[0] and row_of(ed, "eye_art")[2] == "assets/art/eye.gif", (
+    assert len(ed.dialogs) == 1 and "Cannot read" in ed.dialogs[0] and art_box(ed)[0] == "eye.gif", (
         f"a file that is not an image is refused: {ed.dialogs}"
     )
-    stub_pick(ed, "/assets/icons/eye_open.png", "eye_open.png")
-    page.click(f'{asset_sel("eye_art")} button:has-text("Choose...")')
+    stub_pick(ed, f"/{WIDGETS}/profiles/assets/active.png", "Open Eye.png")
+    page.click('#artList button:has-text("Choose...")')
     page.click("#shrinkOk")
-    page.wait_for_function("() => layout.boxes.peripheral.some((b) => b.name === 'eye_art' && b.w === 9)")
-    chosen = row_of(ed, "eye_art")
-    assert chosen == ["eye_art", "9x9", "assets/art/eye_open.png", True], f"a file from another folder goes into assets/art/, marked new: {chosen}"
-    assert box(ed, "eye_art")[2:] == [9, 9], f"the box takes the size of the new file: {box(ed, 'eye_art')}"
+    page.wait_for_function("() => layout.boxes.peripheral.some((b) => b.file === 'open_eye.png')")
+    assert art_box(ed)[3:] == [9, 9], f"the box takes the size of the new file: {art_box(ed)}"
+    assert asset_rows(ed) == [["art/open_eye.png", "9x9", f"{ART_DIR}/open_eye.png", True]], (
+        f"a file from another folder goes into the art folder with a C name, marked new: {asset_rows(ed)}"
+    )
     kb.press("ControlOrMeta+z")
-    assert box(ed, "eye_art")[2:] == [68, 126], "undo puts the file and the size back"
-    stub_pick(ed, "/assets/art/eye.gif", "eye.gif")
-    page.click(f'{asset_sel("eye_art")} button:has-text("Choose...")')
+    assert art_box(ed) == ["eye.gif", 0, 34, 68, 126], "undo puts the file and the size back"
+
+    # 2. The same file as in the repo is not copied again.
+    stub_pick(ed, f"/{ART_DIR}/eye.gif", "eye.gif")
+    page.click('#artList button:has-text("Choose...")')
     page.click("#shrinkOk")
     page.wait_for_timeout(300)
-    assert ed.js("() => newFiles().length === 0 && manifestText() === layout.manifest.text.replace('peripheral_art =', 'eye_art =')"), (
-        "the same file as in the repo is not copied again"
-    )
+    assert ed.js("() => newFiles().map(([p]) => p.split('/').at(-1)).join()") == "open_eye.png", "eye.gif is not a new file"
+    assert ed.js("() => layoutText()") == theme, "the box shows eye.gif as before"
 
-    # 6. Save writes layout.toml and assets.toml, each with its changed lines only.
+    # 3. Save writes the theme file and the new file.
     files = ed.downloads(2, lambda: ed.js("() => { saveLayout(); }"))
-    assert '{ image = "eye_art", x = 0, y = 34, w = 68, h = 126 }' in files["layout.toml"], "layout.toml has the renamed image box"
-    assert 'eye_art = "art/eye.gif"' in files["assets.toml"] and "peripheral_art =" not in files["assets.toml"], (
-        "assets.toml has the renamed role"
-    )
-    before, after = manifest.split("\n"), files["assets.toml"].split("\n")
-    assert len(before) == len(after) and sum(a != b for a, b in zip(before, after)) == 1, "assets.toml changes one line and keeps the comments"
+    assert sorted(files) == ["eye.toml", "open_eye.png"], list(files)
+    assert files["eye.toml"] == theme, "the theme file has no change"
 
-    # 7. New asset: an icon role with a blank image opens in Pixels.
-    ed.start("newAsset()")
-    page.select_option("#assetFrom", "blank")
-    page.select_option("#assetKind", "icons")
-    page.fill("#assetRole", "test_icon")
-    page.fill("#assetW", "8")
-    page.fill("#assetH", "6")
-    page.click('#assetDialog button[value="ok"]')
+    # 4. New art: a blank image opens in Pixels.
+    ed.start("newArt()")
+    page.select_option("#artFrom", "blank")
+    page.fill("#artName", "test_art")
+    page.fill("#artW", "8")
+    page.fill("#artH", "6")
+    page.click('#artDialog button[value="ok"]')
     ed.finish()
     page.wait_for_function("() => document.body.classList.contains('pixels')")
-    assert ed.js("() => [W, H, state.asset?.role, state.dirty].join()") == "8,6,test_icon,true", "the blank 8 x 6 icon opens in Pixels"
+    assert ed.js("() => [W, H, state.asset?.path, state.dirty].join()") == f"8,6,{ART_DIR}/test_art.png,true", "the blank 8 x 6 art opens in Pixels"
     kb.press("l")
     kb.press("Escape")
-    assert any(r == "test_icon" and size == "8x6" and new for r, size, _, new in asset_rows(ed)), "the new icon is in the asset list, marked new"
+    assert row_of(ed, "art/test_art.png")[1:] == ["8x6", f"{ART_DIR}/test_art.png", True], "the new art is in the list, marked new"
 
-    # 7b. Edit opens the new asset before the layout is saved.
+    # 4b. Edit opens the new art before the layout is saved.
     ed.dialogs.clear()
-    page.click(f'{asset_sel("test_icon")} button:has-text("Edit")')
+    page.click('#artList .asset:has-text("test_art") button:has-text("Edit")')
     page.wait_for_function("() => document.body.classList.contains('pixels')")
-    assert not any("Cannot open" in d for d in ed.dialogs) and ed.js("() => [W, H, state.asset?.role].join()") == "8,6,test_icon", (
-        f"Edit opens the unsaved new asset: {' | '.join(ed.dialogs)}"
+    assert not any("Cannot open" in d for d in ed.dialogs) and ed.js("() => [W, H].join()") == "8,6", (
+        f"Edit opens the unsaved new art: {' | '.join(ed.dialogs)}"
     )
     kb.press("l")
     kb.press("Escape")
 
-    # 7c. New asset from a file in another folder (the file input, with no picker).
+    # 4c. A name that other art has is refused.
+    ed.dialogs.clear()
+    ed.start("newArt()")
+    page.select_option("#artFrom", "blank")
+    page.fill("#artName", "eye")
+    page.click('#artDialog button[value="ok"]')
+    ed.finish()
+    assert ed.dialogs and "eye is the name of other art" in ed.dialogs[-1], ed.dialogs
+
+    # 5. New art from a file in another folder (the file input, with no picker).
     ed.js("() => { window.showOpenFilePicker = undefined; }")
-    ed.start("newAsset()")
-    page.select_option("#assetFrom", "file")
-    page.select_option("#assetKind", "art")
+    ed.start("newArt()")
+    page.select_option("#artFrom", "file")
     with page.expect_file_chooser() as chooser:
-        page.click("#assetPick")
-    eye = (ed.site / "assets/art/eye.gif").read_bytes()
+        page.click("#artPick")
+    eye = (ed.site / ART_DIR / "eye.gif").read_bytes()
     chooser.value.set_files([{"name": "My Eye.gif", "mimeType": "image/gif", "buffer": eye}])
-    page.wait_for_function("() => $('assetFile').textContent === 'My Eye.gif'")
-    assert page.input_value("#assetRole") == "my_eye", "the role name comes from the file name"
-    page.click('#assetDialog button[value="ok"]')
+    page.wait_for_function("() => $('artFile').textContent === 'My Eye.gif'")
+    assert page.input_value("#artName") == "my_eye", "the name comes from the file name"
+    page.click('#artDialog button[value="ok"]')
     page.click("#shrinkOk")
     ed.finish()
-    assert any(
-        r == "my_eye" and size == "68x126" and path == "assets/art/My_Eye.gif" and new for r, size, path, new in asset_rows(ed)
-    ), "the GIF is a new art role at its own size, with no frames copied by hand"
-    assert "my_eye" in ed.js("() => artRoles()"), "Add box offers the new art role"
+    assert row_of(ed, "art/my_eye.gif") == ["art/my_eye.gif", "68x126", f"{ART_DIR}/my_eye.gif", True], (
+        "the GIF is new art at its own size"
+    )
+    assert "my_eye.gif" in ed.js("() => { fillAddNames(); return [...$('addFile').options].map((o) => o.value); }"), "Add box offers the new art"
 
-    files2 = ed.downloads(4, lambda: ed.js("() => { saveLayout(); }"))
-    lines = files2["assets.toml"].split("\n")
-    last = next(i for i, line in enumerate(lines) if line.startswith("profile_indicator"))
-    assert lines.index('test_icon = "icons/test_icon.png"') == last + 1, "the new role goes at the end of [icons]"
-    assert 'my_eye = "art/My_Eye.gif"' in lines, "the new art role is in [art]"
-    assert "test_icon.png" in files2 and "My_Eye.gif" in files2, f"Save downloads the new files: {list(files2)}"
+    files2 = ed.downloads(3, lambda: ed.js("() => { saveLayout(); }"))
+    assert sorted(files2) == ["eye.toml", "my_eye.gif", "test_art.png"], f"Save downloads the new files: {list(files2)}"
     assert not any(new for *_, new in asset_rows(ed)) and ed.js("() => !layoutDirty()"), "after the save no file is marked new"
 
-    # 8. A new size for an image box changes the art canvas in Pixels.
-    page.click('#boxList div:has-text("eye_art")')
+    # 6. A new size for an art box changes the art canvas in Pixels.
+    page.click('#boxList div:has-text("eye.gif")')
     page.fill("#props .xywh input >> nth=3", "120")
     kb.press("Enter")
     page.wait_for_function("() => document.body.classList.contains('pixels')")
-    assert ed.js("() => [W, H, state.asset?.role, state.dirty, state.frames.length > 1].join()") == "68,120,eye_art,true,true", (
+    assert ed.js("() => [W, H, state.asset?.path, state.dirty, state.frames.length > 1].join()") == f"68,120,{ART_DIR}/eye.gif,true,true", (
         "the art opens at 68 x 120 with its frames"
     )
 
-    # 9. More than one frame saves as a GIF.
+    # 7. More than one frame saves as a GIF.
     ed.js("() => { window.showSaveFilePicker = undefined; }")
     gif = ed.downloads(1, lambda: ed.js("() => { save(true); }"))
     assert list(gif) == ["eye.gif"], f"Save as downloads a GIF: {list(gif)}"

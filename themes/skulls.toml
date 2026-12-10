@@ -1,0 +1,56 @@
+# A theme: the font of the widgets and what shows where on each half.
+# CONFIG_NICE_VIEW_EYE_THEME="<the file name without .toml>" selects it. Run
+# `make assets` after a change. The Layout view of the pixel editor can add,
+# move and resize the boxes for you.
+#
+# font names a folder of fonts/: the font of the widgets, and the font of a
+# text box with no font.
+#
+# Coordinates are in portrait px, as the art is drawn and as the preview
+# docs/themes/<theme>/central.png shows: x goes from 0 to 67 across the
+# short side, and y goes from 0 to 159 along the long side. Each box has x,
+# y, w and h. The box must be on the screen, and two boxes of one half must
+# not overlap. Each box is one of these:
+#
+#   widget = "<name>"   a widget: a folder of boards/shields/nice_view_eye/widgets/
+#                       with its C file and its images.
+#   widget = "art"      the art widget: file = "<name>" names a PNG or a GIF
+#                       (it plays) in art/. w and h must be the
+#                       size of the image.
+#   text = "<label>"    a fixed label. font = "<folder>" names a font folder
+#                       of fonts/ (the default is the font of the theme).
+#                       align = "left" (the default), "center" or "right".
+#                       The text can use 1 px more than w, for the space
+#                       after the last glyph.
+#
+# Widgets: output (the signal badge), battery, keyname, wpm (the value),
+# wpm_chart, profiles (the Bluetooth profile row), profiles_skulls (the
+# Bluetooth profiles as skulls), layer, art. The central half gets the key,
+# layer, WPM and profile state. The peripheral half gets only battery and
+# connection state (output shows the link to the central).
+#
+# Keep each box on one line: the pixel editor reads and writes the file
+# one line at a time.
+
+font = "alkhemikal"
+
+central = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 43, y = 0, w = 24, h = 15 },
+  { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
+  { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
+  { widget = "keyname", x = 0, y = 36, w = 68, h = 16 },
+  { widget = "wpm_chart", x = 0, y = 53, w = 68, h = 35 },
+  { text = "WPM", x = 0, y = 89, w = 29, h = 16 },
+  { widget = "wpm", x = 30, y = 89, w = 38, h = 16 },
+  { widget = "profiles_skulls", x = 0, y = 106, w = 68, h = 38 },
+  { widget = "layer", x = 0, y = 145, w = 68, h = 15 },
+]
+
+peripheral = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 43, y = 0, w = 24, h = 15 },
+  { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
+  { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
+  { widget = "art", file = "skull_cropped.gif", x = 0, y = 41, w = 68, h = 78 },
+]

@@ -1,4 +1,4 @@
-"""The Shrink and crop dialog: asset import, File > Open image, and Pixels."""
+"""The Shrink and crop dialog: New art, File > Open image, and Pixels."""
 
 import re
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from conftest import SCREEN_H, SCREEN_W, Editor, SampleArt
+from conftest import ART_DIR, SCREEN_H, SCREEN_W, Editor, SampleArt
 
 pytestmark = pytest.mark.viewport(1300, 950)
 
@@ -23,19 +23,18 @@ def open_editor(ed: Editor) -> None:
     ed.js("() => { window.showOpenFilePicker = undefined; }")
 
 
-def new_from_files(ed: Editor, kind: str, files: list[dict]) -> None:
-    """Start New asset and pick files with the file input. ed.finish() waits for newAsset."""
-    ed.start("newAsset()")
-    ed.page.select_option("#assetFrom", "file")
-    ed.page.select_option("#assetKind", kind)
+def new_from_files(ed: Editor, files: list[dict]) -> None:
+    """Start New art and pick files with the file input. ed.finish() waits for newArt."""
+    ed.start("newArt()")
+    ed.page.select_option("#artFrom", "file")
     with ed.page.expect_file_chooser() as chooser:
-        ed.page.click("#assetPick")
+        ed.page.click("#artPick")
     chooser.value.set_files(files)
-    ed.page.wait_for_function("() => $('assetFile').textContent !== 'no file'")
+    ed.page.wait_for_function("() => $('artFile').textContent !== 'no file'")
 
 
 def ok_create(ed: Editor) -> None:
-    ed.page.click('#assetDialog button[value="ok"]')
+    ed.page.click('#artDialog button[value="ok"]')
 
 
 def dialog_open(ed: Editor) -> None:
@@ -112,7 +111,7 @@ def test_import_gif_fit_and_edit(editor: Editor, sample_art: SampleArt) -> None:
     uw, uh = sample_art.union_box
 
     # 1. The sample GIF: the shrink starts at 2 (1 px for each 2 x 2 block).
-    new_from_files(ed, "art", [file_payload(sample_art.gif)])
+    new_from_files(ed, [file_payload(sample_art.gif)])
     ok_create(ed)
     dialog_open(ed)
     s = st(ed)
@@ -146,9 +145,9 @@ def test_import_gif_fit_and_edit(editor: Editor, sample_art: SampleArt) -> None:
     # 4. Import, then Edit: Pixels opens the art at the shrunk size.
     click_ok(ed)
     ed.finish()
-    art = ed.js("() => { const f = layout.files[`assets/${entryOf('skull_runes').path}`]; return [f.w, f.h]; }")
+    art = ed.js("(p) => { const f = layout.files[p]; return [f.w, f.h]; }", f"{ART_DIR}/skull_runes.gif")
     assert tuple(art) == fit, f"the new file has the size of the result: {art}"
-    ed.page.click('#artList .asset[data-role="skull_runes"] button:has-text("Edit")')
+    ed.page.click('#artList .asset:has-text("skull_runes.gif") button:has-text("Edit")')
     ed.page.wait_for_function("() => document.body.classList.contains('pixels')")
     opened = ed.js("() => [W, H, state.frames.length, state.durations]")
     assert (opened[0], opened[1], opened[2]) == (*fit, sample_art.gif_frames), f"Edit opens the shrunk art, not the file size: {opened[:3]}"
@@ -167,8 +166,8 @@ def test_crop_target_and_frames_from_pngs(editor: Editor, sample_art: SampleArt)
     full_w, full_h = sample_art.gif_size[0] // 2, sample_art.gif_size[1] // 2
 
     # 5. Crop: a drag on the image keeps only that part, and Whole image undoes it.
-    new_from_files(ed, "art", [file_payload(sample_art.gif)])
-    ed.page.fill("#assetRole", "skull_crop")
+    new_from_files(ed, [file_payload(sample_art.gif)])
+    ed.page.fill("#artName", "skull_crop")
     ok_create(ed)
     dialog_open(ed)
     ed.js("() => { $('shrinkTrim').checked = false; $('shrinkTrim').dispatchEvent(new Event('change')); }")
@@ -243,12 +242,12 @@ def test_crop_target_and_frames_from_pngs(editor: Editor, sample_art: SampleArt)
     ed.page.click("#shrinkWhole")
     ed.page.click('#shrinkDialog button[value="cancel"]')
     ed.finish()
-    assert ed.js("() => !entryOf('skull_crop')"), "Cancel adds no role"
+    assert ed.js("() => !artFiles().some((f) => stemOf(f) === 'skull_crop')"), "Cancel adds no art"
 
     # 6. Frames in single PNGs: one GIF in name order with the Frame ms.
     pngs = sample_art.pngs
-    new_from_files(ed, "art", [file_payload(pngs["f3.png"]), file_payload(pngs["f1.png"]), file_payload(pngs["f2.png"])])
-    assert ed.page.input_value("#assetRole") == "f", "the role name is the name without the frame number"
+    new_from_files(ed, [file_payload(pngs["f3.png"]), file_payload(pngs["f1.png"]), file_payload(pngs["f2.png"])])
+    assert ed.page.input_value("#artName") == "f", "the name is the file name without the frame number"
     ok_create(ed)
     dialog_open(ed)
     s = st(ed)
@@ -260,9 +259,9 @@ def test_crop_target_and_frames_from_pngs(editor: Editor, sample_art: SampleArt)
     ed.page.fill("#shrinkMs", "150")
     click_ok(ed)
     ed.finish()
-    assert ed.js("() => entryOf('f')?.path") == "art/f.gif", "the frames become art/f.gif"
-    ed.page.click('#artList .asset[data-role="f"] button:has-text("Edit")')
-    ed.page.wait_for_function("() => document.body.classList.contains('pixels') && state.asset?.role === 'f'")
+    assert "f.gif" in ed.js("() => artFiles()"), "the frames become f.gif"
+    ed.page.click('#artList .asset:has-text("art/f.gif") button:has-text("Edit")')
+    ed.page.wait_for_function("(p) => document.body.classList.contains('pixels') && state.asset?.path === p", arg=f"{ART_DIR}/f.gif")
     assert ed.js("() => state.frames.length === 3 && state.durations.join() === '150,150,150'"), "Edit opens the 3 frames of 150 ms"
     lit = lit_counts(ed)
     assert lit[0] < lit[1] < lit[2], f"the frames are in name order (f1 has the fewest dots): {lit}"
@@ -283,8 +282,8 @@ def test_move_crop(editor: Editor, sample_art: SampleArt) -> None:
     ed = editor
     open_editor(ed)
     full_w, full_h = sample_art.gif_size[0] // 2, sample_art.gif_size[1] // 2
-    new_from_files(ed, "art", [file_payload(sample_art.gif)])
-    ed.page.fill("#assetRole", "skull_move")
+    new_from_files(ed, [file_payload(sample_art.gif)])
+    ed.page.fill("#artName", "skull_move")
     ok_create(ed)
     dialog_open(ed)
     ed.js("() => { $('shrinkTrim').checked = false; $('shrinkTrim').dispatchEvent(new Event('change')); }")
@@ -328,8 +327,8 @@ def test_zoom(editor: Editor, sample_art: SampleArt) -> None:
     # 5c. Zoom: the buttons, Cmd+wheel at the pointer, the keys, and a crop while zoomed in.
     ed = editor
     open_editor(ed)
-    new_from_files(ed, "art", [file_payload(sample_art.gif)])
-    ed.page.fill("#assetRole", "skull_zoom")
+    new_from_files(ed, [file_payload(sample_art.gif)])
+    ed.page.fill("#artName", "skull_zoom")
     ok_create(ed)
     dialog_open(ed)
     ed.js("() => { $('shrinkTrim').checked = false; $('shrinkTrim').dispatchEvent(new Event('change')); }")
@@ -440,13 +439,13 @@ def test_red_art_is_lit(editor: Editor, sample_art: SampleArt) -> None:
 def test_ready_art_opens_and_pixels_shrink_and_crop(editor: Editor) -> None:
     ed = editor
     open_editor(ed)
-    with Image.open(ed.site / "assets/art/eye.gif") as eye:
+    with Image.open(ed.site / ART_DIR / "eye.gif") as eye:
         ew, eh, en = eye.width, eye.height, eye.n_frames
 
     # 8. An image that is ready for the display opens with no dialog.
     with ed.page.expect_file_chooser() as chooser:
         ed.js("() => { state.dirty = false; openImage(); }")
-    chooser.value.set_files([file_payload(ed.site / "assets/art/eye.gif")])
+    chooser.value.set_files([file_payload(ed.site / ART_DIR / "eye.gif")])
     ed.page.wait_for_function("() => state.fileName === 'eye.gif'")
     assert ed.js(f"() => !$('shrinkDialog').open && W === {ew} && H === {eh} && state.frames.length === {en}"), (
         f"the eye art opens at once at {ew} x {eh}"

@@ -29,3 +29,12 @@ paths:
   rename it.
 - `zephyr/module.yml` must keep `board_root: .`. Without it, Zephyr does not
   find the shield.
+- `NICE_VIEW_EYE_THEME` (a string) names a theme, a file
+  `themes/<theme>.toml`. `CMakeLists.txt` compiles `src/*.c`, the C file of
+  each widget folder (`widgets/*/*.c`), `generated/*.c` (the assets of all
+  themes) and `generated/<theme>/*.c` (the layout of the theme). It adds
+  `src/`, `generated/` and `generated/<theme>/` to the include path, and
+  stops with the list of the themes if `generated/<theme>/layout.h` does not
+  exist. The linker removes the widgets and the assets that the layout does
+  not use. The generator reads the default of the option for
+  `docs/themes.json`: keep it as one `default "<theme>"` line.

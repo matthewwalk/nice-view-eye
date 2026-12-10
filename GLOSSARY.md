@@ -10,29 +10,40 @@ The central or the peripheral keyboard half. Each half has its own layout.
 _Avoid_: role, split role, side
 
 **Box**:
-A rectangle on the screen of a half, and what it shows: a widget, an image
-or a text.
+A rectangle on the screen of a half, and what it shows: a widget or a text.
 _Avoid_: placement, slot, region
 
 **Kind**:
-What a box shows: `widget`, `image` or `text`.
+What a box shows: `widget` or `text`.
 _Avoid_: type
 
 **Widget**:
-A box that draws live state, for example the battery level. Its code is in
-C, and its name comes from that code.
+A box that draws live state, for example the battery level, or art. Its C
+code names it, and its code and icons are in a widget folder.
 _Avoid_: module, component
 
-**Image**:
-A box that shows art.
-_Avoid_: picture, art box
+**Widget folder**:
+A folder of `boards/shields/nice_view_eye/widgets/`: the C file of one or
+more widgets, and their icons in its `assets/` folder.
+_Avoid_: widget module, widget package
+
+**Art box**:
+A box of the `art` widget. It shows the art file that it names with `file`,
+and it is the size of that file.
+_Avoid_: image box, picture
 
 **Text**:
 A box that shows a fixed label in a font.
 _Avoid_: label box, caption
 
+**Theme**:
+A complete look of the screen: the screen font and the layout, in a file
+`themes/<theme>.toml`. `CONFIG_NICE_VIEW_EYE_THEME` selects the theme of a
+keyboard.
+_Avoid_: profile (a Bluetooth profile), skin, style, preset
+
 **Layout**:
-The boxes of both halves, in `assets/layout.toml`.
+The boxes of both halves of a theme.
 _Avoid_: layout manifest, screen config
 
 **Preview**:
@@ -46,24 +57,24 @@ _Avoid_: on pixel, black, white
 ## Assets
 
 **Asset**:
-A file in `assets/` that a role names: a font sheet, an icon or art.
+A file that the firmware draws: a font sheet, an icon or art. All themes
+share the assets.
 _Avoid_: source, resource
 
-**Role**:
-The name of an asset in the manifest. The C code and the layout use only
-role names, for example `profile_icon_active`.
-_Avoid_: asset name, key
-
-**Manifest**:
-The roles and their asset files, in `assets/assets.toml`.
-_Avoid_: asset config, asset list
+**C name**:
+The name of an icon or art in the generated C: the name of its widget
+folder and its file name, for example `profiles_active` for
+`widgets/profiles/assets/active.png` and `art_eye` for
+`art/eye.gif`.
+_Avoid_: role, asset name, key
 
 **Icon**:
-An asset that a widget draws.
+A PNG in the `assets/` folder of a widget folder, that the widget draws.
 _Avoid_: sprite, glyph
 
 **Art**:
-An asset that an image shows. Art can have frames.
+A PNG or a GIF in `art/` at the top of the repo, that an art box shows.
+Art can have frames.
 _Avoid_: picture, animation
 
 **Frame**:
@@ -75,7 +86,7 @@ The time in ms that a frame stays on the display.
 _Avoid_: delay, timing
 
 **Font**:
-A folder in `assets/fonts/` with a sheet and its metrics.
+A folder in `fonts/` with a sheet and its metrics.
 _Avoid_: typeface
 
 **Sheet**:
@@ -91,8 +102,8 @@ The lit pixels of one character in its cell.
 _Avoid_: letter, char
 
 **Screen font**:
-The font of the widgets and, by default, of the text boxes (the role
-`screen_font`).
+The font of the widgets and, by default, of the text boxes. A theme names
+it with `font`, and the C code uses it as `screen_font`.
 _Avoid_: main font, UI font
 
 **Default font**:
@@ -123,13 +134,12 @@ The box that the editor panel shows and that the keys move.
 _Avoid_: active box, current box
 
 **New file**:
-An asset file that the editor has but the repo does not have yet. Save
-layout writes it into `assets/`.
+An art file that the editor has but the repo does not have yet. Save
+layout writes it into `art/`.
 _Avoid_: pending file, staged file, upload
 
 **Import**:
-Make the art of a role from files outside the repo, through the Shrink and
-crop dialog.
+Make art from files outside the repo, through the Shrink and crop dialog.
 _Avoid_: upload, convert
 
 **Pixel size**:

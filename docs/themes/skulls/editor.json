@@ -1,0 +1,202 @@
+{
+  "widgets": {
+    "art": {
+      "folder": "boards/shields/nice_view_eye/widgets/art",
+      "assets": [],
+      "min": null,
+      "size": null,
+      "shot": null
+    },
+    "battery": {
+      "folder": "boards/shields/nice_view_eye/widgets/battery",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/battery/assets/charging.png"
+      ],
+      "min": [
+        7,
+        12
+      ],
+      "size": [
+        42,
+        16
+      ],
+      "shot": {
+        "x": 0,
+        "y": 97,
+        "w": 42,
+        "h": 16
+      }
+    },
+    "keyname": {
+      "folder": "boards/shields/nice_view_eye/widgets/keyname",
+      "assets": [],
+      "min": null,
+      "size": [
+        68,
+        16
+      ],
+      "shot": {
+        "x": 0,
+        "y": 113,
+        "w": 68,
+        "h": 16
+      }
+    },
+    "layer": {
+      "folder": "boards/shields/nice_view_eye/widgets/layer",
+      "assets": [],
+      "min": null,
+      "size": [
+        68,
+        15
+      ],
+      "shot": {
+        "x": 0,
+        "y": 145,
+        "w": 68,
+        "h": 15
+      }
+    },
+    "output": {
+      "folder": "boards/shields/nice_view_eye/widgets/output",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/output/assets/bt.png",
+        "boards/shields/nice_view_eye/widgets/output/assets/bt_no_signal.png",
+        "boards/shields/nice_view_eye/widgets/output/assets/bt_unbonded.png",
+        "boards/shields/nice_view_eye/widgets/output/assets/usb.png"
+      ],
+      "min": [
+        24,
+        15
+      ],
+      "size": [
+        24,
+        15
+      ],
+      "shot": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 15
+      }
+    },
+    "profiles": {
+      "folder": "boards/shields/nice_view_eye/widgets/profiles",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/profiles/assets/active.png",
+        "boards/shields/nice_view_eye/widgets/profiles/assets/inactive.png"
+      ],
+      "min": [
+        57,
+        9
+      ],
+      "size": null,
+      "shot": {
+        "x": 0,
+        "y": 0,
+        "w": 57,
+        "h": 9
+      }
+    },
+    "profiles_skulls": {
+      "folder": "boards/shields/nice_view_eye/widgets/profiles_skulls",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/active.png",
+        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/inactive.png",
+        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/indicator.png"
+      ],
+      "min": [
+        60,
+        38
+      ],
+      "size": [
+        68,
+        38
+      ],
+      "shot": {
+        "x": 0,
+        "y": 9,
+        "w": 68,
+        "h": 38
+      }
+    },
+    "wpm_chart": {
+      "folder": "boards/shields/nice_view_eye/widgets/wpm",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
+      ],
+      "min": [
+        67,
+        34
+      ],
+      "size": [
+        68,
+        35
+      ],
+      "shot": {
+        "x": 0,
+        "y": 62,
+        "w": 68,
+        "h": 35
+      }
+    },
+    "wpm": {
+      "folder": "boards/shields/nice_view_eye/widgets/wpm",
+      "assets": [
+        "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
+      ],
+      "min": null,
+      "size": [
+        38,
+        16
+      ],
+      "shot": {
+        "x": 0,
+        "y": 129,
+        "w": 38,
+        "h": 16
+      }
+    }
+  },
+  "art": [
+    "art/eye.gif",
+    "art/skull_cropped.gif"
+  ],
+  "fonts": {
+    "alkhemikal": {
+      "sheet": "fonts/alkhemikal/sheet.png",
+      "w": 80,
+      "h": 323,
+      "name": "Alkhemikal",
+      "cell": [
+        16,
+        17
+      ],
+      "columns": 5,
+      "chars": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
+      "baseline": 12,
+      "line_height": 16,
+      "base_line": 4,
+      "space_advance": 5
+    },
+    "default": {
+      "sheet": "fonts/default/sheet.png",
+      "w": 128,
+      "h": 48,
+      "name": "unscii 8",
+      "cell": [
+        8,
+        8
+      ],
+      "columns": 16,
+      "chars": "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+      "baseline": 8,
+      "line_height": 9,
+      "base_line": 0,
+      "space_advance": 8,
+      "advance": 8,
+      "lvgl": "LV_FONT_DEFAULT"
+    }
+  },
+  "text_font": "alkhemikal"
+}

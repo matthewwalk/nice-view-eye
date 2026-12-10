@@ -35,8 +35,8 @@ Kconfig options that it needs.
   complexity comes back in several callers, the module is necessary. A header
   that only includes other headers fails this test.
 - Do not add a file under about 60 lines unless it hides a real decision. A
-  widget is the exception: one file for each widget is the unit that a user
-  adds, and the build finds it in `widgets/`.
+  widget is the exception: one widget folder (its C file and its icons) is
+  the unit that a user adds, and the build finds it in `widgets/`.
 - Keep the flow apart from the mechanics. A listener callback or an init
   function must read as the steps that it does, with a named call for each
   step.
@@ -55,8 +55,8 @@ Kconfig options that it needs.
 
 - Get each user option from Kconfig through `IS_ENABLED(CONFIG_...)` or the
   `CONFIG_` value. Do not write a fixed value in place of an option.
-- Positions and sizes on the screen come from `assets/layout.toml` through the
-  box `w` and `h`. Do not write a screen position in C.
+- Positions and sizes on the screen come from the layout of the theme
+  through the box `w` and `h`. Do not write a screen position in C.
 - If a C constant must have the same value as a constant in
   `tools/gen_assets.py` (for example `BOLT_SPACE`), give both the same name
   and write a comment at each that names the other.
@@ -67,7 +67,7 @@ Kconfig options that it needs.
 
 - Do not allocate memory from the heap. Make buffers `static`, with a size
   that is known at compile time, as the canvas buffers in
-  `generated/layout.c` are.
+  `generated/<theme>/layout.c` are.
 - Keep LVGL objects to the minimum. The LVGL memory pool is small
   (`LV_Z_MEM_POOL_SIZE`, see `build-config.md`).
 
