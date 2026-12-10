@@ -90,8 +90,11 @@ looks as on the display. These previews come from the layout at the last
 `make assets`. A text box and an image box always show their font and art,
 so a changed text shows at once. A widget box at the size of a box in the
 last `make assets` shows that preview, also after you delete it and add it
-again. A widget box at a new size has a hatch until you save and run
-`make assets`, because only the C of the widget can draw it at that size.
+again. A widget box at the size that **Add** gives it shows its part of
+`docs/widgets.png`, so a widget that the layout does not use yet also
+shows when you add it. A widget box at a new size has a hatch until you
+save and run `make assets`, because only the C of the widget can draw it
+at that size.
 
 A red box is off the screen, overlaps another box, is too small for the
 icons of its widget, is not the size of its art, or has a text that is wider

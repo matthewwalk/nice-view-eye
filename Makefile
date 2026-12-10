@@ -16,7 +16,7 @@ help: ## Show this list
 	@awk -F ':.*## ' '/^[a-z][a-z-]*:.*## / { printf "  make %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 # The fonts, icons and art in boards/shields/nice_view_eye/generated/,
-# and docs/central.png and docs/peripheral.png.
+# and docs/central.png, docs/peripheral.png and docs/widgets.png.
 assets: ## Generate the C assets and the docs/ previews from assets/
 	uv run --locked tools/gen_assets.py
 

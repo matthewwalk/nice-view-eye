@@ -125,6 +125,43 @@ def test_widget_box_added_again(ed: Editor) -> None:
     assert ed.js("() => layoutText() === layout.text"), "two undos give the layout of the file"
 
 
+def test_new_widget_shows_its_preview(ed: Editor) -> None:
+    # 2d. A widget that no box of the layout has shows its part of docs/widgets.png when you add it.
+    page = ed.page
+    assert not ed.js("() => HALVES.some((h) => layout.boxes[h].some((b) => b.name === 'profiles_skulls'))"), (
+        "the layout has no profiles_skulls box"
+    )
+    ed.js("() => { layoutPush(); curBoxes().splice(0); layout.sel = null; renderLayout(); }")
+    ed.start("addBox()")
+    page.select_option("#addKind", "widget")
+    page.select_option("#addName", "profiles_skulls")
+    page.click('#addDialog button[value="ok"]')
+    ed.finish()
+    ed.js("() => { layout.sel = null; renderLayout(); }")
+    w, h, lit, diff = ed.js("""() => {
+      const b = curBoxes().find((x) => x.name === "profiles_skulls"), s = layout.scale;
+      const shot = layout.index.widgets.profiles_skulls.shot, pv = layout.previews.widgets, p = pv.scale;
+      const c = document.createElement("canvas");
+      c.width = pv.img.width;
+      c.height = pv.img.height;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(pv.img, 0, 0);
+      const want = ctx.getImageData(0, 0, c.width, c.height).data;
+      const got = lctx.getImageData(0, 0, lctx.canvas.width, lctx.canvas.height).data;
+      let lit = 0, diff = 0;
+      for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+        const i = (((shot.y + y) * p + (p >> 1)) * c.width + (shot.x + x) * p + (p >> 1)) * 4;
+        const j = ((Math.floor((b.y + y + 0.5) * s)) * lctx.canvas.width + Math.floor((b.x + x + 0.5) * s)) * 4;
+        if (want[i] > 128) lit++;
+        if ((want[i] > 128) !== (got[j] > 128)) diff++;
+      }
+      return [b.w, b.h, lit, diff];
+    }""")
+    assert (w, h) == (43, 32), f"profiles_skulls gets its smallest box: {w} x {h}"
+    assert lit > 100, f"docs/widgets.png has the skulls: {lit} lit px"
+    assert diff == 0, f"the box shows its part of docs/widgets.png, not a hatch: {diff} px differ"
+
+
 def test_roles_files_new_assets_and_save(ed: Editor, manifest: str) -> None:
     page, kb = ed.page, ed.page.keyboard
 

@@ -22,6 +22,8 @@ the box of each widget, image and text on each half. Writes:
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn from the layout with the same glyphs and
   icons.
+- docs/widgets.png: each widget at the size of a box that the editor adds,
+  so the editor shows a widget that the layout does not use.
 - docs/editor.json: the widgets, their asset roles and the fonts, for the
   Layout view of tools/pixel_editor.html.
 
@@ -511,7 +513,20 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
                     raise SystemExit(f"layout.toml: {half}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
 
 
-def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str], layout: Layout) -> dict:
+def layout_widget_sizes(layout: Layout) -> dict[str, tuple[int, int]]:
+    """The size of the first box of each widget in the layout."""
+    sizes = {}
+    for box in (b for half in HALVES for b in layout[half] if b.kind == "widget"):
+        sizes.setdefault(box.name, (box.w, box.h))
+    return sizes
+
+
+def add_sizes(layout: Layout, icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]]:
+    """The size of a box that the editor adds for each widget: its first box in the layout, else its smallest box."""
+    return widget_min_sizes(icons) | layout_widget_sizes(layout)
+
+
+def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str], layout: Layout, shots: dict[str, dict[str, int]]) -> dict:
     """docs/editor.json, for the Layout view of tools/pixel_editor.html.
 
     The editor reads the icon and art files from assets/assets.toml. This
@@ -529,9 +544,7 @@ def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str,
     assets |= {f"fonts/{folder}": sheet for folder, sheet in sheets.items()}
     roles = [*manifest["icons"], *manifest["art"], *assets]
     mins = widget_min_sizes(icons)
-    sizes = {}
-    for box in (b for half in HALVES for b in layout[half] if b.kind == "widget"):
-        sizes.setdefault(box.name, [box.w, box.h])
+    sizes = layout_widget_sizes(layout)
     widgets = {}
     for name, path in known_widgets().items():
         code = path.read_text()
@@ -539,7 +552,9 @@ def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str,
             "file": str(path.relative_to(ROOT)),
             "assets": [role for role in roles if re.search(rf"\b{role}\b", code)],
             "min": mins.get(name),
-            "size": sizes.get(name),
+            "size": list(sizes[name]) if name in sizes else None,
+            # Where docs/widgets.png shows the widget at the size of a box that the editor adds.
+            "shot": shots.get(name),
         }
     keys = ("name", "cell", "columns", "chars", "baseline", "line_height", "base_line", "space_advance", "advance", "lvgl")
     font_index = {folder: {"asset": f"fonts/{folder}"} | {k: f.meta[k] for k in keys if k in f.meta} for folder, f in fonts.items()}
@@ -728,6 +743,25 @@ PREVIEWS: dict[str, Preview] = {
 }
 
 
+def widget_previews(
+    sizes: dict[str, tuple[int, int]], font: "Font", icons: dict[str, Image.Image]
+) -> tuple[Image.Image, dict[str, dict[str, int]]]:
+    """docs/widgets.png: each widget at its size in sizes, one below the other, and where each one is.
+
+    The editor shows a widget box of that size from this image, so a widget
+    that no box of the layout has (a new widget) shows when you add it.
+    """
+    shots, y = {}, 0
+    for name, (w, h) in sizes.items():
+        if name in PREVIEWS:
+            shots[name] = {"x": 0, "y": y, "w": w, "h": h}
+            y += h
+    sheet = Image.new("1", (SCREEN_W, max(y, 1)), 0)
+    for name, s in shots.items():
+        sheet.paste(PREVIEWS[name](s["w"], s["h"], font, icons), (s["x"], s["y"]))
+    return show(sheet), shots
+
+
 def show(screen: Image.Image, scale: int = 4) -> Image.Image:
     # As on the hardware: a lit pixel is light, the background is black.
     return (
@@ -769,6 +803,7 @@ def main() -> None:
     # The previews come first: a text that does not fit in its box stops the script here.
     font = fonts[font_roles["screen_font"]]
     previews = {half: preview(layout[half], fonts, font, icons, art) for half in HALVES}
+    sheet, shots = widget_previews(add_sizes(layout, icons), font, icons)
 
     # The C font of each font folder: a role, font_<folder> for a font that only
     # text boxes use, or the LVGL font that the firmware has (not compiled).
@@ -797,7 +832,8 @@ def main() -> None:
     DOCS.mkdir(exist_ok=True)
     for half, img in previews.items():
         img.save(DOCS / f"{half}.png")
-    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles, layout), indent=2) + "\n")
+    sheet.save(DOCS / "widgets.png")
+    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles, layout, shots), indent=2) + "\n")
     for role, f in compiled.items():
         if f.empty:
             print(f"{role}: empty cells, drawn from the LVGL default font: {f.empty}")

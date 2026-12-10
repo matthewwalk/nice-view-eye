@@ -39,8 +39,10 @@ paths:
   smallest box of each widget (`widget_min_sizes`, which
   `check_widget_icons` also uses), the size of the first box of each widget
   in the layout (`size`, the size of a box that the editor adds, so that it
-  shows the preview) and the asset roles of each widget (each
-  role that its `.c` file names). A new widget or font shows in the editor
+  shows the preview), the asset roles of each widget (each
+  role that its `.c` file names) and `shot`, where `docs/widgets.png`
+  shows the widget at `size`, else at `min`. With `docs/widgets.png` the
+  editor shows a widget that no box of the layout has. A new widget or font shows in the editor
   after `make assets`. The editor draws text from the font sheets as
   `Font.draw` does: if you change how the generator draws text, change
   `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
