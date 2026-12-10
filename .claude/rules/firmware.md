@@ -47,12 +47,12 @@ paths:
 - New state: add a field to `struct status_state` (`widgets/util.h`), a
   `STATE_*` part to `widgets/widget.h`, and a listener in `screen.c`.
 
-## Split roles
+## Halves
 
-- `struct status_state` has the same fields for both roles, and both roles
+- `struct status_state` has the same fields for both halves, and both halves
   compile all widget files. A widget that reads central-only state shows
   defaults on the peripheral.
-- Put the listeners and the ZMK calls that exist only for one role inside
+- Put the listeners and the ZMK calls that exist only for one half inside
   `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 - After a change, build both halves. A change that builds for the central can
   fail for the peripheral.

@@ -20,7 +20,7 @@ static void show_next_frame(lv_timer_t *timer) {
     lv_timer_set_period(timer, anim->art->durations[anim->frame]);
 }
 
-void image_create(lv_obj_t *parent, const struct placement *p) {
+void image_create(lv_obj_t *parent, const struct box *p) {
     lv_obj_t *img = lv_img_create(parent);
     lv_obj_set_pos(img, SCREEN_HEIGHT - p->y - p->h, p->x);
     lv_img_set_src(img, p->art->frames[0]);

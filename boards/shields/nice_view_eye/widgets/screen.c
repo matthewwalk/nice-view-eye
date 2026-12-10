@@ -47,15 +47,15 @@ static uint8_t
  * Layout
  **/
 
-/* Draw placement i in portrait on the scratch canvas, then turn it into the
+/* Draw box i in portrait on the scratch canvas, then turn it into the
  * landscape canvas of its box. */
 static void draw_box(struct zmk_widget_screen *screen, int i) {
-    const struct placement *p = &layout[i];
+    const struct box *p = &layout[i];
 
     lv_canvas_set_buffer(screen->scratch, scratch_buf, p->w, p->h, CANVAS_COLOR_FORMAT);
     fill_background(screen->scratch);
 
-    if (p->kind == PLACEMENT_TEXT) {
+    if (p->kind == BOX_TEXT) {
         lv_draw_label_dsc_t label_dsc;
         init_label_dsc(&label_dsc, LVGL_FOREGROUND, p->font, p->align);
         canvas_draw_text(screen->scratch, 0, 0, p->w, &label_dsc, p->text);
@@ -70,7 +70,7 @@ static void draw_box(struct zmk_widget_screen *screen, int i) {
 /* Draw again each widget that shows one of the changed STATE_* parts. */
 static void redraw(struct zmk_widget_screen *screen, uint32_t changed) {
     for (int i = 0; i < LAYOUT_COUNT; i++) {
-        if (layout[i].kind == PLACEMENT_WIDGET && (layout[i].widget->redraw_on & changed)) {
+        if (layout[i].kind == BOX_WIDGET && (layout[i].widget->redraw_on & changed)) {
             draw_box(screen, i);
         }
     }
@@ -78,7 +78,7 @@ static void redraw(struct zmk_widget_screen *screen, uint32_t changed) {
 
 /* The timer of a widget with a period_ms. */
 static void redraw_on_timer(lv_timer_t *timer) {
-    const struct placement *p = lv_timer_get_user_data(timer);
+    const struct box *p = lv_timer_get_user_data(timer);
     struct zmk_widget_screen *screen;
     SYS_SLIST_FOR_EACH_CONTAINER(&widgets, screen, node) { draw_box(screen, p - layout); }
 }
@@ -88,9 +88,9 @@ static void create_layout(struct zmk_widget_screen *screen) {
     lv_obj_add_flag(screen->scratch, LV_OBJ_FLAG_HIDDEN);
 
     for (int i = 0; i < LAYOUT_COUNT; i++) {
-        const struct placement *p = &layout[i];
+        const struct box *p = &layout[i];
 
-        if (p->kind == PLACEMENT_IMAGE) {
+        if (p->kind == BOX_IMAGE) {
             image_create(screen->obj, p);
             continue;
         }
@@ -101,7 +101,7 @@ static void create_layout(struct zmk_widget_screen *screen) {
         lv_obj_set_pos(screen->boxes[i], SCREEN_HEIGHT - p->y - p->h, p->x);
         draw_box(screen, i);
 
-        if (p->kind == PLACEMENT_WIDGET && p->widget->period_ms > 0) {
+        if (p->kind == BOX_WIDGET && p->widget->period_ms > 0) {
             lv_timer_create(redraw_on_timer, p->widget->period_ms, (void *)p);
         }
     }

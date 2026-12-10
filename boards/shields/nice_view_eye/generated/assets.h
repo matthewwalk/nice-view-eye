@@ -12,8 +12,8 @@ LV_IMG_DECLARE(output_icon_bt_no_signal);
 LV_IMG_DECLARE(output_icon_bt_unbonded);
 LV_IMG_DECLARE(output_icon_usb);
 LV_IMG_DECLARE(wpm_grid);
-LV_IMG_DECLARE(bt_indicator_icon_enabled);
-LV_IMG_DECLARE(bt_indicator_icon_disabled);
+LV_IMG_DECLARE(profile_icon_active);
+LV_IMG_DECLARE(profile_icon_inactive);
 
 /* The frames of an art role, rotated for the landscape panel. A still image
  * has one frame. */
@@ -25,7 +25,7 @@ struct art {
 
 extern const struct art peripheral_art;
 
-/* The placements of assets/layout.toml for this split role (layout.c). */
+/* The boxes of assets/layout.toml for this half (layout.c). */
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
 #define LAYOUT_COUNT 10
 #define LAYOUT_MAX_W 68

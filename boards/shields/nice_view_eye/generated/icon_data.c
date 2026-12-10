@@ -151,7 +151,7 @@ const lv_img_dsc_t wpm_grid = {
     .data = wpm_grid_map,
 };
 
-const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t bt_indicator_icon_enabled_map[] = {
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_icon_active_map[] = {
 #if CONFIG_NICE_VIEW_WIDGET_INVERTED
     0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
     0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
@@ -164,15 +164,15 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t bt_indicator_icon_
     0x00, 0x00,
 };
 
-const lv_img_dsc_t bt_indicator_icon_enabled = {
+const lv_img_dsc_t profile_icon_active = {
     .header.cf = LV_COLOR_FORMAT_I1,
     .header.w = 9,
     .header.h = 9,
     .data_size = 26,
-    .data = bt_indicator_icon_enabled_map,
+    .data = profile_icon_active_map,
 };
 
-const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t bt_indicator_icon_disabled_map[] = {
+const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t profile_icon_inactive_map[] = {
 #if CONFIG_NICE_VIEW_WIDGET_INVERTED
     0x00, 0x00, 0x00, 0xff, /*Color of index 0*/
     0xff, 0xff, 0xff, 0xff, /*Color of index 1*/
@@ -185,10 +185,10 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST uint8_t bt_indicator_icon_
     0x22, 0x00,
 };
 
-const lv_img_dsc_t bt_indicator_icon_disabled = {
+const lv_img_dsc_t profile_icon_inactive = {
     .header.cf = LV_COLOR_FORMAT_I1,
     .header.w = 9,
     .header.h = 9,
     .data_size = 26,
-    .data = bt_indicator_icon_disabled_map,
+    .data = profile_icon_inactive_map,
 };

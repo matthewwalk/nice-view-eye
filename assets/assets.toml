@@ -1,4 +1,4 @@
-# The source of each asset role. The widgets use only the role names, so a
+# The asset file of each role. The widgets use only the role names, so a
 # change here needs no change in C. Paths are relative to this folder.
 # Run `make assets` after a change.
 
@@ -14,11 +14,11 @@ output_icon_bt_no_signal = "icons/bluetooth_no_signal.png"
 output_icon_bt_unbonded = "icons/bluetooth_unbonded.png"
 output_icon_usb = "icons/usb.png"
 wpm_grid = "icons/wpm_grid.png"
-# The profile row: enabled for the active profile, disabled for the others.
+# The profile row: active for the active profile, inactive for the others.
 # Both the same size, and five of them with a 3 px gap must fit in the
 # width of the profiles box in layout.toml.
-bt_indicator_icon_enabled = "icons/eye_open.png"
-bt_indicator_icon_disabled = "icons/eye_closed.png"
+profile_icon_active = "icons/eye_open.png"
+profile_icon_inactive = "icons/eye_closed.png"
 
 [art]
 # Images for the image boxes of layout.toml, drawn in portrait, of any size:

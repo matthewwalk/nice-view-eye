@@ -23,17 +23,17 @@ static uint8_t layout_buf_7[LV_CANVAS_BUF_SIZE(16, 38, 8, LV_DRAW_BUF_STRIDE_ALI
 static uint8_t layout_buf_8[LV_CANVAS_BUF_SIZE(9, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget profiles */
 static uint8_t layout_buf_9[LV_CANVAS_BUF_SIZE(15, 68, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget layer */
 
-const struct placement layout[LAYOUT_COUNT] = {
-    {.kind = PLACEMENT_TEXT, .x = 0, .y = 0, .w = 25, .h = 16, .text = "SIG", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_0},
-    {.kind = PLACEMENT_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
-    {.kind = PLACEMENT_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
-    {.kind = PLACEMENT_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
-    {.kind = PLACEMENT_WIDGET, .x = 0, .y = 47, .w = 68, .h = 16, .widget = &keyname_widget, .buf = layout_buf_4},
-    {.kind = PLACEMENT_WIDGET, .x = 0, .y = 64, .w = 68, .h = 35, .widget = &wpm_chart_widget, .buf = layout_buf_5},
-    {.kind = PLACEMENT_TEXT, .x = 0, .y = 100, .w = 29, .h = 16, .text = "WPM", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_6},
-    {.kind = PLACEMENT_WIDGET, .x = 30, .y = 100, .w = 38, .h = 16, .widget = &wpm_widget, .buf = layout_buf_7},
-    {.kind = PLACEMENT_WIDGET, .x = 0, .y = 126, .w = 68, .h = 9, .widget = &profiles_widget, .buf = layout_buf_8},
-    {.kind = PLACEMENT_WIDGET, .x = 0, .y = 145, .w = 68, .h = 15, .widget = &layer_widget, .buf = layout_buf_9},
+const struct box layout[LAYOUT_COUNT] = {
+    {.kind = BOX_TEXT, .x = 0, .y = 0, .w = 25, .h = 16, .text = "SIG", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_0},
+    {.kind = BOX_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
+    {.kind = BOX_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
+    {.kind = BOX_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
+    {.kind = BOX_WIDGET, .x = 0, .y = 47, .w = 68, .h = 16, .widget = &keyname_widget, .buf = layout_buf_4},
+    {.kind = BOX_WIDGET, .x = 0, .y = 64, .w = 68, .h = 35, .widget = &wpm_chart_widget, .buf = layout_buf_5},
+    {.kind = BOX_TEXT, .x = 0, .y = 100, .w = 29, .h = 16, .text = "WPM", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_6},
+    {.kind = BOX_WIDGET, .x = 30, .y = 100, .w = 38, .h = 16, .widget = &wpm_widget, .buf = layout_buf_7},
+    {.kind = BOX_WIDGET, .x = 0, .y = 126, .w = 68, .h = 9, .widget = &profiles_widget, .buf = layout_buf_8},
+    {.kind = BOX_WIDGET, .x = 0, .y = 145, .w = 68, .h = 15, .widget = &layer_widget, .buf = layout_buf_9},
 };
 
 #else
@@ -46,12 +46,12 @@ static uint8_t layout_buf_1[LV_CANVAS_BUF_SIZE(15, 24, 8, LV_DRAW_BUF_STRIDE_ALI
 static uint8_t layout_buf_2[LV_CANVAS_BUF_SIZE(16, 25, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* text BAT */
 static uint8_t layout_buf_3[LV_CANVAS_BUF_SIZE(16, 42, 8, LV_DRAW_BUF_STRIDE_ALIGN)] __aligned(LV_DRAW_BUF_ALIGN); /* widget battery */
 
-const struct placement layout[LAYOUT_COUNT] = {
-    {.kind = PLACEMENT_TEXT, .x = 0, .y = 0, .w = 25, .h = 16, .text = "SIG", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_0},
-    {.kind = PLACEMENT_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
-    {.kind = PLACEMENT_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
-    {.kind = PLACEMENT_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
-    {.kind = PLACEMENT_IMAGE, .x = 0, .y = 34, .w = 68, .h = 126, .art = &peripheral_art},
+const struct box layout[LAYOUT_COUNT] = {
+    {.kind = BOX_TEXT, .x = 0, .y = 0, .w = 25, .h = 16, .text = "SIG", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_0},
+    {.kind = BOX_WIDGET, .x = 43, .y = 0, .w = 24, .h = 15, .widget = &output_widget, .buf = layout_buf_1},
+    {.kind = BOX_TEXT, .x = 0, .y = 18, .w = 25, .h = 16, .text = "BAT", .font = &screen_font, .align = LV_TEXT_ALIGN_LEFT, .buf = layout_buf_2},
+    {.kind = BOX_WIDGET, .x = 26, .y = 18, .w = 42, .h = 16, .widget = &battery_widget, .buf = layout_buf_3},
+    {.kind = BOX_IMAGE, .x = 0, .y = 34, .w = 68, .h = 126, .art = &peripheral_art},
 };
 
 #endif

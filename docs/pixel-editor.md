@@ -68,7 +68,8 @@ browsers download the file.
    - **Delete:** click **Delete** (Delete).
    - **Change what it shows:** select another widget or art in the panel, or
      type another text. A text box also has a **font** (a folder of
-     `assets/fonts/`) and `align`.
+     `assets/fonts/`) and `align`. The font `default` is the LVGL default
+     font of the firmware (see [The default font](#the-default-font)).
 5. Click **File > Save layout** (Cmd+S).
 6. Run `make assets`. Then look at `docs/central.png` and
    `docs/peripheral.png`, and build the firmware.
@@ -87,8 +88,10 @@ browsers download the file.
 A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
 looks as on the display. These previews come from the layout at the last
 `make assets`. A text box and an image box always show their font and art,
-so a changed text shows at once. A new or resized widget box has a hatch
-until you save and run `make assets`.
+so a changed text shows at once. A widget box at the size of a box in the
+last `make assets` shows that preview, also after you delete it and add it
+again. A widget box at a new size has a hatch until you save and run
+`make assets`, because only the C of the widget can draw it at that size.
 
 A red box is off the screen, overlaps another box, is too small for the
 icons of its widget, is not the size of its art, or has a text that is wider
@@ -98,21 +101,101 @@ is red, because `make assets` would stop.
 
 Save writes a new line for each new or changed box and removes the line of
 each deleted box. All other lines, and your comments, stay as they are. Keep
-each placement on one line: the editor reads the file one line at a time.
+each box on one line: the editor reads the file one line at a time.
 
-### Edit the art of a box
+### Assets
 
-**Art** in the side panel lists the asset files of the selected box:
+**Assets of the box** in the side panel lists the asset files of the
+selected box:
 
 - an image box: its art, for example `peripheral_art` (`art/eye.gif`)
 - a widget: each asset that its C file names, for example the four output
   badges. The widgets in one file (`wpm` and `wpm_chart`) share the list.
 - a text box: the sheet of its font, for example `fonts/alkhemikal`
 
-Click a file to open it in Pixels. A double-click on a box, or Enter, opens
-its first file. The side panel of Pixels shows the asset, and **Back to
-layout** goes back. With **Open repo** in Chrome or Edge, Save writes back
-to the asset file.
+With no box selected, **Assets** lists all icons and art of
+`assets/assets.toml`. Each row shows the role, the size of its file, an
+**Edit** button and the file:
+
+- **Edit** opens the file in Pixels. A double-click on a box, or Enter,
+  opens its first file. The side panel of Pixels shows the asset, and
+  **Back to layout** goes back. With **Open repo** in Chrome or Edge, Save
+  writes back to the asset file.
+- **The role name** of an art role, or of an icon that no widget uses, is a
+  field: type a new name and press Enter. The image boxes of the role take
+  the new name. A role that a widget names in C keeps its name.
+- **The file** shows the path of the file. **Choose...** gives the role
+  another PNG or GIF, from any folder. A file in `assets/` keeps its path.
+  Files from outside the repo go through the [Shrink and crop](#shrink-and-crop) dialog, and
+  the result shows **new**: Save layout writes it into `assets/art/` or
+  `assets/icons/` (with no repo folder, it downloads the file). The image
+  boxes of an art role take the size of the new file.
+- **Remove** removes a role that no widget names from `assets/assets.toml`.
+  Its image boxes become red. Undo puts the role back.
+- **New asset** (Edit menu, or the button at the end of the list) adds an
+  art or icon role:
+  - **From a file:** click **Choose...** and select a PNG or GIF from any
+    folder, for example an animated GIF in your Downloads folder, or
+    several PNGs that are the frames of one animation (`f1.png`,
+    `f2.png`, ...). The role name comes from the file name, without the
+    frame number. Then the [Shrink and crop](#shrink-and-crop) dialog opens.
+  - **Blank:** a blank image of the size that you give opens in Pixels. If
+    `assets/art/<role>.png` (or `icons/`) exists, the role uses it.
+
+  **Edit** opens a new file before you save the layout. Then add an image
+  box for new art with **Add**.
+
+### Shrink and crop
+
+The Shrink and crop dialog makes 1-bit frames for the display. It opens
+when you import files from outside the repo, when you open an image that is
+not ready for the display (**File > Open image**), and from **Edit > Shrink
+and crop** in Pixels. The preview shows the result as the display shows it:
+
+- **Shrink:** the px of the file for one px of the result. Drag the slider
+  or type a value from 1 to 16. The shrink starts at the pixel size of the
+  art, so that each art pixel becomes one display pixel: 2 for art drawn
+  with 2 x 2 blocks, 2.25 for art with dots on a 2.25 px grid, and 1 for
+  art that is ready. A larger shrink makes the result smaller.
+- **Target:** the size that the result must fit, 68 x 160 px (the whole
+  display) at first. Give the size of the box for the art, for example
+  68 x 126 for the peripheral art. The editor keeps the last target in this
+  browser.
+- **Fit:** sets the smallest shrink at which the result fits the target.
+- **Ink:** the % of a cell that must be lit for a lit pixel. A lower value
+  keeps thin lines and single dots. A higher value keeps only solid shapes.
+- **Border:** removes the rows and columns that no frame lights. It is on
+  when the art is larger than the display. Art that fits keeps its border,
+  because the border places the art in its box.
+- **Crop:** drag to keep only part of the image. A drag can start outside
+  the image, on the black around it: a drag from the left of the image to
+  its right keeps the full width and crops only the top and the bottom.
+  With Shift, the crop has the shape of the target, so **Fit** makes it
+  fill the target: Shift+drag across the width that you want, then click
+  Fit. The crop stays on the same part when you change the shrink.
+  **Whole image** removes it.
+- **Frame:** shows another frame, so that you can crop for all frames.
+- **Frame ms:** the duration of each frame, when you import several PNGs.
+  A GIF keeps its own durations.
+
+A pixel of any color is lit when the brightest of its red, green and blue
+is 128 or more, so red art shows. Several files become one GIF, in the
+order of their names (`f2` before `f10`). They must have the same size.
+If the result is larger than the target, the dialog shows its size in red.
+An image box for art that is larger than the display is red.
+
+An image that you open with **File > Open image** and change in the dialog
+has no file: **Save image** asks where to save it, so the original file
+stays as it is.
+
+An image box is the size of its art. A new **w** or **h** in the panel
+opens the art in Pixels at the new canvas size. Save it there, and the box
+takes the size.
+
+**Save layout** writes `assets/layout.toml`, `assets/assets.toml` if a role
+changed, and each new file. Each file gets new lines only for what changed, and
+your comments stay. The editor reads `assets/assets.toml` when it opens the
+repo, so a role that you add there shows with no `make assets`.
 
 A font sheet opens with its glyph grid: the lines of the cells, the
 baseline of each cell in red, and the character of each cell at its top
@@ -124,8 +207,17 @@ the art has a new size, its boxes take that size, and you must save the
 layout. After you save a font sheet, the text boxes show the new glyphs at
 once. The previews of the widgets change after `make assets`.
 
-`make assets` writes the list of widgets, art and assets to
-`docs/editor.json`. Run it after you add a widget or an asset, so that the
+### The default font
+
+The font `default` is the LVGL default font of the firmware, unscii 8. A
+text box with this font uses `LV_FONT_DEFAULT`, so it adds no font data to
+the firmware. The sheet in `assets/fonts/default/` is only for the previews
+and the editor: do not change it. The firmware build stops if the default
+font of the firmware is not unscii 8: then add
+`CONFIG_LV_FONT_DEFAULT_UNSCII_8=y` to the `.conf` of your keyboard.
+
+`make assets` writes the widgets, their asset roles and the fonts to
+`docs/editor.json`. Run it after you add a widget or a font, so that the
 editor knows about it.
 
 ## Pixels
@@ -155,8 +247,9 @@ editor knows about it.
 7. Run `make assets`. Then look at `docs/peripheral.png` and build the
    firmware.
 
-To use a new file name, use **File > Save image as** (Shift+Cmd+S) and
-change `peripheral_art` in `assets/assets.toml` to the new path.
+To use a new file name, use **File > Save image as** (Shift+Cmd+S). Then
+click **Choose...** in the row of `peripheral_art` in Layout, select the
+file, and save the layout.
 
 ### Draw
 
@@ -166,6 +259,8 @@ change `peripheral_art` in `assets/assets.toml` to the new path.
 | Eraser | E | Left drag clears pixels. |
 | Right drag | | Uses the other tool, so you can draw and erase without a change of tool. |
 | Select | S | Drag to select an area. Drag inside the area to move it. |
+| Copy / Cut | Cmd+C / Cmd+X | Copies the selection, or all of the frame with no selection. Cut also clears it. In the **Edit** menu. |
+| Paste | Cmd+V | Pastes the copy as a selection. An image that you copy in another app also pastes. |
 | Undo / Redo | Cmd+Z / Shift+Cmd+Z | In the **Edit** menu. |
 
 With a selection:
@@ -175,6 +270,11 @@ With a selection:
 - Delete clears the pixels in the selection.
 
 To center the art, press Cmd+A and move the art with the arrow keys.
+
+A paste goes to the place of the copy. Move it with the arrow keys or a
+drag, then press Esc. If the pasted image is larger than the canvas, the
+editor asks to make the canvas larger. Copy also puts a PNG on the
+clipboard of the system, so you can paste the pixels into another app.
 
 ### Frames and timing
 
@@ -210,7 +310,10 @@ starts again.
 
 **File > New image** asks for the width and height of a blank canvas.
 **Edit > Canvas size** changes the size and keeps the pixels (from the top
-left).
+left). **Edit > Shrink and crop** opens the
+[Shrink and crop](#shrink-and-crop) dialog for all frames.
+**Edit > Crop to selection** crops all frames to the selection. Undo gives
+the old size back.
 
 | Image | Size |
 | --- | --- |
@@ -223,8 +326,10 @@ The file name sets the format:
 - **GIF**: Open reads all frames and their durations. Save writes a 1-bit
   animated GIF that loops. GIF durations are in steps of 10 ms. Use a GIF for
   animated art.
-- **PNG**: the frames side by side in one strip, each one W x H px. A strip
-  with one frame is a plain image. Open reads a PNG as frames when it is H px
-  tall and its width is a multiple of W. Other PNGs open as one frame at
-  their own size. A PNG does not keep the durations. Use a PNG for still art
-  and for the icons.
+- **PNG**: one frame at the size of the image. Use a PNG for still art and
+  for the icons.
+
+An image with more than one frame saves only as a GIF. Save as offers a
+`.gif` name, and a download gets a `.gif` name. Save of an asset with a PNG
+file asks to save `<name>.gif` and to point the role at it. Then save the
+layout.

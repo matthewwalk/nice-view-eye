@@ -69,7 +69,7 @@ include:
     shield: sofle_right nice_view_adapter nice_view_eye
 ```
 
-Turn on the custom status screen in your `.conf` file:
+Enable the custom status screen in your `.conf` file:
 
 ```conf
 CONFIG_ZMK_DISPLAY=y
@@ -177,15 +177,15 @@ its box. To show sample data, add a function to `PREVIEWS` in
 ## Change the art, icons and font
 
 All images and the font are in `assets/`. `assets/assets.toml` gives the
-source of each role on the screen, for example:
+asset file of each role on the screen, for example:
 
 ```toml
 [fonts]
 screen_font = "fonts/alkhemikal"
 
 [icons]
-bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
-bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
+profile_icon_active = "icons/eye_open.png"     # the active profile
+profile_icon_inactive = "icons/eye_closed.png" # the other profiles
 
 [art]
 peripheral_art = "art/eye.gif"
@@ -195,7 +195,9 @@ To use another image or font, change the path in the manifest and run
 `make assets`. The C code uses only the role names, so it does not change.
 
 - The art (`[art]`) is 1-bit, drawn as it looks on the display: white is a
-  lit pixel and black is the background. A PNG gives a still image. An
+  lit pixel and black is the background. Art with colors also works: a
+  pixel is lit when the brightest of its red, green and blue is 128 or more,
+  so a red pixel is lit and a dark gray pixel is not. A PNG gives a still image. An
   animated GIF plays in a loop, and each frame stays for its duration in the
   GIF. The preview shows the first frame. The layout gives its place, and its
   box has the size of the image.
@@ -256,9 +258,16 @@ the baseline, and rows 12 to 15 are for descenders. The space has no cell.
 If a cell is empty, the screen draws its character from the LVGL default
 font (unscii 8, an 8 px font, in the ZMK default config). To use another
 default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
-keyboard's `.conf` and turn on its font (for example
+keyboard's `.conf` and enable its font (for example
 `CONFIG_LV_FONT_UNSCII_16=y` and `CONFIG_LV_FONT_DEFAULT_UNSCII_16=y`). The
-text of a text box must be in its own font. In the pixel
+text of a text box must be in its own font.
+
+The font folder `default` is the LVGL default font, unscii 8. A text box
+with `font = "default"` uses the font that the firmware has already, so it
+adds no font data. Its sheet is only for the previews and the editor. The
+firmware build stops if a text box uses `default` and the default font is
+not unscii 8 (`CONFIG_LV_FONT_DEFAULT_UNSCII_8`), because the text would then
+not look as the previews show. In the pixel
 editor, open the font from a text box: the sheet shows its cells, the
 baseline and the character of each cell.
 
@@ -270,3 +279,5 @@ baseline and the character of each cell.
 - [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
   `assets/fonts/alkhemikal/sheet.png` come from it.
+- [unscii](http://viznut.fi/unscii/) 8 font by Viznut, public domain. The
+  glyphs in `assets/fonts/default/sheet.png` come from the copy in LVGL.
