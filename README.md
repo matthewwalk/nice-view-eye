@@ -184,8 +184,8 @@ source of each role on the screen, for example:
 screen_font = "fonts/alkhemikal"
 
 [icons]
-bt_indicator_icon_enabled = "icons/eye_open.png"   # the active profile
-bt_indicator_icon_disabled = "icons/eye_closed.png" # the other profiles
+profile_icon_active = "icons/eye_open.png"     # the active profile
+profile_icon_inactive = "icons/eye_closed.png" # the other profiles
 
 [art]
 peripheral_art = "art/eye.gif"

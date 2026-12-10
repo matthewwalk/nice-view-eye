@@ -100,19 +100,44 @@ Save writes a new line for each new or changed box and removes the line of
 each deleted box. All other lines, and your comments, stay as they are. Keep
 each placement on one line: the editor reads the file one line at a time.
 
-### Edit the art of a box
+### Assets
 
-**Art** in the side panel lists the asset files of the selected box:
+**Assets of the box** in the side panel lists the asset files of the
+selected box:
 
 - an image box: its art, for example `peripheral_art` (`art/eye.gif`)
 - a widget: each asset that its C file names, for example the four output
   badges. The widgets in one file (`wpm` and `wpm_chart`) share the list.
 - a text box: the sheet of its font, for example `fonts/alkhemikal`
 
-Click a file to open it in Pixels. A double-click on a box, or Enter, opens
-its first file. The side panel of Pixels shows the asset, and **Back to
-layout** goes back. With **Open repo** in Chrome or Edge, Save writes back
-to the asset file.
+With no box selected, **Assets** lists all icons and art of
+`assets/assets.toml`. Each row shows the role, the size of its file, an
+**Edit** button and the file:
+
+- **Edit** opens the file in Pixels. A double-click on a box, or Enter,
+  opens its first file. The side panel of Pixels shows the asset, and
+  **Back to layout** goes back. With **Open repo** in Chrome or Edge, Save
+  writes back to the asset file.
+- **The role name** of an art role, or of an icon that no widget uses, is a
+  field: type a new name and press Enter. The image boxes of the role take
+  the new name. A role that a widget names in C keeps its name.
+- **The file** is a field: type the path of another PNG or GIF in
+  `assets/` and press Enter. The image boxes of an art role take the size of
+  the new file.
+- **New asset** (Edit menu, or the button at the end of the list) adds an
+  art or icon role. If `assets/art/<role>.png` (or `icons/`) exists, the
+  role uses it. Otherwise a blank image of the size that you give opens in
+  Pixels, and Save makes its file. Then add an image box for new art with
+  **Add**.
+
+An image box is the size of its art. A new **w** or **h** in the panel
+opens the art in Pixels at the new canvas size. Save it there, and the box
+takes the size.
+
+**Save layout** writes `assets/layout.toml` and, if a role changed,
+`assets/assets.toml`. Each file gets new lines only for what changed, and
+your comments stay. The editor reads `assets/assets.toml` when it opens the
+repo, so a role that you add there shows with no `make assets`.
 
 A font sheet opens with its glyph grid: the lines of the cells, the
 baseline of each cell in red, and the character of each cell at its top
@@ -124,8 +149,8 @@ the art has a new size, its boxes take that size, and you must save the
 layout. After you save a font sheet, the text boxes show the new glyphs at
 once. The previews of the widgets change after `make assets`.
 
-`make assets` writes the list of widgets, art and assets to
-`docs/editor.json`. Run it after you add a widget or an asset, so that the
+`make assets` writes the widgets, their asset roles and the fonts to
+`docs/editor.json`. Run it after you add a widget or a font, so that the
 editor knows about it.
 
 ## Pixels
@@ -155,8 +180,9 @@ editor knows about it.
 7. Run `make assets`. Then look at `docs/peripheral.png` and build the
    firmware.
 
-To use a new file name, use **File > Save image as** (Shift+Cmd+S) and
-change `peripheral_art` in `assets/assets.toml` to the new path.
+To use a new file name, use **File > Save image as** (Shift+Cmd+S). Then
+type the new path in the file field of `peripheral_art` in Layout, and save
+the layout.
 
 ### Draw
 
@@ -223,8 +249,10 @@ The file name sets the format:
 - **GIF**: Open reads all frames and their durations. Save writes a 1-bit
   animated GIF that loops. GIF durations are in steps of 10 ms. Use a GIF for
   animated art.
-- **PNG**: the frames side by side in one strip, each one W x H px. A strip
-  with one frame is a plain image. Open reads a PNG as frames when it is H px
-  tall and its width is a multiple of W. Other PNGs open as one frame at
-  their own size. A PNG does not keep the durations. Use a PNG for still art
-  and for the icons.
+- **PNG**: one frame at the size of the image. Use a PNG for still art and
+  for the icons.
+
+An image with more than one frame saves only as a GIF. Save as offers a
+`.gif` name, and a download gets a `.gif` name. Save of an asset with a PNG
+file asks to save `<name>.gif` and to point the role at it. Then save the
+layout.

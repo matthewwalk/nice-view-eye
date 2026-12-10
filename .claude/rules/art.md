@@ -16,7 +16,7 @@ paths:
   more: `to_1bit` in the generator and the pixel editor use the same rule.
   Keep them in step.
 - `assets/assets.toml` maps each role to a source. The C code uses only the
-  role names (`screen_font`, `output_icon_bt`, `bt_indicator_icon_enabled`,
+  role names (`screen_font`, `output_icon_bt`, `profile_icon_active`,
   `peripheral_art` and the others), so a new source needs only a change in
   the manifest. Do not name an asset after its source in C.
 - A new role: add it to the manifest, run the generator, then use the name
@@ -34,15 +34,19 @@ paths:
   `icon_data.c`, `art_data.c`, `layout.c`, `docs/*.png` and
   `docs/editor.json`. Do not edit these files by hand. Run `make assets` (`uv run --locked tools/gen_assets.py`) and
   commit the sources and the output together.
-- `docs/editor.json` tells the editor's Layout view what a box can show and
-  which files make it up: the widgets, the art roles, the fonts with their
-  `font.toml` metrics, the smallest box of each widget (`widget_min_sizes`,
-  which `check_widget_icons` also uses) and the asset roles of each widget
-  (each role that its `.c` file names). The editor draws text from the font
-  sheets as `Font.draw` does: if you change how the generator draws text,
-  change `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
-  The editor has no list of its own, so a new widget or asset shows in it
-  after `make assets`.
+- `docs/editor.json` gives the editor's Layout view what it cannot read in
+  the manifests: the widgets, the fonts with their `font.toml` metrics, the
+  smallest box of each widget (`widget_min_sizes`, which
+  `check_widget_icons` also uses) and the asset roles of each widget (each
+  role that its `.c` file names). A new widget or font shows in the editor
+  after `make assets`. The editor draws text from the font sheets as
+  `Font.draw` does: if you change how the generator draws text, change
+  `makeFont` and `textBits` in `tools/pixel_editor.html` to match.
+- The editor reads `assets/assets.toml` for the icon and art files, and its
+  Save writes the lines of the roles that it renames, points at another
+  file or adds. Keep each role on one line (`role = "path"`) under its
+  `[section]`. A role that a widget names in C keeps its name in the
+  editor.
 - Each folder in `assets/fonts/` is a font, with a name of a-z, 0-9 and
   `_` (it is part of a C name). A `text` box names its font folder with
   `font`, and the default is the folder of `screen_font`. The generator
@@ -64,7 +68,7 @@ paths:
   the space after its last glyph: so a right-aligned text ends at the right
   edge of the box. A font with other metrics moves the text. Then change the
   boxes in `layout.toml`.
-- `bt_indicator_icon_enabled` and `bt_indicator_icon_disabled` must be the
+- `profile_icon_active` and `profile_icon_inactive` must be the
   same size, and five of them with a 3 px gap must fit in the `profiles`
   box. `PROFILE_GAP` is in both `widgets/profile.c` and `gen_assets.py`,
   and `BOLT_SPACE` is in both `widgets/battery.c` and `gen_assets.py`.

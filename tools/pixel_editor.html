@@ -181,6 +181,13 @@
   #props .xywh { display: flex; gap: 4px; }
   #props .xywh input { width: 48px; }
   #props .problem { grid-column: 1 / -1; color: var(--bad); }
+  #artList { display: flex; flex-direction: column; gap: 6px; }
+  #artList .asset { display: grid; grid-template-columns: 1fr auto auto; gap: 3px 6px; align-items: center; }
+  #artList .asset input { min-width: 0; width: 100%; }
+  #artList .asset .file { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; color: var(--mute); }
+  #artList .asset .size { color: var(--mute); }
+  #artList .asset.bad .size, #artList .asset.bad .role { color: var(--bad); }
+  #artList .note { color: var(--mute); }
   #assetInfo button { margin-left: 8px; }
 
   dialog {
@@ -220,6 +227,7 @@
         <button class="lay" data-act="addBox">Add box... <kbd>A</kbd></button>
         <button class="lay" data-act="deleteBox">Delete box <kbd>Delete</kbd></button>
         <button class="lay" data-act="openArt">Edit the art of the box <kbd>Enter</kbd></button>
+        <button class="lay" data-act="newAsset">New asset...</button>
         <button class="px" data-act="selectAll">Select all <kbd>Cmd+A</kbd></button>
         <button class="px" data-act="endSel">Deselect <kbd>Esc</kbd></button>
         <button class="px" data-act="canvasSize">Canvas size...</button>
@@ -298,8 +306,8 @@
     <div id="boxList" class="list"></div>
     <h2>Selected box</h2>
     <div id="props"></div>
-    <h2>Art</h2>
-    <div id="artList" class="list"></div>
+    <h2 id="assetsTitle">Assets</h2>
+    <div id="artList"></div>
     <details class="keys" open>
       <summary>Keys</summary>
       <dl class="keys">
@@ -315,7 +323,8 @@
       </dl>
     </details>
     <p class="note">A red box is off the screen, overlaps a box or is too small. A box with a hatch
-      shows its preview after you save and run <kbd>make assets</kbd>.</p>
+      shows its preview after you save and run <kbd>make assets</kbd>. Save writes
+      <kbd>layout.toml</kbd> and <kbd>assets.toml</kbd>.</p>
   </aside>
 </main>
 
@@ -330,7 +339,7 @@
     </div>
     <div>
       <button data-act="play" title="Play the animation in the preview (Space)">Play</button>
-      <label title="How long the selected frame stays on the display. Save as .gif to keep the durations."><input id="ms" type="number" min="10" max="65530" step="10" value="100"> ms</label>
+      <label title="How long the selected frame stays on the display. Only a .gif keeps the frames and their durations."><input id="ms" type="number" min="10" max="65530" step="10" value="100"> ms</label>
     </div>
     <details class="keys" open>
       <summary>Keys</summary>
@@ -346,7 +355,7 @@
         <dt>G, L</dt><dd>grid, layout</dd>
       </dl>
     </details>
-    <p class="note">Save as <kbd>.gif</kbd> to keep the frame durations. A font sheet that you open
+    <p class="note">An image with more than one frame saves as a <kbd>.gif</kbd>. A PNG is one frame. A font sheet that you open
       from a box shows its cells, the baseline and the character of each cell.</p>
   </aside>
 </main>
@@ -372,6 +381,19 @@
     <label for="addFont" class="fontRow">Font</label>
     <select id="addFont" class="fontRow"></select>
     <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="assetDialog">
+  <form method="dialog">
+    <h3>New asset</h3>
+    <label for="assetKind">Kind</label>
+    <select id="assetKind"><option value="art">art (an image box)</option><option value="icons">icon (for a widget)</option></select>
+    <label for="assetRole">Role</label>
+    <input id="assetRole" type="text" pattern="[a-z][a-z0-9_]*" required title="a-z, 0-9 and _: it is a C name">
+    <label for="assetW">Width</label><input id="assetW" type="number" min="1" max="512" value="68">
+    <label for="assetH">Height</label><input id="assetH" type="number" min="1" max="512" value="34">
+    <div class="buttons"><button value="cancel" formnovalidate>Cancel</button><button value="ok">Create</button></div>
   </form>
 </dialog>
 
@@ -1094,44 +1116,33 @@ function encodeGif(w, h, frames, durations) {
 
 // --- Files -----------------------------------------------------------------
 
-function framesFromImage(bitmap) {
+// A PNG is one frame, at the size of the image.
+function imageFrame(bitmap) {
   const c = document.createElement("canvas");
   c.width = bitmap.width;
-  c.height = H;
+  c.height = bitmap.height;
   const ctx = c.getContext("2d");
   ctx.drawImage(bitmap, 0, 0);
-  const d = ctx.getImageData(0, 0, c.width, H).data;
-  const frames = [];
-  for (let k = 0; k < c.width / W; k++) {
-    const f = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = (y * c.width + k * W + x) * 4;
-        const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-        f[y * W + x] = d[i + 3] >= 128 && lum >= 128 ? 1 : 0;
-      }
-    }
-    frames.push(f);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  const f = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < f.length; i++) {
+    const lum = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+    f[i] = d[i * 4 + 3] >= 128 && lum >= 128 ? 1 : 0;
   }
-  return frames;
+  return f;
 }
 
-function stripCanvas() {
+function frameCanvas(f) {
   const c = document.createElement("canvas");
-  c.width = W * state.frames.length;
+  c.width = W;
   c.height = H;
   const ctx = c.getContext("2d");
-  const img = ctx.createImageData(c.width, H);
-  state.frames.forEach((f, k) => {
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = (y * c.width + k * W + x) * 4;
-        const v = f[y * W + x] ? 255 : 0;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-        img.data[i + 3] = 255;
-      }
-    }
-  });
+  const img = ctx.createImageData(W, H);
+  for (let i = 0; i < f.length; i++) {
+    const v = f[i] ? 255 : 0;
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
   ctx.putImageData(img, 0, 0);
   return c;
 }
@@ -1202,8 +1213,10 @@ async function newImage() {
 // background there.
 async function canvasSize() {
   const size = await askSize("Canvas size");
-  if (!size) return;
-  const { w, h } = size;
+  if (size) resizeCanvas(size.w, size.h);
+}
+
+function resizeCanvas(w, h) {
   if (w === W && h === H) return;
   if (state.playTimer !== null) stopPlay();
   pushUndo();
@@ -1252,9 +1265,8 @@ async function loadFile(file, handle, asset = null) {
   }
   const bitmap = await createImageBitmap(file);
   setMode(false);
-  if (asset || bitmap.height !== H || bitmap.width % W !== 0) setSize(bitmap.width, bitmap.height);
-  const frames = framesFromImage(bitmap);
-  resetDocument(frames, frames.map(() => FRAME_MS), file.name, handle ?? null, asset);
+  setSize(bitmap.width, bitmap.height);
+  resetDocument([imageFrame(bitmap)], [FRAME_MS], file.name, handle ?? null, asset);
 }
 
 async function openImage() {
@@ -1281,17 +1293,35 @@ $("fileInput").addEventListener("change", async (e) => {
 // The file name sets the format: .gif or else PNG.
 async function encodeFile(name) {
   if (isGif(name)) return new Blob([encodeGif(W, H, state.frames, state.durations)], { type: "image/gif" });
-  return new Promise((resolve) => stripCanvas().toBlob(resolve, "image/png"));
+  return new Promise((resolve) => frameCanvas(state.frames[0]).toBlob(resolve, "image/png"));
 }
 
+const gifName = (name) => name.replace(/\.[^./]*$/, "") + ".gif";
+
+// Only a GIF keeps more than one frame. Save writes the asset of a box only
+// to its own file in the repo folder (a new asset makes its file).
 async function save(saveAs) {
-  // Save writes the asset of a box only to its own file in the repo folder.
-  const toAsset = Boolean(state.asset && state.fileHandle && !saveAs && window.showSaveFilePicker);
+  const many = state.frames.length > 1;
+  const toAsset = Boolean(state.asset && layout.dir && !saveAs && window.showSaveFilePicker);
+  if (toAsset && many && !isGif(state.asset.path)) {
+    const gif = gifName(state.asset.path);
+    if (!confirm(`A PNG is one frame. Save the ${state.frames.length} frames as ${gif} and point ${state.asset.role} at it?`)) return;
+    pointRole(state.asset.role, gif);
+    state.asset.path = gif;
+    state.fileHandle = null;
+  }
   if (window.showSaveFilePicker) {
     try {
+      if (toAsset && !state.fileHandle) state.fileHandle = await handleAt(layout.dir, state.asset.path, true);
       if (!state.fileHandle || saveAs) {
-        const types = isGif(state.fileName) ? [GIF_TYPE, PNG_TYPE] : [PNG_TYPE, GIF_TYPE];
-        state.fileHandle = await showSaveFilePicker({ suggestedName: state.fileName, types });
+        const name = many ? gifName(state.fileName) : state.fileName;
+        const types = many ? [GIF_TYPE] : isGif(name) ? [GIF_TYPE, PNG_TYPE] : [PNG_TYPE, GIF_TYPE];
+        state.fileHandle = await showSaveFilePicker({ suggestedName: name, types });
+      }
+      if (many && !isGif(state.fileHandle.name)) {
+        alert(`${state.fileHandle.name}: a PNG is one frame. Give a .gif name to keep the ${state.frames.length} frames.`);
+        state.fileHandle = null;
+        return;
       }
       const blob = await encodeFile(state.fileHandle.name);
       const out = await state.fileHandle.createWritable();
@@ -1303,9 +1333,10 @@ async function save(saveAs) {
       return;
     }
   } else {
+    const name = many ? gifName(state.fileName) : state.fileName;
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(await encodeFile(state.fileName));
-    a.download = state.fileName;
+    a.href = URL.createObjectURL(await encodeFile(name));
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -1325,10 +1356,11 @@ window.addEventListener("beforeunload", (e) => {
 // docs/central.png or docs/peripheral.png, which the generator draws from the
 // layout, so it looks as it does on the display. An image box shows its art.
 // A new or resized widget or text box shows a hatch until make assets draws
-// the previews again. docs/editor.json, from the generator, gives the widgets,
-// the art roles, the smallest box of each widget and the asset files of each
-// box. Save writes the lines of the new and changed boxes and keeps all other
-// lines, so the comments stay.
+// the previews again. assets/assets.toml gives the icon and art files.
+// docs/editor.json, from the generator, gives the widgets, their asset roles,
+// the smallest box of each widget and the fonts. Save writes the lines of the
+// new and changed boxes and roles and keeps all other lines, so the comments
+// stay.
 
 const SCREEN_W = 68, SCREEN_H = 160;  // portrait, as in layout.toml
 const ROLES = ["central", "peripheral"];
@@ -1337,6 +1369,8 @@ const ALIGNS = ["left", "center", "right"];
 const FIELDS = ["kind", "name", "x", "y", "w", "h", "align", "font"];
 const EDGE = 5;  // css px around a box edge where a drag resizes the box
 const BAD = "#f7768e";
+const SECTIONS = ["fonts", "icons", "art"];
+const ROLE_RE = /^[a-z][a-z0-9_]*$/;  // a role is a C name
 
 const layout = {
   on: false,
@@ -1346,9 +1380,10 @@ const layout = {
   empty: {},         // role -> true if its list is "role = []" on one line
   original: { central: [], peripheral: [] },  // role -> the lines of its placements in the file
   boxes: { central: [], peripheral: [] },
-  index: null,       // docs/editor.json
+  index: null,       // docs/editor.json: the widgets and the fonts
+  manifest: null,    // assets/assets.toml: {text, lines, entries, last}
+  files: {},         // repo path -> {bits, w, h, canvas} of an icon or art file, or {missing}
   previews: {},      // role -> {img, scale}: docs/<role>.png
-  art: {},           // art role -> a canvas with its first frame
   fonts: {},         // font folder -> makeFont(): the glyphs of its sheet
   role: "central",
   sel: null,         // the index of the selected box in boxes[role]
@@ -1460,7 +1495,75 @@ function layoutText() {
   return out.join("\n");
 }
 
-const layoutDirty = () => layout.text !== null && layoutText() !== layout.text;
+// assets/assets.toml: [section] lines and role = "path" lines. An entry
+// keeps its line, so Save changes only the lines of the changed roles.
+function parseManifest(text) {
+  const lines = text.split("\n");
+  const entries = [], last = {};
+  let section = null;
+  lines.forEach((raw, i) => {
+    const code = codeOf(raw).trim();
+    const head = code.match(/^\[(\w+)\]$/);
+    if (head) { section = head[1]; last[section] = i; return; }
+    const m = code.match(/^(\w+)\s*=\s*("(?:[^"\\]|\\.)*")$/);
+    if (!m || !section) return;
+    const e = { section, role: m[1], path: JSON.parse(m[2]), line: i };
+    e.file = { role: e.role, path: e.path };
+    entries.push(e);
+    last[section] = i;
+  });
+  return { text, lines, entries, last };
+}
+
+// The manifest with the changes: a changed role gets a new line (its comment
+// stays), and a new role goes after the last line of its section.
+function manifestText() {
+  const m = layout.manifest;
+  const line = (e) => `${e.role} = ${JSON.stringify(e.path)}`;
+  const byLine = new Map(m.entries.filter((e) => e.line !== null).map((e) => [e.line, e]));
+  const added = (section) => m.entries.filter((e) => e.line === null && e.section === section).map(line);
+  const out = [];
+  m.lines.forEach((raw, i) => {
+    const e = byLine.get(i);
+    out.push(!e || (e.role === e.file.role && e.path === e.file.path) ? raw : line(e) + raw.slice(codeOf(raw).trimEnd().length));
+    for (const section of SECTIONS) if (m.last[section] === i) out.push(...added(section));
+  });
+  const end = out.at(-1) === "" ? out.pop() : null;
+  for (const section of SECTIONS) {
+    if (m.last[section] === undefined && added(section).length) out.push("", `[${section}]`, ...added(section));
+  }
+  if (end !== null) out.push(end);
+  return out.join("\n");
+}
+
+const layoutDirty = () => layout.text !== null && (layoutText() !== layout.text || manifestText() !== layout.manifest.text);
+const allBoxes = () => ROLES.flatMap((r) => layout.boxes[r]);
+
+// The manifest entry of an icon or art role, or null.
+const entryOf = (role) => layout.manifest?.entries.find((e) => e.role === role && e.section !== "fonts") ?? null;
+const artRoles = () => (layout.manifest?.entries ?? []).filter((e) => e.section === "art").map((e) => e.role);
+const fileOf = (e) => layout.files[`assets/${e.path}`] ?? null;
+
+// The file of an asset role: {path, w, h, font?, missing?}, or null. Icons
+// and art come from assets.toml, the font sheets from docs/editor.json.
+function assetInfo(role) {
+  const e = entryOf(role);
+  if (!e) return layout.index?.assets[role] ?? null;
+  const f = fileOf(e);
+  return { path: `assets/${e.path}`, w: f?.w ?? 0, h: f?.h ?? 0, missing: !f || f.missing };
+}
+
+// A role that no widget names in C can change its name.
+const renamable = (e) => e.section !== "fonts" && !Object.values(layout.index?.widgets ?? {}).some((w) => w.assets.includes(e.role));
+
+async function readArt(read, path) {
+  try {
+    const img = await firstFrame(await read(path), path);
+    return { bits: img.bits, w: img.w, h: img.h, canvas: bitsCanvas(img.bits, img.w, img.h) };
+  } catch {
+    return { missing: true };
+  }
+}
 const curBoxes = () => layout.boxes[layout.role];
 const selBox = () => (layout.on && layout.sel !== null ? curBoxes()[layout.sel] ?? null : null);
 const label = (b) => `${b.kind}: ${b.name}`;
@@ -1469,17 +1572,16 @@ const label = (b) => `${b.kind}: ${b.name}`;
 function boxAssets(b) {
   const index = layout.index;
   if (!index || !b) return [];
-  if (b.kind === "image") return index.assets[b.name] ? [b.name] : [];
+  if (b.kind === "image") return entryOf(b.name) ? [b.name] : [];
   if (b.kind === "text") return index.fonts[b.font] ? [index.fonts[b.font].asset] : [];
   return index.widgets[b.name]?.assets ?? [];
 }
 
 // The size that a box must have, or null: an image is the size of its art.
 function artSize(name) {
-  const c = layout.art[name];
-  if (c) return { w: c.width, h: c.height };
-  const a = layout.index?.assets[name];
-  return a ? { w: a.w, h: a.h } : null;
+  const e = entryOf(name);
+  const f = e && fileOf(e);
+  return f && !f.missing ? { w: f.w, h: f.h } : null;
 }
 
 // The same checks as tools/gen_assets.py: box index -> the problem.
@@ -1496,7 +1598,7 @@ function problems(boxes) {
       if (b.w < w || b.h < h) bad.set(i, `too small: its icons need ${w} x ${h} px`);
     } else if (index && b.kind === "image") {
       const size = artSize(b.name);
-      if (!size) bad.set(i, `no art ${b.name}`);
+      if (!size) bad.set(i, entryOf(b.name) ? `no file ${assetInfo(b.name).path}` : `no art ${b.name}`);
       else if (b.w !== size.w || b.h !== size.h) bad.set(i, `the art is ${size.w} x ${size.h} px`);
     } else if (b.kind === "text" && !b.name) {
       bad.set(i, "no text");
@@ -1619,18 +1721,17 @@ async function loadLayout(read, dir, quiet) {
       const img = await createImageBitmap(await read(`docs/${role}.png`));
       previews[role] = { img, scale: img.width / SCREEN_W };
     }
-    const art = {}, fonts = {};
-    for (const role of index.images) {
-      const path = index.assets[role].path;
-      const img = await firstFrame(await read(path), path);
-      art[role] = bitsCanvas(img.bits, img.w, img.h);
+    const manifest = parseManifest(await (await read("assets/assets.toml")).text());
+    const files = {}, fonts = {};
+    for (const e of manifest.entries) {
+      if (e.section !== "fonts") files[`assets/${e.path}`] ??= await readArt(read, `assets/${e.path}`);
     }
     for (const [folder, meta] of Object.entries(index.fonts)) {
       const path = index.assets[meta.asset].path;
       const img = await firstFrame(await read(path), path);
       fonts[folder] = makeFont(meta, img.bits, img.w);
     }
-    Object.assign(layout, parsed, { text, index, previews, art, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
+    Object.assign(layout, parsed, { text, index, manifest, files, previews, fonts, read, dir, sel: null, undo: [], redo: [], message: "" });
     layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   } catch (e) {
     if (!quiet) alert(`Cannot open the layout: ${e.message}`);
@@ -1638,11 +1739,11 @@ async function loadLayout(read, dir, quiet) {
   renderLayout();
 }
 
-async function handleAt(dir, path) {
+async function handleAt(dir, path, create = false) {
   const parts = path.split("/");
   let d = dir;
-  for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
-  return d.getFileHandle(parts.at(-1));
+  for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create });
+  return d.getFileHandle(parts.at(-1), { create });
 }
 
 const dirReader = (dir) => async (path) => (await handleAt(dir, path)).getFile();
@@ -1686,43 +1787,57 @@ async function saveLayout() {
     alert(`Correct the red boxes of the ${bad} layout first: the generator does not accept them.`);
     return;
   }
-  const text = layoutText();
+  const unsaved = layout.manifest.entries.filter((e) => fileOf(e)?.unsaved).map((e) => e.role);
+  if (unsaved.length && layout.dir) {
+    alert(`Save the image of ${unsaved.join(", ")} in Pixels first: make assets needs its file.`);
+    return;
+  }
+  const text = layoutText(), manifest = manifestText();
+  const writes = [["assets/layout.toml", text, layout.text], ["assets/assets.toml", manifest, layout.manifest.text]]
+    .filter(([path, now, was], i) => i === 0 || now !== was);
   try {
-    if (layout.dir) {
-      const out = await (await handleAt(layout.dir, "assets/layout.toml")).createWritable();
-      await out.write(text);
-      await out.close();
-    } else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-      a.download = "layout.toml";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    for (const [path, now] of writes) {
+      if (layout.dir) {
+        const out = await (await handleAt(layout.dir, path)).createWritable();
+        await out.write(now);
+        await out.close();
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([now], { type: "text/plain" }));
+        a.download = path.split("/").at(-1);
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
     }
   } catch (e) {
     alert(`Save failed: ${e.message}`);
     return;
   }
+  const names = writes.map(([path]) => path).join(" and ");
   // The saved file has the same boxes in the same order. The previews stay
   // as they are until make assets.
   const parsed = parseLayout(text, layout.index.text_font);
   for (const role of ROLES) parsed.boxes[role].forEach((b, i) => { b.shot = layout.boxes[role][i].shot; });
-  Object.assign(layout, parsed, { text });
+  Object.assign(layout, parsed, { text, manifest: parseManifest(manifest) });
   layout.original = Object.fromEntries(ROLES.map((r) => [r, parsed.boxes[r].map((b) => b.line)]));
   // The undo steps refer to the lines of the file before the save.
   layout.undo = [];
   layout.redo = [];
   layout.message = layout.dir
-    ? "Saved assets/layout.toml. Run make assets."
-    : "Downloaded layout.toml. Put it in assets/ and run make assets.";
+    ? `Saved ${names}. Run make assets.`
+    : `Downloaded ${names.replaceAll("assets/", "")}. Put them in assets/ and run make assets.`;
   renderLayout();
 }
 
 // Open an asset of a box in Pixels. With a repo folder (Chrome, Edge), Save
 // writes back to the asset.
 async function openAsset(role) {
-  const info = layout.index?.assets[role];
+  const info = assetInfo(role);
   if (!info) return;
+  if (info.missing) {
+    alert(`${info.path} does not exist. Make it with Edit > New asset, or give the role another file.`);
+    return;
+  }
   if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
   try {
     const blob = await layout.read(info.path);
@@ -1745,9 +1860,12 @@ function openArt() {
 async function artSaved(role) {
   const font = layout.index?.assets[role]?.font;
   if (font) layout.fonts[font] = makeFont(layout.index.fonts[font], state.frames[0].slice(), W);
-  if (!layout.index?.images.includes(role)) return;
-  layout.art[role] = bitsCanvas(state.frames[0], W, H);
-  const boxes = ROLES.flatMap((r) => layout.boxes[r]).filter((b) => b.kind === "image" && b.name === role);
+  const e = entryOf(role);
+  if (!e) return;
+  const bits = state.frames[0].slice();
+  layout.files[`assets/${e.path}`] = { bits, w: W, h: H, canvas: bitsCanvas(bits, W, H) };
+  if (e.section !== "art") return;
+  const boxes = allBoxes().filter((b) => b.kind === "image" && b.name === role);
   if (boxes.some((b) => b.w !== W || b.h !== H)) {
     layoutPush();
     for (const b of boxes) Object.assign(b, { w: W, h: H });
@@ -1756,8 +1874,10 @@ async function artSaved(role) {
 
 // --- Layout: edit
 
+const layoutSnapshot = () => structuredClone({ boxes: layout.boxes, entries: layout.manifest?.entries ?? [] });
+
 function layoutPush() {
-  layout.undo.push(structuredClone(layout.boxes));
+  layout.undo.push(layoutSnapshot());
   if (layout.undo.length > UNDO_LIMIT) layout.undo.shift();
   layout.redo = [];
   layout.message = "";
@@ -1765,8 +1885,10 @@ function layoutPush() {
 
 function layoutRestore(from, to) {
   if (!from.length) return;
-  to.push(structuredClone(layout.boxes));
-  layout.boxes = from.pop();
+  to.push(layoutSnapshot());
+  const snap = from.pop();
+  layout.boxes = snap.boxes;
+  if (layout.manifest) layout.manifest.entries = snap.entries;
   if (layout.sel !== null && layout.sel >= curBoxes().length) layout.sel = null;
   renderLayout();
 }
@@ -1780,6 +1902,104 @@ function editBox(fn, b = selBox()) {
   layoutPush();
   fn(b);
   renderLayout();
+}
+
+// Give an asset role a new name. The image boxes of an art role follow it.
+function renameRole(e, name) {
+  blurProps();  // so the asset list draws again with the new entries
+  name = name.trim();
+  if (name === e.role || !layout.manifest.entries.includes(e)) return renderLayout();
+  if (!ROLE_RE.test(name)) {
+    alert(`${name}: a role name is a-z, 0-9 and _, and starts with a letter (it is a C name).`);
+    return renderLayout();
+  }
+  if (layout.manifest.entries.some((x) => x.role === name)) {
+    alert(`${name} is already a role.`);
+    return renderLayout();
+  }
+  layoutPush();
+  for (const b of allBoxes()) if (b.kind === "image" && b.name === e.role) b.name = name;
+  if (state.asset?.role === e.role) state.asset.role = name;
+  e.role = name;
+  renderLayout();
+}
+
+// Point a role at another file in assets/. Its image boxes take the size of the file.
+async function setRoleFile(e, path) {
+  blurProps();
+  path = path.trim().replace(/^assets\//, "");
+  if (path === e.path || !layout.manifest.entries.includes(e)) return renderLayout();
+  const full = `assets/${path}`;
+  if (!layout.files[full] || layout.files[full].missing) layout.files[full] = await readArt(layout.read, full);
+  if (layout.files[full].missing) {
+    alert(`Cannot open ${full}. Give a PNG or GIF file in assets/.`);
+    return renderLayout();
+  }
+  layoutPush();
+  pointEntry(e, path);
+  renderLayout();
+}
+
+function pointEntry(e, path) {
+  e.path = path;
+  const f = fileOf(e);
+  if (e.section !== "art" || !f || f.missing) return;
+  for (const b of allBoxes()) if (b.kind === "image" && b.name === e.role) Object.assign(b, { w: f.w, h: f.h });
+}
+
+// Save in Pixels: the asset of role is now the file at path (a repo path).
+function pointRole(role, path) {
+  const e = entryOf(role);
+  if (!e) return;
+  layoutPush();
+  e.path = path.replace(/^assets\//, "");
+}
+
+// A new art or icon role with a blank image, or with its file if the file
+// exists. A blank image opens in Pixels: Save makes its file.
+async function newAsset() {
+  if (!layout.manifest) return;
+  const dialog = $("assetDialog");
+  dialog.returnValue = "";
+  dialog.showModal();
+  await new Promise((resolve) => dialog.addEventListener("close", resolve, { once: true }));
+  if (dialog.returnValue !== "ok") return;
+  const section = $("assetKind").value, role = $("assetRole").value.trim();
+  const w = Math.round(Number($("assetW").value)), h = Math.round(Number($("assetH").value));
+  if (!ROLE_RE.test(role) || layout.manifest.entries.some((e) => e.role === role)) {
+    alert(`${role}: give a new role name of a-z, 0-9 and _ that starts with a letter.`);
+    return;
+  }
+  if (!(w >= 1 && w <= 512 && h >= 1 && h <= 512)) {
+    alert("The size must be from 1 to 512 px on each side.");
+    return;
+  }
+  if (state.dirty && !confirm("Discard the unsaved changes of the image?")) return;
+  const path = `${section}/${role}.png`, full = `assets/${path}`;
+  const found = await readArt(layout.read, full);
+  layoutPush();
+  layout.manifest.entries.push({ section, role, path, line: null, file: null });
+  if (!found.missing) {
+    layout.files[full] = found;
+    layout.message = `${role} uses the file ${full}.`;
+    renderLayout();
+    return;
+  }
+  const bits = new Uint8Array(w * h);
+  layout.files[full] = { bits, w, h, canvas: bitsCanvas(bits, w, h), unsaved: true };
+  setMode(false);
+  setSize(w, h);
+  resetDocument([new Uint8Array(w * h)], [FRAME_MS], `${role}.png`, null, { role, path: full });
+  state.dirty = true;
+  updateChrome();
+}
+
+// An image box is the size of its art: a new size changes the canvas of the
+// art in Pixels, and Save there resizes the box.
+async function resizeArt(b, w, h) {
+  if (w < 1 || h < 1) return renderLayout();
+  await openAsset(b.name);
+  if (state.asset?.role === b.name) resizeCanvas(w, h);
 }
 
 function moveBox(dx, dy) {
@@ -1814,7 +2034,7 @@ function freeSpot(w, h) {
 
 function fillAddNames() {
   const kind = $("addKind").value;
-  const names = kind === "widget" ? Object.keys(layout.index.widgets) : layout.index.images;
+  const names = kind === "widget" ? Object.keys(layout.index.widgets) : artRoles();
   $("addName").replaceChildren(...names.map((n) => new Option(n, n)));
   $("addName").classList.toggle("off", kind === "text");
   $("addText").classList.toggle("off", kind !== "text");
@@ -1912,7 +2132,8 @@ function edgeCursor(edges) {
 // preventDefault keeps the focus where it is, so first blur a field of the
 // panel: its change event then edits the box that the field is for.
 function blurProps() {
-  if ($("props").contains(document.activeElement)) document.activeElement.blur();
+  const el = document.activeElement;
+  if ($("props").contains(el) || $("artList").contains(el)) el.blur();
 }
 
 lcanvas.addEventListener("pointerdown", (e) => {
@@ -1994,7 +2215,8 @@ const hatch = (() => {
 })();
 
 function drawBox(b, s) {
-  const art = b.kind === "image" ? layout.art[b.name] : null;
+  const entry = b.kind === "image" ? entryOf(b.name) : null;
+  const art = entry ? fileOf(entry)?.canvas ?? null : null;
   if (art) {
     lctx.drawImage(art, b.x * s, b.y * s, art.width * s, art.height * s);
     return;
@@ -2038,12 +2260,15 @@ function renderProps(b, problem) {
     l.textContent = text;
     props.append(l, field);
   };
-  const number = (key, disabled) => {
-    const input = Object.assign(document.createElement("input"), { type: "number", value: b[key], disabled });
-    input.title = disabled ? "An image box is the size of its art" : key;
+  const number = (key) => {
+    const input = Object.assign(document.createElement("input"), { type: "number", value: b[key] });
+    const art = b.kind === "image" && (key === "w" || key === "h");
+    input.title = art ? `${key}: an image box is the size of its art. A new size changes the art canvas in Pixels.` : key;
     input.addEventListener("change", () => {
       const v = Math.round(Number(input.value));
-      if (Number.isFinite(v) && v !== b[key]) editBox((x) => { x[key] = v; }, b);
+      if (!Number.isFinite(v) || v === b[key]) return;
+      if (art) resizeArt(b, key === "w" ? v : b.w, key === "h" ? v : b.h);
+      else editBox((x) => { x[key] = v; }, b);
     });
     return input;
   };
@@ -2063,13 +2288,12 @@ function renderProps(b, problem) {
     input.addEventListener("change", () => editBox((x) => { x.name = input.value; }, b));
     row("text", input);
   } else {
-    const names = b.kind === "widget" ? Object.keys(layout.index?.widgets ?? {}) : layout.index?.images ?? [];
+    const names = b.kind === "widget" ? Object.keys(layout.index?.widgets ?? {}) : artRoles();
     row(b.kind, select("name", names.includes(b.name) ? names : [b.name, ...names]));
   }
   const xywh = document.createElement("span");
   xywh.className = "xywh";
-  const fixed = b.kind === "image";
-  xywh.append(number("x"), number("y"), number("w", fixed), number("h", fixed));
+  xywh.append(number("x"), number("y"), number("w"), number("h"));
   row("x y w h", xywh);
   if (b.kind === "text") {
     row("font", select("font", Object.keys(layout.index?.fonts ?? {})));
@@ -2078,23 +2302,53 @@ function renderProps(b, problem) {
   if (problem) props.append(Object.assign(document.createElement("span"), { className: "problem", textContent: problem }));
 }
 
+// The assets of the selected box, or all icons and art with no box. A role
+// that no widget names in C can change its name, and an icon or art role can
+// change its file.
 function renderArtList(b) {
   const list = $("artList");
-  const roles = boxAssets(b);
-  if (!roles.length) {
-    const text = b ? "This box has no asset files." : "Select a box to edit its art.";
-    list.replaceChildren(Object.assign(document.createElement("span"), { className: "note", textContent: text }));
-    return;
-  }
-  list.replaceChildren(...roles.map((role) => {
-    const info = layout.index.assets[role];
+  if (list.box === b && list.contains(document.activeElement)) return;
+  list.box = b;
+  $("assetsTitle").textContent = b ? "Assets of the box" : "Assets";
+  const roles = b ? boxAssets(b) : (layout.manifest?.entries ?? []).filter((e) => e.section !== "fonts").map((e) => e.role);
+  const rows = roles.map((role) => {
+    const info = assetInfo(role), e = entryOf(role);
     const row = document.createElement("div");
-    row.title = `Edit ${info.path} (${info.w} x ${info.h} px)`;
-    const path = Object.assign(document.createElement("span"), { className: "path", textContent: `  ${info.path.replace(/^assets\//, "")}` });
-    row.append(role, path);
-    row.addEventListener("click", () => openAsset(role));
+    row.className = "asset" + (info.missing ? " bad" : "");
+    row.dataset.role = role;
+    let name;
+    if (e && renamable(e)) {
+      name = Object.assign(document.createElement("input"), { type: "text", value: role, className: "role", title: "The role name" });
+      name.addEventListener("change", () => renameRole(e, name.value));
+    } else {
+      name = Object.assign(document.createElement("span"), { className: "role", textContent: role });
+      name.title = e ? "A widget uses this name in C" : "A font sheet";
+    }
+    const size = Object.assign(document.createElement("span"), { className: "size", textContent: info.missing ? "no file" : `${info.w}x${info.h}` });
+    const edit = Object.assign(document.createElement("button"), { textContent: "Edit", title: `Edit ${info.path} in Pixels` });
+    edit.addEventListener("click", () => openAsset(role));
+    const file = document.createElement("label");
+    file.className = "file";
+    if (e) {
+      const path = Object.assign(document.createElement("input"), { type: "text", value: e.path, title: "The file, in assets/" });
+      path.addEventListener("change", () => setRoleFile(e, path.value));
+      file.append("assets/", path);
+    } else {
+      file.append(info.path);
+    }
+    row.append(name, size, edit, file);
     return row;
-  }));
+  });
+  if (!b && layout.manifest) {
+    const add = Object.assign(document.createElement("button"), { textContent: "New asset..." });
+    add.dataset.act = "newAsset";
+    rows.push(add);
+  }
+  if (!rows.length) {
+    const text = b ? "This box has no asset files." : "Open the repo to see its assets.";
+    rows.push(Object.assign(document.createElement("span"), { className: "note", textContent: text }));
+  }
+  list.replaceChildren(...rows);
 }
 
 function renderLayout() {
@@ -2259,6 +2513,7 @@ const ACTIONS = {
   selectAll: { run: selectAll },
   endSel: { run: endSel, enabled: () => state.sel !== null },
   canvasSize: { run: canvasSize },
+  newAsset: { run: newAsset, enabled: () => layout.manifest !== null },
   layoutView: { run: () => setMode(true), on: () => layout.on },
   pixelView: { run: () => setMode(false), on: () => !layout.on },
   central: { run: () => setRole("central"), on: () => layout.role === "central" },

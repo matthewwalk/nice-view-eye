@@ -41,8 +41,8 @@
     "profiles": {
       "file": "boards/shields/nice_view_eye/widgets/profile.c",
       "assets": [
-        "bt_indicator_icon_enabled",
-        "bt_indicator_icon_disabled"
+        "profile_icon_active",
+        "profile_icon_inactive"
       ],
       "min": [
         57,
@@ -69,9 +69,6 @@
       "min": null
     }
   },
-  "images": [
-    "peripheral_art"
-  ],
   "fonts": {
     "alkhemikal": {
       "asset": "fonts/alkhemikal",
@@ -90,51 +87,6 @@
   },
   "text_font": "alkhemikal",
   "assets": {
-    "battery_icon_charging": {
-      "path": "assets/icons/bolt.png",
-      "w": 5,
-      "h": 9
-    },
-    "output_icon_bt": {
-      "path": "assets/icons/bluetooth.png",
-      "w": 24,
-      "h": 15
-    },
-    "output_icon_bt_no_signal": {
-      "path": "assets/icons/bluetooth_no_signal.png",
-      "w": 24,
-      "h": 15
-    },
-    "output_icon_bt_unbonded": {
-      "path": "assets/icons/bluetooth_unbonded.png",
-      "w": 24,
-      "h": 15
-    },
-    "output_icon_usb": {
-      "path": "assets/icons/usb.png",
-      "w": 24,
-      "h": 15
-    },
-    "wpm_grid": {
-      "path": "assets/icons/wpm_grid.png",
-      "w": 67,
-      "h": 33
-    },
-    "bt_indicator_icon_enabled": {
-      "path": "assets/icons/eye_open.png",
-      "w": 9,
-      "h": 9
-    },
-    "bt_indicator_icon_disabled": {
-      "path": "assets/icons/eye_closed.png",
-      "w": 9,
-      "h": 9
-    },
-    "peripheral_art": {
-      "path": "assets/art/eye.gif",
-      "w": 68,
-      "h": 126
-    },
     "screen_font": {
       "path": "assets/fonts/alkhemikal/sheet.png",
       "w": 80,

@@ -22,8 +22,8 @@ the box of each widget, image and text on each half. Writes:
 - docs/central.png and docs/peripheral.png: previews of both displays as
   they look on the hardware, drawn from the layout with the same glyphs and
   icons.
-- docs/editor.json: the widgets, art and asset files that the Layout mode of
-  tools/pixel_editor.html shows.
+- docs/editor.json: the widgets, their asset roles and the fonts, for the
+  Layout view of tools/pixel_editor.html.
 
 Usage: uv run --locked tools/gen_assets.py (make assets)
 """
@@ -421,9 +421,9 @@ def load_layout(art: dict[str, list[Frame]], fonts: dict[str, "Font"], default_f
 
 def widget_min_sizes(icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]]:
     """The smallest box (w, h) of each widget that draws icons: where its C draws them, they fit."""
-    on, off = icons["bt_indicator_icon_enabled"], icons["bt_indicator_icon_disabled"]
+    on, off = icons["profile_icon_active"], icons["profile_icon_inactive"]
     if on.size != off.size:
-        raise SystemExit("bt_indicator_icon_enabled and bt_indicator_icon_disabled must be the same size")
+        raise SystemExit("profile_icon_active and profile_icon_inactive must be the same size")
     bolt = icons["battery_icon_charging"]
     if bolt.width > BOLT_SPACE - 1:
         raise SystemExit(f"battery_icon_charging is {bolt.width} px wide: at most {BOLT_SPACE - 1} px fits at the right of the battery box")
@@ -449,46 +449,35 @@ def check_widget_icons(layout: Layout, icons: dict[str, Image.Image]) -> None:
                     raise SystemExit(f"layout.toml: {role}: the {p.name} icons need {w} x {h} px, more than its box ({p.w} x {p.h})")
 
 
-def editor_index(
-    manifest: dict, icons: dict[str, Image.Image], art: dict[str, list[Frame]], fonts: dict[str, "Font"], font_roles: dict[str, str]
-) -> dict:
-    """docs/editor.json, for the Layout mode of tools/pixel_editor.html.
+def editor_index(manifest: dict, icons: dict[str, Image.Image], fonts: dict[str, "Font"], font_roles: dict[str, str]) -> dict:
+    """docs/editor.json, for the Layout view of tools/pixel_editor.html.
 
-    It lists what a box can show (the widgets, the art roles and the fonts),
-    the smallest box of a widget, and the asset files of each widget: each
-    asset role that the widget's file names. The editor opens these files
-    from a box, and draws text with the font sheets, so it needs no list of
-    its own. A font sheet is an asset twice: by its role (screen_font), and
-    as fonts/<folder> for the text boxes.
+    The editor reads the icon and art files from assets/assets.toml. This
+    index gives what it cannot read there: the widgets, the asset roles that
+    each widget's file names, the smallest box of a widget, and the fonts
+    with their font.toml metrics. A font sheet is an asset twice: by its role
+    (screen_font), and as fonts/<folder> for the text boxes.
     """
-    assets = {}
-    for role, path in manifest["icons"].items():
-        assets[role] = {"path": f"assets/{path}", "w": icons[role].width, "h": icons[role].height}
-    for role, path in manifest["art"].items():
-        img = art[role][0][0]
-        assets[role] = {"path": f"assets/{path}", "w": img.width, "h": img.height}
     sheets = {}
     for folder, f in fonts.items():
         w, h = f.sheet_size
         sheets[folder] = {"path": f"assets/fonts/{folder}/sheet.png", "w": w, "h": h, "font": folder}
-    for role, folder in font_roles.items():
-        assets[role] = sheets[folder]
-    for folder, sheet in sheets.items():
-        assets[f"fonts/{folder}"] = sheet
+    assets = {role: sheets[folder] for role, folder in font_roles.items()}
+    assets |= {f"fonts/{folder}": sheet for folder, sheet in sheets.items()}
+    roles = [*manifest["icons"], *manifest["art"], *assets]
     mins = widget_min_sizes(icons)
     widgets = {}
     for name, path in known_widgets().items():
         code = path.read_text()
         widgets[name] = {
             "file": str(path.relative_to(ROOT)),
-            "assets": [role for role in assets if re.search(rf"\b{role}\b", code)],
+            "assets": [role for role in roles if re.search(rf"\b{role}\b", code)],
             "min": mins.get(name),
         }
     keys = ("name", "cell", "columns", "chars", "baseline", "line_height", "base_line", "space_advance")
     font_index = {folder: {"asset": f"fonts/{folder}"} | {k: f.meta[k] for k in keys} for folder, f in fonts.items()}
     return {
         "widgets": widgets,
-        "images": list(manifest["art"]),
         "fonts": font_index,
         "text_font": font_roles["screen_font"],
         "assets": assets,
@@ -632,7 +621,7 @@ def preview_wpm_chart(w: int, h: int, font: "Font", icons: dict[str, Image.Image
 def preview_profiles(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
     """As widgets/profile.c: the row centered in the box, the first profile active."""
     box = Image.new("1", (w, h), 0)
-    on, off = icons["bt_indicator_icon_enabled"], icons["bt_indicator_icon_disabled"]
+    on, off = icons["profile_icon_active"], icons["profile_icon_inactive"]
     spacing = on.width + PROFILE_GAP
     x0 = (w - (PROFILE_COUNT - 1) * spacing - on.width) // 2
     for i in range(PROFILE_COUNT):
@@ -714,7 +703,7 @@ def main() -> None:
     DOCS.mkdir(exist_ok=True)
     for role, img in previews.items():
         img.save(DOCS / f"{role}.png")
-    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, art, fonts, font_roles), indent=2) + "\n")
+    (DOCS / "editor.json").write_text(json.dumps(editor_index(manifest, icons, fonts, font_roles), indent=2) + "\n")
     for role, f in compiled.items():
         if f.empty:
             print(f"{role}: empty cells, drawn from the LVGL default font: {f.empty}")
