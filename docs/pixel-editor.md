@@ -83,6 +83,7 @@ browsers download the file.
 | Add / Delete | A / Delete | Add a box, delete the selected box. |
 | Edit art | Enter or double-click | Opens the first asset of the box in Pixels. |
 | Tab / Shift+Tab | | Selects the next or previous box. Esc selects none. |
+| Grid | G | Shows the pixel grid and the center lines, to align the boxes. Off when the editor opens. |
 | Undo / Redo | Cmd+Z / Shift+Cmd+Z | |
 
 A box shows its part of `docs/central.png` or `docs/peripheral.png`, so it
@@ -175,8 +176,13 @@ and crop** in Pixels. The preview shows the result as the display shows it:
   its right keeps the full width and crops only the top and the bottom.
   With Shift, the crop has the shape of the target, so **Fit** makes it
   fill the target: Shift+drag across the width that you want, then click
-  Fit. The crop stays on the same part when you change the shrink.
+  Fit. Drag in the crop to move it: it stays in the image and keeps its
+  size. The crop stays on the same part when you change the shrink.
   **Whole image** removes it.
+- **Zoom:** - and + (or Cmd+wheel and pinch at the pointer, or the - and
+  + keys) make the preview smaller or larger, and the stage scrolls.
+  **Show all** (or 0) shows the whole image again. The zoom stays when
+  you change the shrink, so each pixel keeps its size on the screen.
 - **Frame:** shows another frame, so that you can crop for all frames.
 - **Frame ms:** the duration of each frame, when you import several PNGs.
   A GIF keeps its own durations.

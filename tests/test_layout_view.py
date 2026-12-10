@@ -52,6 +52,33 @@ def test_start_view_and_menus(ed: Editor) -> None:
     assert page.query_selector(".menu.open") is None, "Escape closes the menu"
 
 
+def test_layout_grid(ed: Editor) -> None:
+    # The Layout view has its own grid, off at the start: G or View > Grid shows it.
+    page = ed.page
+    s = ed.js("() => layout.scale")
+    assert s >= 3, f"the test window gives a scale for the grid: {s}"
+    pixel = "([x, y]) => [...lctx.getImageData(x, y, 1, 1).data].slice(0, 3).join()"
+    # Row 40 is empty in the central layout. x = 10 is a grid line, x = 34 the center line.
+    line, center = [10 * s, 40 * s + s // 2], [34 * s, 40 * s + s // 2]
+    dark = ed.js(pixel, line), ed.js(pixel, center)
+    assert dark[0] == dark[1], f"no grid at the start: {dark}"
+    assert ed.js("() => !layout.grid && state.grid"), "the Layout grid is off and the Pixels grid is on"
+
+    page.keyboard.press("g")
+    grid = ed.js(pixel, line), ed.js(pixel, center)
+    assert ed.js("() => layout.grid && state.grid"), "G shows the Layout grid and does not change the Pixels grid"
+    assert grid[0] != dark[0], f"a grid line: {dark[0]} -> {grid[0]}"
+    assert grid[1] not in (dark[1], grid[0]), f"the center line has its own color: {grid}"
+    assert ed.js("() => document.querySelector('.menu [data-act=\"grid\"]').classList.contains('pressed')"), (
+        "View > Grid shows that the grid is on"
+    )
+
+    page.click('.menu:has([data-act="grid"]) > button')
+    page.click('.menu.open [data-act="grid"]')
+    assert ed.js("() => !layout.grid"), "View > Grid hides the grid"
+    assert (ed.js(pixel, line), ed.js(pixel, center)) == dark, "with no grid the canvas is as at the start"
+
+
 def test_edit_boxes_and_save(ed: Editor) -> None:
     page, mouse = ed.page, ed.page.mouse
     c = layout_canvas(ed)
