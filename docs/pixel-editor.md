@@ -164,8 +164,13 @@ and crop** in Pixels. The preview shows the result as the display shows it:
 - **Border:** removes the rows and columns that no frame lights. It is on
   when the art is larger than the display. Art that fits keeps its border,
   because the border places the art in its box.
-- **Crop:** drag on the image to keep only that part. The crop stays on
-  the same part when you change the shrink. **Whole image** removes it.
+- **Crop:** drag to keep only part of the image. A drag can start outside
+  the image, on the black around it: a drag from the left of the image to
+  its right keeps the full width and crops only the top and the bottom.
+  With Shift, the crop has the shape of the display (68 x 160), so **Fit**
+  makes it fill the display: Shift+drag across the width that you want, then
+  click Fit. The crop stays on the same part when you change the shrink.
+  **Whole image** removes it.
 - **Frame:** shows another frame, so that you can crop for all frames.
 - **Frame ms:** the duration of each frame, when you import several PNGs.
   A GIF keeps its own durations.

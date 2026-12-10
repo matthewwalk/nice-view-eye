@@ -211,7 +211,7 @@
   #shrinkRange { flex: 1; }
   #shrinkScale { width: 64px; }
   #shrinkStage { background: #000; display: flex; justify-content: center; align-items: center; height: 360px; width: 460px; overflow: hidden; }
-  #shrinkCanvas { cursor: crosshair; touch-action: none; }
+  #shrinkStage { cursor: crosshair; touch-action: none; user-select: none; }
 </style>
 </head>
 <body class="layout">
@@ -433,7 +433,8 @@
     <label for="shrinkMs" class="shrinkMany">Frame ms</label>
     <input id="shrinkMs" class="shrinkMany" type="number" min="10" max="65530" value="100">
     <div id="shrinkStage" class="wide"><canvas id="shrinkCanvas"></canvas></div>
-    <p class="note wide">Drag on the image to crop it. <button type="button" id="shrinkWhole">Whole image</button></p>
+    <p class="note wide">Drag to crop, also from outside the image. Shift keeps the shape of the display.
+      <button type="button" id="shrinkWhole">Whole image</button></p>
     <p id="shrinkSize" class="note wide"></p>
     <div class="buttons"><button value="ok" id="shrinkOk">OK</button><button value="cancel" formnovalidate>Cancel</button></div>
   </form>
@@ -2100,7 +2101,12 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
   $("shrinkFrame").oninput = show;
   $("shrinkFit").onclick = () => { const { s, ink, trim } = params(); setScale(fitShrink(ss, s, ink, crop, trim)); show(); };
   $("shrinkWhole").onclick = () => { crop = { x0: 0, y0: 0, x1: 1, y1: 1 }; show(); };
-  // Drag on the image to crop it: the box is in px of the shrunk image.
+  // Drag to crop: the box is in px of the shrunk image. A drag can start
+  // outside the image, on the black of the stage: its points stop at the
+  // edges of the image, so a drag across the whole width crops only the top
+  // and the bottom. With Shift the box has the shape of the display, so Fit
+  // makes it fill the display.
+  const stage = $("shrinkStage");
   const at = (e) => {
     const g = gridOf(ss, params().s), r = c.getBoundingClientRect();
     return {
@@ -2108,19 +2114,33 @@ async function shrinkDialog(src, { title, ok, many = false, found = pixelSize(sr
       y: Math.min(g.h, Math.max(0, Math.round(((e.clientY - r.top) / r.height) * g.h))),
     };
   };
-  const dragBox = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.max(1, Math.abs(a.x - b.x)), h: Math.max(1, Math.abs(a.y - b.y)) });
-  c.onpointerdown = (e) => {
-    c.setPointerCapture(e.pointerId);
+  const dragBox = (a, b, shape) => {
+    let w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+    if (shape) {
+      const g = gridOf(ss, params().s);
+      const room = { w: b.x >= a.x ? g.w - a.x : a.x, h: b.y >= a.y ? g.h - a.y : a.y };
+      const k = SCREEN_W / SCREEN_H;
+      w = Math.min(Math.max(w, h * k), room.w, room.h * k);
+      h = Math.round(w / k);
+      w = Math.round(w);
+    }
+    w = Math.max(1, w);
+    h = Math.max(1, h);
+    return { x: b.x >= a.x ? a.x : a.x - w, y: b.y >= a.y ? a.y : a.y - h, w, h };
+  };
+  stage.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    stage.setPointerCapture(e.pointerId);
     const p = at(e);
-    drag = { from: p, box: dragBox(p, p) };
+    drag = { from: p, box: dragBox(p, p, e.shiftKey) };
     show();
   };
-  c.onpointermove = (e) => {
+  stage.onpointermove = (e) => {
     if (!drag) return;
-    drag.box = dragBox(drag.from, at(e));
+    drag.box = dragBox(drag.from, at(e), e.shiftKey);
     show();
   };
-  c.onpointerup = () => {
+  stage.onpointerup = () => {
     if (!drag) return;
     const g = gridOf(ss, params().s), b = drag.box;
     drag = null;
