@@ -16,17 +16,9 @@ the font of the widgets and a layout that places widgets and text labels in
 boxes. Each widget is a folder with its C file and its icons, and the `art`
 widget shows a PNG or an animated GIF. A user changes the screen with no C
 change, or with one new widget folder. `CONFIG_NICE_VIEW_THEMES_THEME` selects
-the theme. The default theme, `eye`:
-
-- **Central half:** signal, battery, last key name, WPM chart, Bluetooth
-  profiles (as eyes), and layer name.
-- **Peripheral half:** signal, battery, and an eye that blinks
-  (an art box with `eye.gif`, an animated GIF in `art/`).
-
-The `skulls` theme shows the profiles as skulls (`profiles_skulls`). The
-`gem` theme is the screen of nice-view-gem: its font (`pixel_operator_mono`),
-a WPM gauge (`wpm_gauge`), the profiles as squares (`profiles_squares`), the
-layer name in uppercase (`layer_upper`) and the crystal (`crystal.gif`).
+the theme, and its default is in `Kconfig.defconfig`. The generator writes
+`docs/themes/README.md`, the gallery with the previews and the
+`description` of each theme.
 
 The repo has no firmware build of its own. A user's zmk-config pulls it in
 through `config/west.yml` and builds it with the keyboard (see the README).
@@ -155,8 +147,8 @@ pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
 Both halves compile all widget folders and the generated C, and
 `struct status_state` (`src/util.h`) has the same fields in both. The
 `layout[]` table of a half refers only to the widgets, art and fonts that
-it uses, and the linker removes the rest (the eye art is not in the
-central firmware). Only the listeners in `screen.c` and the code that reads ZMK
+it uses, and the linker removes the rest (art that only the peripheral
+shows is not in the central firmware). Only the listeners in `screen.c` and the code that reads ZMK
 state are inside
 `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 
@@ -195,9 +187,8 @@ The widget files only draw. They do not subscribe to events.
   that the editor adds), for the editor's Layout view, and
   `docs/themes.json` (the themes and the default). The editor reads and
   writes the theme file itself.
-- The screen font of `eye` and `skulls` is Alkhemikal (CC BY 4.0), and of
-  `gem` Pixel Operator Mono (CC0). Both have all of printable ASCII.
-  Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
+- A theme names its screen font, a folder of `fonts/`. The `font.toml` of
+  each font gives its author and license. Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
   does not have.
 - The font folder `default` is that LVGL default font (unscii 8). A text
@@ -227,6 +218,16 @@ different and most examples online use LVGL 8.
   - Local builds: <https://zmk.dev/docs/development/local-toolchain/build-flash>
   - Shields: <https://zmk.dev/docs/development/hardware-integration/new-shield>
 - LVGL docs: <https://docs.lvgl.io/>. Select the 9.x version that ZMK pins.
+
+## Docs
+
+Describe how the repo works, not what it holds today. Do not list the
+themes, the art or the fonts in prose: the gallery
+(`docs/themes/README.md`) lists the themes, the folders list the rest, and
+a list in prose goes out of date with each new theme. Give at most one
+example, and pick one that is not likely to change. The README widget
+table and the credits are the exceptions: change them when you add a
+widget or a third-party asset.
 
 ## Words
 
@@ -262,7 +263,7 @@ match the files you change:
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format, make test
 ├── themes/<theme>.toml          # a theme: the font of the widgets and the boxes of each half
-├── fonts/<folder>/              # sheet.png + font.toml (alkhemikal, pixel_operator_mono, default)
+├── fonts/<folder>/              # a font: sheet.png + font.toml (default: the LVGL default font)
 ├── art/                         # the art for art boxes (PNG or animated GIF)
 ├── GLOSSARY.md                  # the words for the screen, the assets and the editor
 ├── tools/gen_assets.py          # themes, fonts, art and icons -> generated/ C, and the docs/themes/ previews

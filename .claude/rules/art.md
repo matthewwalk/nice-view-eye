@@ -107,37 +107,22 @@ paths:
   goes into `layout.c` as a `BUILD_ASSERT` for each half that uses the
   font, so a build with another default font stops.
 - Text in a box has its baseline `line_height - base_line` px below the
-  top of the box: 12 px for Alkhemikal (16 - 4), 11 px for Pixel Operator
-  Mono (13 - 2). A text can use 1 px more than the box width, for
-  the space after its last glyph: so a right-aligned text ends at the right
-  edge of the box. A font with other metrics moves the text. Then change the
-  boxes of each theme.
-- `profiles/assets/active.png` and `inactive.png` must be the same size,
-  and five of them with a 3 px gap must fit in the `profiles` box.
-  `PROFILE_GAP` is in both `widgets/profiles/profiles.c` and
-  `gen_assets.py`, `SQUARE_GAP` (4 px) is in both
-  `widgets/profiles_squares/profiles_squares.c` and `gen_assets.py`,
-  `BOLT_SPACE` is in both `widgets/battery/battery.c` and `gen_assets.py`,
-  `NEEDLE_INNER` is in both `widgets/wpm/wpm.c` and `gen_assets.py`, and
-  the `SKULL_*_GAP` constants are in both
-  `widgets/profiles_skulls/profiles_skulls.c` and `gen_assets.py`. Change
-  each pair together.
-- The `profiles_skulls` widget places its icons from their sizes: a column
-  for each profile, `inactive.png` width - 1 px apart, profiles 1, 3 and 5
-  in the top row, and `indicator.png` above the active skull.
-  `skull_places` in the generator places them as the C does.
-  `check_skull_icons` stops the generator if two icons overlap for any
-  active profile, because an icon also draws its unlit px.
-- The charging bolt of `battery` sits on the baseline of the screen font
-  (`line_height - base_line` px below the top of the box), so it moves with
-  the font of the theme. `min_battery` stops the generator if it is taller.
-- The `wpm_gauge` icon is the sweep of the needle: the pivot is below its
-  middle column, the tip reaches the top row (straight up) and the left
-  and right edges (at the ends of the scale). `gauge_needle` in the
-  generator places the needle as the C does, and `min_wpm_gauge` stops the
-  generator if the needle goes off the icon.
-- The `output` icons are the full badge (24 x 15 px, the lit plate
-  included). The widget centers them in its box.
+  top of the box (the metrics of its `font.toml`). A text can use 1 px
+  more than the box width, for the space after its last glyph: so a
+  right-aligned text ends at the right edge of the box. A font with other
+  metrics moves the text. Then change the boxes of the themes that use it.
+- A widget that draws icons has a function in `MIN_SIZES` of the generator.
+  It gives the smallest box where the icons fit as the C draws them, in the
+  font of the theme, and it stops the generator if the icons break a rule
+  of the widget (two sizes that must be the same, icons that overlap, a
+  needle off its icon). A widget that places icons by a rule (a gap, rows,
+  a pivot) has a generator function that places them as the C does, for
+  the check and the preview. The comment at the draw function in C and the
+  docstring of that generator function state the rule.
+- A C constant that the generator also uses (a gap, a space, a radius) has
+  the same name in both, with a comment at each that names the other file,
+  for example `PROFILE_GAP` in `widgets/profiles/profiles.c` and
+  `gen_assets.py`. Change each pair together.
 - The previews draw from the layout with the same glyphs and icons that go
   into the C. Each widget has a function in `PREVIEWS` that draws sample
   data in its box as the C does. If you change how a widget draws, change
