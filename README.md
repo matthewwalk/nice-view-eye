@@ -1,6 +1,6 @@
 [![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mattwalk)
 
-# nice!view eye
+# nice!view themes
 
 A ZMK custom status screen for the nice!view. It is based on
 [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
@@ -55,22 +55,22 @@ manifest:
       remote: zmkfirmware
       revision: main
       import: app/west.yml
-    - name: nice-view-eye
+    - name: nice-view-themes
       remote: matthewwalk
       revision: main
   self:
     path: config
 ```
 
-Use the `nice_view_eye` shield in place of `nice_view` in your
+Use the `nice_view_themes` shield in place of `nice_view` in your
 `build.yaml`:
 
 ```yaml
 include:
   - board: nice_nano//zmk
-    shield: sofle_left nice_view_adapter nice_view_eye
+    shield: sofle_left nice_view_adapter nice_view_themes
   - board: nice_nano//zmk
-    shield: sofle_right nice_view_adapter nice_view_eye
+    shield: sofle_right nice_view_adapter nice_view_themes
 ```
 
 Enable the custom status screen in your `.conf` file:
@@ -84,10 +84,10 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
-| `CONFIG_NICE_VIEW_EYE_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"eye"` |
-| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart and gauge. Set to `n` for a range that follows the last 10 values. | y |
-| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
-| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
+| `CONFIG_NICE_VIEW_THEMES_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"eye"` |
+| `CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart and gauge. Set to `n` for a range that follows the last 10 values. | y |
+| `CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
+| `CONFIG_NICE_VIEW_THEMES_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 The shield sets `CONFIG_ZMK_DISPLAY_BLANK_ON_IDLE=n`, so the screen stays on.
@@ -97,11 +97,11 @@ Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
 
 A theme is a complete look of the screen: a file `themes/<theme>.toml`
 with the font of the widgets and the boxes of each half. The firmware has
-the generated C of each theme, and `CONFIG_NICE_VIEW_EYE_THEME` selects one.
+the generated C of each theme, and `CONFIG_NICE_VIEW_THEMES_THEME` selects one.
 Set it in your `.conf`:
 
 ```conf
-CONFIG_NICE_VIEW_EYE_THEME="skulls"
+CONFIG_NICE_VIEW_THEMES_THEME="skulls"
 ```
 
 | Theme | Shows |
@@ -116,7 +116,7 @@ theme.
 
 To add a theme, copy a file of `themes/` to a new file (use a-z, 0-9 and
 `_` in its name), change it, and run `make assets`. The script writes the C
-to `boards/shields/nice_view_eye/generated/` and the previews to
+to `boards/shields/nice_view_themes/generated/` and the previews to
 `docs/themes/<theme>/`. Commit all of them, and open a pull request to add
 the theme to this repo.
 
@@ -125,8 +125,8 @@ the theme to this repo.
 The themes, the art and the generated C are in this repo, and your
 zmk-config cannot change them. To customize the screen, fork this repo,
 add or change a theme in the fork, run `make assets`, and commit the
-result. Then set the `nice-view-eye` project in your `config/west.yml` to
-your fork (`remote` and `revision`), and set `CONFIG_NICE_VIEW_EYE_THEME`.
+result. Then set the `nice-view-themes` project in your `config/west.yml` to
+your fork (`remote` and `revision`), and set `CONFIG_NICE_VIEW_THEMES_THEME`.
 
 A theme file gives the font of the widgets and what shows where on each
 half. Each line in `central` and `peripheral` is one box on the screen, in
@@ -150,7 +150,7 @@ peripheral = [
 A box shows one of these:
 
 - **widget**: live state, drawn by C code in a folder of
-  `boards/shields/nice_view_eye/widgets/`.
+  `boards/shields/nice_view_themes/widgets/`.
 - **art**: the `art` widget shows the image that `file` names, a file of
   `art/` at the top of the repo. A PNG is a still
   image, and an animated GIF plays. `w` and `h` are the size of the image.
@@ -186,7 +186,7 @@ delete the boxes with the mouse, use the Layout view of the
 ### Add a widget
 
 A widget is a draw function in a new folder of
-`boards/shields/nice_view_eye/widgets/`, in a C file with the name of the
+`boards/shields/nice_view_themes/widgets/`, in a C file with the name of the
 folder (`charge_bar/charge_bar.c`). It draws from the top left of its box
 and stays inside `w` x `h`. `WIDGET_DEFINE` gives it a name for the theme
 and the parts of the state that make it draw again:
@@ -270,7 +270,7 @@ All themes share the images and the fonts:
 To draw them, use the [pixel editor](#pixel-editor).
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
-`boards/shields/nice_view_eye/generated/`, and the layout of each theme to
+`boards/shields/nice_view_themes/generated/`, and the layout of each theme to
 `generated/<theme>/`. It also writes previews of both displays to
 `docs/themes/<theme>/`, drawn with the same glyphs and icons. Run it after
 you change a theme, a font, an icon or the art:
@@ -285,9 +285,9 @@ make assets  # the same as: uv run --locked tools/gen_assets.py
 
 The 1-bit pixel editor runs in your browser. Use one of these:
 
-- Open it online at <https://matthewwalk.github.io/nice-view-eye/>.
+- Open it online at <https://matthewwalk.github.io/nice-view-themes/>.
 - Download `pixel-editor.html` from the
-  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  [latest release](https://github.com/matthewwalk/nice-view-themes/releases/latest)
   and open it.
 - In a clone of this repo, run `make editor`.
 

@@ -1,7 +1,7 @@
 ---
 paths:
-  - "boards/shields/nice_view_eye/**/*.c"
-  - "boards/shields/nice_view_eye/**/*.h"
+  - "boards/shields/nice_view_themes/**/*.c"
+  - "boards/shields/nice_view_themes/**/*.h"
 ---
 
 # Firmware (C, ZMK, LVGL 9)

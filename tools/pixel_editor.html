@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>1-bit pixel editor</title>
 <!--
-  1-bit pixel editor for the nice!view eye display. Open this file in a
+  1-bit pixel editor for the nice!view themes display. Open this file in a
   browser. It has two views:
 
   - Layout (the start view) places the boxes of a theme
@@ -322,7 +322,7 @@
   <div id="layoutStage">
     <canvas id="layoutCanvas" class="px-art"></canvas>
     <div id="layoutEmpty">
-      <p>Open the nice-view-eye folder to place the boxes of the display and edit their art.</p>
+      <p>Open the nice-view-themes folder to place the boxes of the display and edit their art.</p>
       <button data-act="openRepo">Open repo</button>
       <button data-act="newImage">Edit an image</button>
     </div>
@@ -2061,7 +2061,7 @@ function fitShrink(ss, s, ink, crop, trim, target) {
 
 // The target of the Shrink and crop dialog: the whole display, or the size
 // that the user gave last (for example the box of the art), in this browser.
-const TARGET_KEY = "nice-view-eye.shrinkTarget";
+const TARGET_KEY = "nice-view-themes.shrinkTarget";
 function savedTarget() {
   const m = /^(\d+)x(\d+)$/.exec(localStorage.getItem(TARGET_KEY) ?? "");
   return m ? { w: Number(m[1]), h: Number(m[2]) } : { w: SCREEN_W, h: SCREEN_H };
@@ -2552,7 +2552,7 @@ $("dirInput").addEventListener("change", async (e) => {
   const files = new Map([...e.target.files].map((f) => [f.webkitRelativePath.split("/").slice(1).join("/"), f]));
   e.target.value = "";
   await loadLayout(async (path) => {
-    if (!files.has(path)) throw new Error(`the folder has no ${path}. Select the nice-view-eye folder.`);
+    if (!files.has(path)) throw new Error(`the folder has no ${path}. Select the nice-view-themes folder.`);
     return files.get(path);
   }, null, false);
 });
@@ -3197,7 +3197,7 @@ function renderLayout() {
   if (view !== "layout") return;
   let status;
   if (!open) {
-    status = "Open repo: select the nice-view-eye folder";
+    status = "Open repo: select the nice-view-themes folder";
   } else {
     const where = layout.hover ? `x ${layout.hover.x} y ${layout.hover.y}   ` : "";
     const what = sel ? `${label(sel)} at ${sel.x},${sel.y} ${sel.w}x${sel.h}${bad.has(layout.sel) ? ": " + bad.get(layout.sel) : ""}   ` : "";

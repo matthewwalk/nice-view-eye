@@ -20,7 +20,7 @@ from PIL import Image
 
 from conftest import REPO, extract_head
 
-SHIELD = Path("boards/shields/nice_view_eye")
+SHIELD = Path("boards/shields/nice_view_themes")
 GENERATED = SHIELD / "generated"
 WIDGETS = SHIELD / "widgets"
 LAYOUT = Path("themes/eye.toml")

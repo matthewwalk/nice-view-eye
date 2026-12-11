@@ -3,11 +3,11 @@ paths:
   - "themes/**"
   - "fonts/**"
   - "art/**"
-  - "boards/shields/nice_view_eye/widgets/**"
+  - "boards/shields/nice_view_themes/widgets/**"
   - "tools/**"
   - "docs/themes/**"
   - "docs/themes.json"
-  - "boards/shields/nice_view_eye/generated/**"
+  - "boards/shields/nice_view_themes/generated/**"
 ---
 
 # Asset pipeline
@@ -18,7 +18,7 @@ paths:
   128 or more and the brightest of R, G and B is 128 or more, so a color
   such as red is lit: `to_1bit` in the generator and `isLit` in the pixel
   editor use the same rule. Keep them in step.
-- A widget folder `boards/shields/nice_view_eye/widgets/<folder>/` holds
+- A widget folder `boards/shields/nice_view_themes/widgets/<folder>/` holds
   the C file of its widgets and its icons, PNG files in `assets/`. The C
   code uses an icon by its C name `<folder>_<file name>` (for example
   `profiles_active` for `widgets/profiles/assets/active.png`), which
@@ -33,10 +33,10 @@ paths:
   clockwise for the landscape panel: each different frame once, then a
   `struct art` with the frames and their durations (ms) in play order.
   `widgets/art/art.c` steps through the frames with an `lv_timer` if
-  `CONFIG_NICE_VIEW_EYE_ANIMATION` is enabled. Each 68 x 126 frame is about
+  `CONFIG_NICE_VIEW_THEMES_ANIMATION` is enabled. Each 68 x 126 frame is about
   1.1 KB of flash.
 - A theme is a file `themes/<theme>.toml` (a name of a-z, 0-9 and `_`, the
-  value of `CONFIG_NICE_VIEW_EYE_THEME`). It has `font`, the font folder of
+  value of `CONFIG_NICE_VIEW_THEMES_THEME`). It has `font`, the font folder of
   the widgets (the screen font, `screen_font` in C), and the boxes of each
   half in `central = [...]` and `peripheral = [...]` (portrait px). Keep
   each box on one line: the Layout view of the pixel editor reads the file

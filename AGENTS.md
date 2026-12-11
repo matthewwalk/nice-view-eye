@@ -5,7 +5,7 @@ built, and the conventions.
 
 ## What this repo is
 
-nice!view eye is a ZMK module. It supplies the `nice_view_eye`
+nice!view themes is a ZMK module. It supplies the `nice_view_themes`
 shield, a custom status screen for the nice!view display (a Sharp memory
 LCD, 160 x 68 px, 1 bit per pixel). It is a fork of
 [nice-view-gem](https://github.com/M165437/nice-view-gem) and keeps most of
@@ -15,7 +15,7 @@ The screen is a framework: a theme (a file `themes/<theme>.toml`) gives
 the font of the widgets and a layout that places widgets and text labels in
 boxes. Each widget is a folder with its C file and its icons, and the `art`
 widget shows a PNG or an animated GIF. A user changes the screen with no C
-change, or with one new widget folder. `CONFIG_NICE_VIEW_EYE_THEME` selects
+change, or with one new widget folder. `CONFIG_NICE_VIEW_THEMES_THEME` selects
 the theme. The default theme, `eye`:
 
 - **Central half:** signal, battery, last key name, WPM chart, Bluetooth
@@ -38,7 +38,7 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   API (`lv_canvas_init_layer`, `lv_draw_sw_rotate`, `LV_COLOR_FORMAT_I1`),
   not the LVGL 8 API that older nice!view examples use.
 - **Module wiring:** `zephyr/module.yml` sets `board_root: .`, so Zephyr finds
-  the shield in `boards/shields/nice_view_eye/`.
+  the shield in `boards/shields/nice_view_themes/`.
 - **Asset pipeline:** Python 3.11+ with Pillow (`tools/gen_assets.py`). The
   script declares its dependency inline (PEP 723), and uv runs it from
   `tools/gen_assets.py.lock`. There is no `pyproject.toml`.
@@ -75,8 +75,8 @@ make test
 # Local firmware build from a ZMK checkout (west workspace). Build each half
 # separately. The module path must be absolute.
 west build -d build/left -b nice_nano//zmk -- \
-  -DSHIELD="sofle_left nice_view_adapter nice_view_eye" \
-  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-eye"
+  -DSHIELD="sofle_left nice_view_adapter nice_view_themes" \
+  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-themes"
 ```
 
 `make test` runs the tests in `tests/`. It needs uv and Google Chrome, and
@@ -129,9 +129,9 @@ canvas buffer for each text and widget box, and `screen_font`.
 The ZMK build cannot run the generator (its image has no Pillow), so the
 repo has the generated C. `CMakeLists.txt` compiles `src/`, all widget
 folders, the assets in `generated/` and the layout in
-`generated/<CONFIG_NICE_VIEW_EYE_THEME>/`, and adds those folders to the
+`generated/<CONFIG_NICE_VIEW_THEMES_THEME>/`, and adds those folders to the
 include path. CMake stops with the list of the themes if the theme has no
-`layout.h`. The default theme is the default of `NICE_VIEW_EYE_THEME` in
+`layout.h`. The default theme is the default of `NICE_VIEW_THEMES_THEME` in
 `Kconfig.defconfig`. The generator reads it for `docs/themes.json`, and the
 editor opens that theme first.
 
@@ -250,7 +250,7 @@ match the files you change:
 
 ```
 /
-├── boards/shields/nice_view_eye/
+├── boards/shields/nice_view_themes/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
 │   ├── src/                     # screen.c (both halves), widget.h, util.c
 │   ├── widgets/<folder>/        # one folder per widget: <folder>.c and its icons in assets/

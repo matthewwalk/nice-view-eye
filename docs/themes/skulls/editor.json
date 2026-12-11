@@ -1,16 +1,16 @@
 {
   "widgets": {
     "art": {
-      "folder": "boards/shields/nice_view_eye/widgets/art",
+      "folder": "boards/shields/nice_view_themes/widgets/art",
       "assets": [],
       "min": null,
       "size": null,
       "shot": null
     },
     "battery": {
-      "folder": "boards/shields/nice_view_eye/widgets/battery",
+      "folder": "boards/shields/nice_view_themes/widgets/battery",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/battery/assets/charging.png"
+        "boards/shields/nice_view_themes/widgets/battery/assets/charging.png"
       ],
       "min": [
         7,
@@ -28,7 +28,7 @@
       }
     },
     "keyname": {
-      "folder": "boards/shields/nice_view_eye/widgets/keyname",
+      "folder": "boards/shields/nice_view_themes/widgets/keyname",
       "assets": [],
       "min": null,
       "size": [
@@ -43,7 +43,7 @@
       }
     },
     "layer": {
-      "folder": "boards/shields/nice_view_eye/widgets/layer",
+      "folder": "boards/shields/nice_view_themes/widgets/layer",
       "assets": [],
       "min": null,
       "size": [
@@ -58,19 +58,19 @@
       }
     },
     "layer_upper": {
-      "folder": "boards/shields/nice_view_eye/widgets/layer",
+      "folder": "boards/shields/nice_view_themes/widgets/layer",
       "assets": [],
       "min": null,
       "size": null,
       "shot": null
     },
     "output": {
-      "folder": "boards/shields/nice_view_eye/widgets/output",
+      "folder": "boards/shields/nice_view_themes/widgets/output",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/output/assets/bt.png",
-        "boards/shields/nice_view_eye/widgets/output/assets/bt_no_signal.png",
-        "boards/shields/nice_view_eye/widgets/output/assets/bt_unbonded.png",
-        "boards/shields/nice_view_eye/widgets/output/assets/usb.png"
+        "boards/shields/nice_view_themes/widgets/output/assets/bt.png",
+        "boards/shields/nice_view_themes/widgets/output/assets/bt_no_signal.png",
+        "boards/shields/nice_view_themes/widgets/output/assets/bt_unbonded.png",
+        "boards/shields/nice_view_themes/widgets/output/assets/usb.png"
       ],
       "min": [
         24,
@@ -88,10 +88,10 @@
       }
     },
     "profiles": {
-      "folder": "boards/shields/nice_view_eye/widgets/profiles",
+      "folder": "boards/shields/nice_view_themes/widgets/profiles",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/profiles/assets/active.png",
-        "boards/shields/nice_view_eye/widgets/profiles/assets/inactive.png"
+        "boards/shields/nice_view_themes/widgets/profiles/assets/active.png",
+        "boards/shields/nice_view_themes/widgets/profiles/assets/inactive.png"
       ],
       "min": [
         57,
@@ -106,11 +106,11 @@
       }
     },
     "profiles_skulls": {
-      "folder": "boards/shields/nice_view_eye/widgets/profiles_skulls",
+      "folder": "boards/shields/nice_view_themes/widgets/profiles_skulls",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/active.png",
-        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/inactive.png",
-        "boards/shields/nice_view_eye/widgets/profiles_skulls/assets/indicator.png"
+        "boards/shields/nice_view_themes/widgets/profiles_skulls/assets/active.png",
+        "boards/shields/nice_view_themes/widgets/profiles_skulls/assets/inactive.png",
+        "boards/shields/nice_view_themes/widgets/profiles_skulls/assets/indicator.png"
       ],
       "min": [
         60,
@@ -128,10 +128,10 @@
       }
     },
     "profiles_squares": {
-      "folder": "boards/shields/nice_view_eye/widgets/profiles_squares",
+      "folder": "boards/shields/nice_view_themes/widgets/profiles_squares",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/profiles_squares/assets/active.png",
-        "boards/shields/nice_view_eye/widgets/profiles_squares/assets/inactive.png"
+        "boards/shields/nice_view_themes/widgets/profiles_squares/assets/active.png",
+        "boards/shields/nice_view_themes/widgets/profiles_squares/assets/inactive.png"
       ],
       "min": [
         31,
@@ -146,10 +146,10 @@
       }
     },
     "wpm_chart": {
-      "folder": "boards/shields/nice_view_eye/widgets/wpm",
+      "folder": "boards/shields/nice_view_themes/widgets/wpm",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/wpm/assets/gauge.png",
-        "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
+        "boards/shields/nice_view_themes/widgets/wpm/assets/gauge.png",
+        "boards/shields/nice_view_themes/widgets/wpm/assets/grid.png"
       ],
       "min": [
         67,
@@ -167,10 +167,10 @@
       }
     },
     "wpm_gauge": {
-      "folder": "boards/shields/nice_view_eye/widgets/wpm",
+      "folder": "boards/shields/nice_view_themes/widgets/wpm",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/wpm/assets/gauge.png",
-        "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
+        "boards/shields/nice_view_themes/widgets/wpm/assets/gauge.png",
+        "boards/shields/nice_view_themes/widgets/wpm/assets/grid.png"
       ],
       "min": [
         37,
@@ -185,10 +185,10 @@
       }
     },
     "wpm": {
-      "folder": "boards/shields/nice_view_eye/widgets/wpm",
+      "folder": "boards/shields/nice_view_themes/widgets/wpm",
       "assets": [
-        "boards/shields/nice_view_eye/widgets/wpm/assets/gauge.png",
-        "boards/shields/nice_view_eye/widgets/wpm/assets/grid.png"
+        "boards/shields/nice_view_themes/widgets/wpm/assets/gauge.png",
+        "boards/shields/nice_view_themes/widgets/wpm/assets/grid.png"
       ],
       "min": null,
       "size": null,

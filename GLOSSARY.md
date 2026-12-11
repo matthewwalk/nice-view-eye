@@ -1,4 +1,4 @@
-# nice!view eye
+# nice!view themes
 
 The words for the status screen of the nice!view display, its assets and
 the pixel editor. Use these words in code, comments, docs and the editor.
@@ -23,7 +23,7 @@ code names it, and its code and icons are in a widget folder.
 _Avoid_: module, component
 
 **Widget folder**:
-A folder of `boards/shields/nice_view_eye/widgets/`: the C file of one or
+A folder of `boards/shields/nice_view_themes/widgets/`: the C file of one or
 more widgets, and their icons in its `assets/` folder.
 _Avoid_: widget module, widget package
 
@@ -38,7 +38,7 @@ _Avoid_: label box, caption
 
 **Theme**:
 A complete look of the screen: the screen font and the layout, in a file
-`themes/<theme>.toml`. `CONFIG_NICE_VIEW_EYE_THEME` selects the theme of a
+`themes/<theme>.toml`. `CONFIG_NICE_VIEW_THEMES_THEME` selects the theme of a
 keyboard.
 _Avoid_: profile (a Bluetooth profile), skin, style, preset
 

@@ -16,9 +16,9 @@ It is one HTML file and it has no dependencies.
 
 Use one of these:
 
-- **Online:** open <https://matthewwalk.github.io/nice-view-eye/>.
+- **Online:** open <https://matthewwalk.github.io/nice-view-themes/>.
 - **Download:** get `pixel-editor.html` from the
-  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  [latest release](https://github.com/matthewwalk/nice-view-themes/releases/latest)
   and open it in a browser. It works offline.
 - **In a clone of this repo:** run `make editor`. It serves the repo on this
   computer only and opens `tools/pixel_editor.html` in your browser. Stop it
@@ -31,7 +31,7 @@ Use one of these:
 
 All three are the same editor. With `make editor`, Layout opens the layout
 of the default theme at once. Otherwise, click **Open repo** and select the
-`nice-view-eye` folder, or click **Edit an image** to draw without a repo.
+`nice-view-themes` folder, or click **Edit an image** to draw without a repo.
 
 In Chrome and Edge, Save writes back to the file that you opened. Other
 browsers download the file.
@@ -52,7 +52,7 @@ browsers download the file.
 
 1. Run `make editor`. Layout opens the layout of the default theme. To
    save in place in Chrome or Edge, use **File > Open repo** (Cmd+O) and
-   select the `nice-view-eye` folder. In other browsers, Open repo reads
+   select the `nice-view-themes` folder. In other browsers, Open repo reads
    the folder, and Save downloads the theme file (`<theme>.toml`).
 2. Select the theme in **Theme**, then click **Central** (C) or
    **Peripheral** (P). If the layout has changes that you did not save, the
@@ -249,7 +249,7 @@ icon, an art file or a font, so that the editor knows about it.
 ### Change the eye art
 
 1. Run `make editor`. In Chrome or Edge, use **File > Open repo** (Cmd+O)
-   and select the `nice-view-eye` folder, so that Save writes back.
+   and select the `nice-view-themes` folder, so that Save writes back.
 2. Select the `eye` theme, click **Peripheral** (P) and double-click the
    eye. Pixels opens `art/eye.gif` at its size, 68 x 126 px.
 3. Select a frame and draw on it. See [Draw](#draw).

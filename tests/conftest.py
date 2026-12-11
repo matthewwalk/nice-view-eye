@@ -25,7 +25,7 @@ from PIL import Image
 from playwright.sync_api import Browser, Dialog, Download, Error, Page, sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
-WIDGETS = "boards/shields/nice_view_eye/widgets"
+WIDGETS = "boards/shields/nice_view_themes/widgets"
 ART_DIR = "art"
 EDITOR_PATH = "/tools/pixel_editor.html"
 SCREEN_W, SCREEN_H = 68, 160

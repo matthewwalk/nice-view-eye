@@ -1,5 +1,5 @@
 # A theme: the font of the widgets and what shows where on each half.
-# CONFIG_NICE_VIEW_EYE_THEME="<the file name without .toml>" selects it. Run
+# CONFIG_NICE_VIEW_THEMES_THEME="<the file name without .toml>" selects it. Run
 # `make assets` after a change. The Layout view of the pixel editor can add,
 # move and resize the boxes for you.
 #
@@ -12,7 +12,7 @@
 # y, w and h. The box must be on the screen, and two boxes of one half must
 # not overlap. Each box is one of these:
 #
-#   widget = "<name>"   a widget: a folder of boards/shields/nice_view_eye/widgets/
+#   widget = "<name>"   a widget: a folder of boards/shields/nice_view_themes/widgets/
 #                       with its C file and its images.
 #   widget = "art"      the art widget: file = "<name>" names a PNG or a GIF
 #                       (it plays) in art/. w and h must be the

@@ -1,4 +1,4 @@
-name: "zmk-shield-nice!view-eye"
+name: "zmk-shield-nice!view-themes"
 build:
   settings:
     board_root: .

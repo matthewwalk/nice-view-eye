@@ -4,7 +4,7 @@
 # ///
 """Generate the C of the widget images, the fonts and the layout of each theme, and the previews.
 
-A widget is a folder boards/shields/nice_view_eye/widgets/<w>/: its C file
+A widget is a folder boards/shields/nice_view_themes/widgets/<w>/: its C file
 and its images in assets/ (1-bit PNGs). The C file uses each image by its C
 name <w>_<file name>, for example profiles_skulls_active for
 widgets/profiles_skulls/assets/active.png. The art widget plays the image
@@ -14,7 +14,7 @@ name> in C. The fonts are the folders of fonts/.
 A theme is a file themes/<t>.toml: font, the font of its widgets and the
 default of its text boxes, and the boxes of each half. It writes:
 
-- boards/shields/nice_view_eye/generated/assets.h: declares the fonts, the
+- boards/shields/nice_view_themes/generated/assets.h: declares the fonts, the
   images of the widgets and the art.
 - generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp). Each font falls
   back to LV_FONT_DEFAULT for a character that it does not have.
@@ -33,10 +33,10 @@ default of its text boxes, and the boxes of each half. It writes:
 - docs/themes/<t>/editor.json: the widgets and their images, the art and the
   fonts, for the Layout view of tools/pixel_editor.html.
 - docs/themes.json: the themes, and the default theme (the default of
-  CONFIG_NICE_VIEW_EYE_THEME in Kconfig.defconfig).
+  CONFIG_NICE_VIEW_THEMES_THEME in Kconfig.defconfig).
 
 The firmware compiles all widgets and generated/*.c, and generated/<t>/ of
-the theme that CONFIG_NICE_VIEW_EYE_THEME names. The linker removes the
+the theme that CONFIG_NICE_VIEW_THEMES_THEME names. The linker removes the
 widgets, images and fonts that the layout does not use.
 
 Usage: uv run --locked tools/gen_assets.py (make assets)
@@ -54,7 +54,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SHIELD = ROOT / "boards/shields/nice_view_eye"
+SHIELD = ROOT / "boards/shields/nice_view_themes"
 OUT = SHIELD / "generated"
 WIDGETS = SHIELD / "widgets"
 FONTS = ROOT / "fonts"
@@ -986,15 +986,15 @@ def theme_names() -> list[str]:
         raise SystemExit("themes/ has no theme: a theme is a file themes/<name>.toml")
     for name in names:
         if not NAME_RE.fullmatch(name):
-            raise SystemExit(f"themes/{name}.toml: use a-z, 0-9 and _ in the name of a theme: it is the value of CONFIG_NICE_VIEW_EYE_THEME")
+            raise SystemExit(f"themes/{name}.toml: use a-z, 0-9 and _ in the name of a theme: it is the value of CONFIG_NICE_VIEW_THEMES_THEME")
     return names
 
 
 def default_theme(names: list[str]) -> str:
-    """The default of CONFIG_NICE_VIEW_EYE_THEME in Kconfig.defconfig."""
-    m = re.search(r'^config NICE_VIEW_EYE_THEME\n(?:[ \t]+.*\n)*?[ \t]+default "([^"]*)"', KCONFIG.read_text(), re.M)
+    """The default of CONFIG_NICE_VIEW_THEMES_THEME in Kconfig.defconfig."""
+    m = re.search(r'^config NICE_VIEW_THEMES_THEME\n(?:[ \t]+.*\n)*?[ \t]+default "([^"]*)"', KCONFIG.read_text(), re.M)
     if not m:
-        raise SystemExit(f"{rel(KCONFIG)}: NICE_VIEW_EYE_THEME needs a default theme")
+        raise SystemExit(f"{rel(KCONFIG)}: NICE_VIEW_THEMES_THEME needs a default theme")
     if m[1] not in names:
         raise SystemExit(f"{rel(KCONFIG)}: the default theme {m[1]!r} is not in themes/: {', '.join(names)}")
     return m[1]
