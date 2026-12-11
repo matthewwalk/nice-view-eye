@@ -36,7 +36,8 @@ paths:
   `CONFIG_NICE_VIEW_THEMES_ANIMATION` is enabled. Each 68 x 126 frame is about
   1.1 KB of flash.
 - A theme is a file `themes/<theme>.toml` (a name of a-z, 0-9 and `_`, the
-  value of `CONFIG_NICE_VIEW_THEMES_THEME`). It has `font`, the font folder of
+  value of `CONFIG_NICE_VIEW_THEMES_THEME`). It has `description`, one line
+  for the gallery `docs/themes/README.md`, `font`, the font folder of
   the widgets (the screen font, `screen_font` in C), and the boxes of each
   half in `central = [...]` and `peripheral = [...]` (portrait px). Keep
   each box on one line: the Layout view of the pixel editor reads the file
@@ -47,15 +48,15 @@ paths:
   one half overlap, if a widget, an art file or a font does not exist, if an
   art box is not the size of its file, if `file` is on a box that is not an
   art box, if the icons of a widget do not fit in its box where the C draws
-  them (`check_widget_icons`), or if a key of the theme is not `font`,
-  `central` or `peripheral`. The generator builds each theme, and stops on
+  them (`check_widget_icons`), or if a key of the theme is not `description`,
+  `font`, `central` or `peripheral`. The generator builds each theme, and stops on
   the first problem with `themes/<theme>.toml:` before the message.
 - `tools/gen_assets.py` writes the assets of all themes in
   `generated/` (`assets.h`, `font_data.c`, `icon_data.c`, `art_data.c`),
   the layout of each theme in `generated/<theme>/` (`layout.c` and
   `layout.h`), `docs/themes/<theme>/` (`central.png`, `peripheral.png`,
-  `widgets.png` and `editor.json`) for each theme, and `docs/themes.json`
-  (the themes and the default). It removes the output of a theme that has
+  `widgets.png` and `editor.json`) for each theme, `docs/themes.json`
+  (the themes and the default) and the gallery `docs/themes/README.md`. It removes the output of a theme that has
   no file any more. Do not edit these files by hand. Run `make assets`
   (`uv run --locked tools/gen_assets.py`) and commit the assets, the themes
   and the output together.

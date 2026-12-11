@@ -255,6 +255,11 @@ match the files you change:
 - `build-config.md`: Kconfig, `.conf`, overlay, CMake and module metadata.
 - `art.md`: the asset pipeline and the generated files.
 
+## Skills (`.claude/skills/`)
+
+- `add-widget`: the steps to add a widget, from the draw function to the
+  firmware build of both halves. Follow it when you add a widget.
+
 ## Repository structure
 
 ```
