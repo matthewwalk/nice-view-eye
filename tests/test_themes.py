@@ -11,7 +11,7 @@ def test_theme_select(editor: Editor) -> None:
     ed, page = editor, editor.page
     ed.goto()
     options = ed.js("() => [...$('themeSel').options].map((o) => o.value)")
-    assert options == ["eye", "skulls"] and page.input_value("#themeSel") == "eye", f"the themes, eye open: {options}"
+    assert options == ["eye", "gem", "skulls"] and page.input_value("#themeSel") == "eye", f"the themes, eye open: {options}"
     assert "profiles" in boxes(ed) and "profiles_skulls" not in boxes(ed), "the eye theme has the profiles widget"
     assert "eye.toml" in page.inner_text("#status"), "the status names the theme"
 
@@ -46,3 +46,8 @@ def test_theme_select(editor: Editor) -> None:
     page.select_option("#themeSel", "eye")
     page.wait_for_function("() => layout.theme === 'eye'")
     assert "profiles" in boxes(ed) and not ed.js("() => layoutDirty()"), "OK discards the change and opens the eye theme"
+
+    # The gem theme: the gauge and the squares.
+    page.select_option("#themeSel", "gem")
+    page.wait_for_function("() => layout.theme === 'gem'")
+    assert {"wpm_gauge", "profiles_squares", "layer_upper"} <= set(boxes(ed)), "the gem theme has the gauge, the squares and layer_upper"

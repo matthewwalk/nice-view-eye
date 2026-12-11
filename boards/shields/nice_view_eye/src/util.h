@@ -32,7 +32,6 @@ struct status_state {
     char key_label[KEY_LABEL_LEN];
 };
 
-void to_lowercase(char *str);
 void rotate_into(const uint8_t *src, int32_t w, int32_t h, uint8_t *dst);
 void fill_background(lv_obj_t *canvas);
 void init_rect_dsc(lv_draw_rect_dsc_t *rect_dsc, lv_color_t bg_color);

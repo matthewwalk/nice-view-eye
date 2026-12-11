@@ -5,6 +5,7 @@
 #include <zephyr/kernel.h>
 
 LV_FONT_DECLARE(font_alkhemikal);
+LV_FONT_DECLARE(font_pixel_operator_mono);
 
 /* The font of the widgets: the font of the theme (generated/<theme>/layout.c). */
 extern const lv_font_t *const screen_font;
@@ -19,6 +20,9 @@ LV_IMG_DECLARE(profiles_inactive); /* boards/shields/nice_view_eye/widgets/profi
 LV_IMG_DECLARE(profiles_skulls_active); /* boards/shields/nice_view_eye/widgets/profiles_skulls/assets/active.png */
 LV_IMG_DECLARE(profiles_skulls_inactive); /* boards/shields/nice_view_eye/widgets/profiles_skulls/assets/inactive.png */
 LV_IMG_DECLARE(profiles_skulls_indicator); /* boards/shields/nice_view_eye/widgets/profiles_skulls/assets/indicator.png */
+LV_IMG_DECLARE(profiles_squares_active); /* boards/shields/nice_view_eye/widgets/profiles_squares/assets/active.png */
+LV_IMG_DECLARE(profiles_squares_inactive); /* boards/shields/nice_view_eye/widgets/profiles_squares/assets/inactive.png */
+LV_IMG_DECLARE(wpm_gauge); /* boards/shields/nice_view_eye/widgets/wpm/assets/gauge.png */
 LV_IMG_DECLARE(wpm_grid); /* boards/shields/nice_view_eye/widgets/wpm/assets/grid.png */
 
 /* The frames of an art file, rotated for the landscape panel. A still image
@@ -29,5 +33,6 @@ struct art {
     uint16_t count;
 };
 
+extern const struct art art_crystal;
 extern const struct art art_eye;
 extern const struct art art_skull_cropped;

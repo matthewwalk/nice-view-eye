@@ -59,7 +59,8 @@ def test_box_lists_its_images(ed: Editor) -> None:
     # With no box: the art files, then the images of all widgets, and New art.
     page.keyboard.press("Escape")
     names = [r[0] for r in asset_rows(ed)]
-    assert names[0] == "art/eye.gif", names
+    art = [n for n in names if n.startswith("art/")]
+    assert "art/eye.gif" in art and names[: len(art)] == art, f"the art files come first: {names}"
     assert "profiles_skulls/indicator.png" in names and "wpm/grid.png" in names, f"the theme lists the images of widgets that it does not use: {names}"
     assert page.is_visible('#artList [data-act="newArt"]'), "New art is in the list"
 

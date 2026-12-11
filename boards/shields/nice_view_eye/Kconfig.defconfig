@@ -32,11 +32,11 @@ config NICE_VIEW_EYE_THEME
     default "eye"
 
 config NICE_VIEW_EYE_WPM_FIXED_RANGE
-    bool "Enable fixed range for the WPM chart"
+    bool "Enable fixed range for the WPM chart and gauge"
     default y
 
 config NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX
-    int "Fixed range maximum for the WPM chart"
+    int "Fixed range maximum for the WPM chart and gauge"
     default 100
 
 config NICE_VIEW_EYE_ANIMATION
