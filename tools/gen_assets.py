@@ -624,7 +624,9 @@ def min_battery(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     baseline = font.line_height - font.base_line
     if bolt.height > baseline:
         raise SystemExit(f"widgets/battery/assets/charging.png is {bolt.height} px tall: at most {baseline} px fits above the baseline of {font.meta['name']}")
-    return BOLT_SPACE, baseline
+    # Room for the longest level beside the bolt: the text area is w - BOLT_SPACE + 1 px wide.
+    text = sum(font.glyphs[c].adv for c in "100%" if c in font.glyphs)
+    return text + BOLT_SPACE - 1, baseline
 
 
 # The smallest box (w, h) of each widget that draws images, in the font of the
