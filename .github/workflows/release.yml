@@ -19,7 +19,7 @@ jobs:
         run: |
           cp tools/pixel_editor.html pixel-editor.html
           cat > notes.md <<NOTES
-          **Pixel editor:** download \`pixel-editor.html\` and open it in a browser, or use it online at https://matthewwalk.github.io/nice-view-eye/. See the [guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/pixel-editor.md).
+          **Pixel editor:** download \`pixel-editor.html\` and open it in a browser, or use it online at https://matthewwalk.github.io/nice-view-themes/. See the [guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/pixel-editor.md).
           NOTES
           gh release create "$GITHUB_REF_NAME" pixel-editor.html \
             --verify-tag --notes-file notes.md --generate-notes

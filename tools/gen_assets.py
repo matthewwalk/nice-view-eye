@@ -4,7 +4,7 @@
 # ///
 """Generate the C of the widget images, the fonts and the layout of each theme, and the previews.
 
-A widget is a folder boards/shields/nice_view_eye/widgets/<w>/: its C file
+A widget is a folder boards/shields/nice_view_themes/widgets/<w>/: its C file
 and its images in assets/ (1-bit PNGs). The C file uses each image by its C
 name <w>_<file name>, for example profiles_skulls_active for
 widgets/profiles_skulls/assets/active.png. The art widget plays the image
@@ -14,7 +14,7 @@ name> in C. The fonts are the folders of fonts/.
 A theme is a file themes/<t>.toml: font, the font of its widgets and the
 default of its text boxes, and the boxes of each half. It writes:
 
-- boards/shields/nice_view_eye/generated/assets.h: declares the fonts, the
+- boards/shields/nice_view_themes/generated/assets.h: declares the fonts, the
   images of the widgets and the art.
 - generated/font_data.c: the fonts (LVGL fmt_txt, 1 bpp). Each font falls
   back to LV_FONT_DEFAULT for a character that it does not have.
@@ -33,10 +33,12 @@ default of its text boxes, and the boxes of each half. It writes:
 - docs/themes/<t>/editor.json: the widgets and their images, the art and the
   fonts, for the Layout view of tools/pixel_editor.html.
 - docs/themes.json: the themes, and the default theme (the default of
-  CONFIG_NICE_VIEW_EYE_THEME in Kconfig.defconfig).
+  CONFIG_NICE_VIEW_THEMES_THEME in Kconfig.defconfig).
+- docs/themes/README.md: the gallery, the previews and the description of
+  each theme.
 
 The firmware compiles all widgets and generated/*.c, and generated/<t>/ of
-the theme that CONFIG_NICE_VIEW_EYE_THEME names. The linker removes the
+the theme that CONFIG_NICE_VIEW_THEMES_THEME names. The linker removes the
 widgets, images and fonts that the layout does not use.
 
 Usage: uv run --locked tools/gen_assets.py (make assets)
@@ -54,7 +56,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SHIELD = ROOT / "boards/shields/nice_view_eye"
+SHIELD = ROOT / "boards/shields/nice_view_themes"
 OUT = SHIELD / "generated"
 WIDGETS = SHIELD / "widgets"
 FONTS = ROOT / "fonts"
@@ -447,12 +449,17 @@ KINDS = ("widget", "text")
 ALIGNS = ("left", "center", "right")
 
 
-def load_theme(path: Path, widgets: dict[str, Path], art: dict[str, list[Frame]], fonts: dict[str, "Font"]) -> tuple[str, Layout]:
-    """The font and the boxes of a theme file."""
+def load_theme(
+    path: Path, widgets: dict[str, Path], art: dict[str, list[Frame]], fonts: dict[str, "Font"]
+) -> tuple[str, str, Layout]:
+    """The description, the font and the boxes of a theme file."""
     theme = tomllib.loads(path.read_text())
-    unknown = sorted(set(theme) - {"font", *HALVES})
+    unknown = sorted(set(theme) - {"description", "font", *HALVES})
     if unknown:
-        raise SystemExit(f"unknown keys {unknown}: a theme has font, {', '.join(HALVES)}")
+        raise SystemExit(f"unknown keys {unknown}: a theme has description, font, {', '.join(HALVES)}")
+    description = theme.get("description")
+    if not isinstance(description, str) or not description.strip() or "\n" in description:
+        raise SystemExit('description = "<text>" gives one line about the theme for docs/themes/README.md')
     font = theme.get("font")
     if font not in fonts:
         raise SystemExit(f'font = "<folder>" names the font of the widgets: one of {", ".join(fonts)}')
@@ -498,7 +505,7 @@ def load_theme(path: Path, widgets: dict[str, Path], art: dict[str, list[Frame]]
                 if p.x < q.x + q.w and q.x < p.x + p.w and p.y < q.y + q.h and q.y < p.y + p.h:
                     raise SystemExit(f"{half}: {p.label} overlaps {q.label}")
             out[half].append(p)
-    return font, out
+    return description, font, out
 
 
 def skull_group(icons: dict[str, Image.Image]) -> tuple[int, int, int, int, int]:
@@ -617,7 +624,9 @@ def min_battery(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     baseline = font.line_height - font.base_line
     if bolt.height > baseline:
         raise SystemExit(f"widgets/battery/assets/charging.png is {bolt.height} px tall: at most {baseline} px fits above the baseline of {font.meta['name']}")
-    return BOLT_SPACE, baseline
+    # Room for the longest level beside the bolt: the text area is w - BOLT_SPACE + 1 px wide.
+    text = sum(font.glyphs[c].adv for c in "100%" if c in font.glyphs)
+    return text + BOLT_SPACE - 1, baseline
 
 
 # The smallest box (w, h) of each widget that draws images, in the font of the
@@ -955,9 +964,9 @@ def preview(
 
 def build_theme(
     name: str, widgets: dict[str, Path], icons: dict[str, tuple[Path, Image.Image]], art: dict[str, list[Frame]], fonts: dict[str, "Font"]
-) -> None:
-    """Write the layout and the previews of the theme themes/<name>.toml."""
-    font, layout = load_theme(THEMES / f"{name}.toml", widgets, art, fonts)
+) -> str:
+    """Write the layout and the previews of the theme themes/<name>.toml, and give its description."""
+    description, font, layout = load_theme(THEMES / f"{name}.toml", widgets, art, fonts)
     images = {n: img for n, (_, img) in icons.items()}
     mins = widget_min_sizes(images, fonts[font])
     check_widget_icons(layout, mins)
@@ -977,6 +986,7 @@ def build_theme(
     sheet.save(docs / "widgets.png")
     index = editor_index(widgets, icons, art, fonts, font, layout, mins, shots)
     (docs / "editor.json").write_text(json.dumps(index, indent=2) + "\n")
+    return description
 
 
 def theme_names() -> list[str]:
@@ -986,15 +996,15 @@ def theme_names() -> list[str]:
         raise SystemExit("themes/ has no theme: a theme is a file themes/<name>.toml")
     for name in names:
         if not NAME_RE.fullmatch(name):
-            raise SystemExit(f"themes/{name}.toml: use a-z, 0-9 and _ in the name of a theme: it is the value of CONFIG_NICE_VIEW_EYE_THEME")
+            raise SystemExit(f"themes/{name}.toml: use a-z, 0-9 and _ in the name of a theme: it is the value of CONFIG_NICE_VIEW_THEMES_THEME")
     return names
 
 
 def default_theme(names: list[str]) -> str:
-    """The default of CONFIG_NICE_VIEW_EYE_THEME in Kconfig.defconfig."""
-    m = re.search(r'^config NICE_VIEW_EYE_THEME\n(?:[ \t]+.*\n)*?[ \t]+default "([^"]*)"', KCONFIG.read_text(), re.M)
+    """The default of CONFIG_NICE_VIEW_THEMES_THEME in Kconfig.defconfig."""
+    m = re.search(r'^config NICE_VIEW_THEMES_THEME\n(?:[ \t]+.*\n)*?[ \t]+default "([^"]*)"', KCONFIG.read_text(), re.M)
     if not m:
-        raise SystemExit(f"{rel(KCONFIG)}: NICE_VIEW_EYE_THEME needs a default theme")
+        raise SystemExit(f"{rel(KCONFIG)}: NICE_VIEW_THEMES_THEME needs a default theme")
     if m[1] not in names:
         raise SystemExit(f"{rel(KCONFIG)}: the default theme {m[1]!r} is not in themes/: {', '.join(names)}")
     return m[1]
@@ -1008,18 +1018,42 @@ def remove_old_themes(names: list[str]) -> None:
                 shutil.rmtree(folder)
 
 
+def gallery(descriptions: dict[str, str], default: str) -> str:
+    """docs/themes/README.md: the previews and the description of each theme."""
+    rows = []
+    for name, description in descriptions.items():
+        label = f"`{name}` (the default)" if name == default else f"`{name}`"
+        images = [f'<img src="{name}/{half}.png" width="136" alt="{name} theme, {half}">' for half in HALVES]
+        rows.append(f"| {label}<br>{description.replace('|', chr(92) + '|')} | {' | '.join(images)} |")
+    return "\n".join([
+        "<!-- Generated by tools/gen_assets.py from themes/*.toml. Do not edit. -->",
+        "",
+        "# Themes",
+        "",
+        f"Set `CONFIG_NICE_VIEW_THEMES_THEME` in your `.conf` to the name of a theme. The default is `{default}`.",
+        "The text of each theme is the `description` of its file in `themes/`.",
+        "",
+        "| Theme | Central | Peripheral |",
+        "| --- | --- | --- |",
+        *rows,
+        "",
+    ])
+
+
 def main() -> None:
     names = theme_names()
     default = default_theme(names)
     widgets, icons, art, fonts = known_widgets(), load_icons(), load_art_files(), load_fonts()
     write_shared(fonts, icons, art)
+    descriptions = {}
     for name in names:
         try:
-            build_theme(name, widgets, icons, art, fonts)
+            descriptions[name] = build_theme(name, widgets, icons, art, fonts)
         except SystemExit as e:
             raise SystemExit(f"themes/{name}.toml: {e}") from None
     remove_old_themes(names)
     (DOCS / "themes.json").write_text(json.dumps({"default": default, "themes": names}, indent=2) + "\n")
+    (DOCS / "themes" / "README.md").write_text(gallery(descriptions, default))
     print(f"wrote {rel(OUT)}/ and docs/themes/ for the themes {', '.join(names)} (default {default})")
 
 

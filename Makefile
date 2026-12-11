@@ -15,7 +15,7 @@ EDITOR_URL = http://127.0.0.1:$(EDITOR_PORT)/tools/pixel_editor.html
 help: ## Show this list
 	@awk -F ':.*## ' '/^[a-z][a-z-]*:.*## / { printf "  make %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# The C of each theme in boards/shields/nice_view_eye/generated/<theme>/,
+# The C of each theme in boards/shields/nice_view_themes/generated/<theme>/,
 # and its previews in docs/themes/<theme>/.
 assets: ## Generate the C assets and the docs/ previews of each theme
 	uv run --locked tools/gen_assets.py

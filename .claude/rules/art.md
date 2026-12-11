@@ -3,11 +3,11 @@ paths:
   - "themes/**"
   - "fonts/**"
   - "art/**"
-  - "boards/shields/nice_view_eye/widgets/**"
+  - "boards/shields/nice_view_themes/widgets/**"
   - "tools/**"
   - "docs/themes/**"
   - "docs/themes.json"
-  - "boards/shields/nice_view_eye/generated/**"
+  - "boards/shields/nice_view_themes/generated/**"
 ---
 
 # Asset pipeline
@@ -18,7 +18,7 @@ paths:
   128 or more and the brightest of R, G and B is 128 or more, so a color
   such as red is lit: `to_1bit` in the generator and `isLit` in the pixel
   editor use the same rule. Keep them in step.
-- A widget folder `boards/shields/nice_view_eye/widgets/<folder>/` holds
+- A widget folder `boards/shields/nice_view_themes/widgets/<folder>/` holds
   the C file of its widgets and its icons, PNG files in `assets/`. The C
   code uses an icon by its C name `<folder>_<file name>` (for example
   `profiles_active` for `widgets/profiles/assets/active.png`), which
@@ -33,10 +33,11 @@ paths:
   clockwise for the landscape panel: each different frame once, then a
   `struct art` with the frames and their durations (ms) in play order.
   `widgets/art/art.c` steps through the frames with an `lv_timer` if
-  `CONFIG_NICE_VIEW_EYE_ANIMATION` is enabled. Each 68 x 126 frame is about
+  `CONFIG_NICE_VIEW_THEMES_ANIMATION` is enabled. Each 68 x 126 frame is about
   1.1 KB of flash.
 - A theme is a file `themes/<theme>.toml` (a name of a-z, 0-9 and `_`, the
-  value of `CONFIG_NICE_VIEW_EYE_THEME`). It has `font`, the font folder of
+  value of `CONFIG_NICE_VIEW_THEMES_THEME`). It has `description`, one line
+  for the gallery `docs/themes/README.md`, `font`, the font folder of
   the widgets (the screen font, `screen_font` in C), and the boxes of each
   half in `central = [...]` and `peripheral = [...]` (portrait px). Keep
   each box on one line: the Layout view of the pixel editor reads the file
@@ -47,15 +48,15 @@ paths:
   one half overlap, if a widget, an art file or a font does not exist, if an
   art box is not the size of its file, if `file` is on a box that is not an
   art box, if the icons of a widget do not fit in its box where the C draws
-  them (`check_widget_icons`), or if a key of the theme is not `font`,
-  `central` or `peripheral`. The generator builds each theme, and stops on
+  them (`check_widget_icons`), or if a key of the theme is not `description`,
+  `font`, `central` or `peripheral`. The generator builds each theme, and stops on
   the first problem with `themes/<theme>.toml:` before the message.
 - `tools/gen_assets.py` writes the assets of all themes in
   `generated/` (`assets.h`, `font_data.c`, `icon_data.c`, `art_data.c`),
   the layout of each theme in `generated/<theme>/` (`layout.c` and
   `layout.h`), `docs/themes/<theme>/` (`central.png`, `peripheral.png`,
-  `widgets.png` and `editor.json`) for each theme, and `docs/themes.json`
-  (the themes and the default). It removes the output of a theme that has
+  `widgets.png` and `editor.json`) for each theme, `docs/themes.json`
+  (the themes and the default) and the gallery `docs/themes/README.md`. It removes the output of a theme that has
   no file any more. Do not edit these files by hand. Run `make assets`
   (`uv run --locked tools/gen_assets.py`) and commit the assets, the themes
   and the output together.
@@ -107,37 +108,22 @@ paths:
   goes into `layout.c` as a `BUILD_ASSERT` for each half that uses the
   font, so a build with another default font stops.
 - Text in a box has its baseline `line_height - base_line` px below the
-  top of the box: 12 px for Alkhemikal (16 - 4), 11 px for Pixel Operator
-  Mono (13 - 2). A text can use 1 px more than the box width, for
-  the space after its last glyph: so a right-aligned text ends at the right
-  edge of the box. A font with other metrics moves the text. Then change the
-  boxes of each theme.
-- `profiles/assets/active.png` and `inactive.png` must be the same size,
-  and five of them with a 3 px gap must fit in the `profiles` box.
-  `PROFILE_GAP` is in both `widgets/profiles/profiles.c` and
-  `gen_assets.py`, `SQUARE_GAP` (4 px) is in both
-  `widgets/profiles_squares/profiles_squares.c` and `gen_assets.py`,
-  `BOLT_SPACE` is in both `widgets/battery/battery.c` and `gen_assets.py`,
-  `NEEDLE_INNER` is in both `widgets/wpm/wpm.c` and `gen_assets.py`, and
-  the `SKULL_*_GAP` constants are in both
-  `widgets/profiles_skulls/profiles_skulls.c` and `gen_assets.py`. Change
-  each pair together.
-- The `profiles_skulls` widget places its icons from their sizes: a column
-  for each profile, `inactive.png` width - 1 px apart, profiles 1, 3 and 5
-  in the top row, and `indicator.png` above the active skull.
-  `skull_places` in the generator places them as the C does.
-  `check_skull_icons` stops the generator if two icons overlap for any
-  active profile, because an icon also draws its unlit px.
-- The charging bolt of `battery` sits on the baseline of the screen font
-  (`line_height - base_line` px below the top of the box), so it moves with
-  the font of the theme. `min_battery` stops the generator if it is taller.
-- The `wpm_gauge` icon is the sweep of the needle: the pivot is below its
-  middle column, the tip reaches the top row (straight up) and the left
-  and right edges (at the ends of the scale). `gauge_needle` in the
-  generator places the needle as the C does, and `min_wpm_gauge` stops the
-  generator if the needle goes off the icon.
-- The `output` icons are the full badge (24 x 15 px, the lit plate
-  included). The widget centers them in its box.
+  top of the box (the metrics of its `font.toml`). A text can use 1 px
+  more than the box width, for the space after its last glyph: so a
+  right-aligned text ends at the right edge of the box. A font with other
+  metrics moves the text. Then change the boxes of the themes that use it.
+- A widget that draws icons has a function in `MIN_SIZES` of the generator.
+  It gives the smallest box where the icons fit as the C draws them, in the
+  font of the theme, and it stops the generator if the icons break a rule
+  of the widget (two sizes that must be the same, icons that overlap, a
+  needle off its icon). A widget that places icons by a rule (a gap, rows,
+  a pivot) has a generator function that places them as the C does, for
+  the check and the preview. The comment at the draw function in C and the
+  docstring of that generator function state the rule.
+- A C constant that the generator also uses (a gap, a space, a radius) has
+  the same name in both, with a comment at each that names the other file,
+  for example `PROFILE_GAP` in `widgets/profiles/profiles.c` and
+  `gen_assets.py`. Change each pair together.
 - The previews draw from the layout with the same glyphs and icons that go
   into the C. Each widget has a function in `PREVIEWS` that draws sample
   data in its box as the C does. If you change how a widget draws, change

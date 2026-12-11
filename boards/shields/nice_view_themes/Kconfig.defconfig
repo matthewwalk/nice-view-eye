@@ -1,4 +1,4 @@
-if SHIELD_NICE_VIEW_EYE
+if SHIELD_NICE_VIEW_THEMES
 
 config LV_Z_VDB_SIZE
     default 100
@@ -27,19 +27,19 @@ config LV_Z_MEM_POOL_SIZE
 config ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     imply NICE_VIEW_WIDGET_STATUS
 
-config NICE_VIEW_EYE_THEME
+config NICE_VIEW_THEMES_THEME
     string "Theme of the screen: the name of a file in themes/, without .toml"
-    default "eye"
+    default "gem"
 
-config NICE_VIEW_EYE_WPM_FIXED_RANGE
+config NICE_VIEW_THEMES_WPM_FIXED_RANGE
     bool "Enable fixed range for the WPM chart and gauge"
     default y
 
-config NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX
+config NICE_VIEW_THEMES_WPM_FIXED_RANGE_MAX
     int "Fixed range maximum for the WPM chart and gauge"
     default 100
 
-config NICE_VIEW_EYE_ANIMATION
+config NICE_VIEW_THEMES_ANIMATION
     bool "Play the art boxes of the theme whose file is an animated GIF"
     default y
 
@@ -58,4 +58,4 @@ config NICE_VIEW_WIDGET_STATUS
 
 endif # !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
 
-endif # SHIELD_NICE_VIEW_EYE
+endif # SHIELD_NICE_VIEW_THEMES

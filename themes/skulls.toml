@@ -1,39 +1,9 @@
-# A theme: the font of the widgets and what shows where on each half.
-# CONFIG_NICE_VIEW_EYE_THEME="<the file name without .toml>" selects it. Run
-# `make assets` after a change. The Layout view of the pixel editor can add,
-# move and resize the boxes for you.
-#
-# font names a folder of fonts/: the font of the widgets, and the font of a
-# text box with no font.
-#
-# Coordinates are in portrait px, as the art is drawn and as the preview
-# docs/themes/<theme>/central.png shows: x goes from 0 to 67 across the
-# short side, and y goes from 0 to 159 along the long side. Each box has x,
-# y, w and h. The box must be on the screen, and two boxes of one half must
-# not overlap. Each box is one of these:
-#
-#   widget = "<name>"   a widget: a folder of boards/shields/nice_view_eye/widgets/
-#                       with its C file and its images.
-#   widget = "art"      the art widget: file = "<name>" names a PNG or a GIF
-#                       (it plays) in art/. w and h must be the
-#                       size of the image.
-#   text = "<label>"    a fixed label. font = "<folder>" names a font folder
-#                       of fonts/ (the default is the font of the theme).
-#                       align = "left" (the default), "center" or "right".
-#                       The text can use 1 px more than w, for the space
-#                       after the last glyph.
-#
-# Widgets: output (the signal badge), battery, keyname, wpm (the value),
-# wpm_chart, wpm_gauge, profiles (the Bluetooth profile row),
-# profiles_squares (the Bluetooth profiles as squares), profiles_skulls (the
-# Bluetooth profiles as skulls), layer, layer_upper (the layer name in
-# uppercase), art. The central half gets the key,
-# layer, WPM and profile state. The peripheral half gets only battery and
-# connection state (output shows the link to the central).
-#
-# Keep each box on one line: the pixel editor reads and writes the file
-# one line at a time.
+# A theme: what shows where on each half of the screen. See "Customize the
+# screen" in README.md for the boxes, and run `make assets` after a change.
+# Keep each box on one line: the pixel editor reads and writes the file one
+# line at a time.
 
+description = "The Bluetooth profiles as skulls in two rows, and a skull and a candle on the peripheral half."
 font = "alkhemikal"
 
 central = [

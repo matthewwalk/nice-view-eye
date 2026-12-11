@@ -8,13 +8,13 @@
 #define NEEDLE_INNER 13 /* px from the pivot to the start of the needle, as in gen_assets.py */
 
 /* The top of the scale of the chart and the gauge: with
- * CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE it is
- * CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX, else the highest of the last
+ * CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE it is
+ * CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE_MAX, else the highest of the last
  * WPM_POINTS values. 100 if that is 0. */
 static int wpm_top(const struct status_state *state) {
     int top = 0;
-#if IS_ENABLED(CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE)
-    top = CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX;
+#if IS_ENABLED(CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE)
+    top = CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE_MAX;
 #else
     for (int i = 0; i < WPM_POINTS; i++) {
         top = MAX(top, state->wpm[i]);
@@ -37,7 +37,7 @@ static void draw_wpm_chart(lv_obj_t *canvas, int32_t w, int32_t h,
     const int32_t height = h - 3;
     const int max = wpm_top(state);
     int min = 0;
-#if !IS_ENABLED(CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE)
+#if !IS_ENABLED(CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE)
     min = max;
     for (int i = 0; i < WPM_POINTS; i++) {
         min = MIN(min, state->wpm[i]);

@@ -16,9 +16,9 @@ It is one HTML file and it has no dependencies.
 
 Use one of these:
 
-- **Online:** open <https://matthewwalk.github.io/nice-view-eye/>.
+- **Online:** open <https://matthewwalk.github.io/nice-view-themes/>.
 - **Download:** get `pixel-editor.html` from the
-  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  [latest release](https://github.com/matthewwalk/nice-view-themes/releases/latest)
   and open it in a browser. It works offline.
 - **In a clone of this repo:** run `make editor`. It serves the repo on this
   computer only and opens `tools/pixel_editor.html` in your browser. Stop it
@@ -31,7 +31,7 @@ Use one of these:
 
 All three are the same editor. With `make editor`, Layout opens the layout
 of the default theme at once. Otherwise, click **Open repo** and select the
-`nice-view-eye` folder, or click **Edit an image** to draw without a repo.
+`nice-view-themes` folder, or click **Edit an image** to draw without a repo.
 
 In Chrome and Edge, Save writes back to the file that you opened. Other
 browsers download the file.
@@ -52,7 +52,7 @@ browsers download the file.
 
 1. Run `make editor`. Layout opens the layout of the default theme. To
    save in place in Chrome or Edge, use **File > Open repo** (Cmd+O) and
-   select the `nice-view-eye` folder. In other browsers, Open repo reads
+   select the `nice-view-themes` folder. In other browsers, Open repo reads
    the folder, and Save downloads the theme file (`<theme>.toml`).
 2. Select the theme in **Theme**, then click **Central** (C) or
    **Peripheral** (P). If the layout has changes that you did not save, the
@@ -115,7 +115,6 @@ each box on one line: the editor reads the file one line at a time.
 selected box:
 
 - an art box: its file, for example `art/eye.gif`
-  (`art/eye.gif`)
 - a widget: the icons of its widget folder, for example the four output
   badges. The widgets of one folder (`wpm` and `wpm_chart`) share the list.
 - a text box: the sheet of its font, for example
@@ -236,7 +235,7 @@ icon, an art file or a font, so that the editor knows about it.
 
 ## Pixels
 
-![Pixels with the 21 frames of the eye art](editor.png)
+![Pixels with the frames of an art file](editor.png)
 
 - **Canvas** (center): the selected frame. White is a lit pixel and black is
   the background, as on the display.
@@ -246,12 +245,12 @@ icon, an art file or a font, so that the editor knows about it.
 - **Frame strip** (bottom): one thumbnail for each frame, with its number and
   its duration, for example `2: 40 ms`. Click a thumbnail to select the frame.
 
-### Change the eye art
+### Change the art of a theme
 
 1. Run `make editor`. In Chrome or Edge, use **File > Open repo** (Cmd+O)
-   and select the `nice-view-eye` folder, so that Save writes back.
-2. Select the `eye` theme, click **Peripheral** (P) and double-click the
-   eye. Pixels opens `art/eye.gif` at its size, 68 x 126 px.
+   and select the `nice-view-themes` folder, so that Save writes back.
+2. Select the theme, click **Central** (C) or **Peripheral** (P), and
+   double-click the art box. Pixels opens its file in `art/` at its size.
 3. Select a frame and draw on it. See [Draw](#draw).
 4. Set the duration of each frame in the **ms** field.
    See [Frames and timing](#frames-and-timing).
@@ -259,11 +258,11 @@ icon, an art file or a font, so that the editor knows about it.
 6. Click **File > Save image** (Cmd+S). Other browsers download the file.
    Then you must move it to `art/`
    yourself.
-7. Run `make assets`. Then look at `docs/themes/eye/peripheral.png` and
-   build the firmware.
+7. Run `make assets`. Then look at the previews in `docs/themes/<theme>/`
+   and build the firmware.
 
 To use a new file name, use **File > Save image as** (Shift+Cmd+S) into
-`art/`. Then select the eye box in Layout, click
+`art/`. Then select the art box in Layout, click
 **Choose...**, select the file, and save the layout.
 
 ### Draw
@@ -304,8 +303,8 @@ clipboard of the system, so you can paste the pixels into another app.
 | ms | | The duration of the selected frame, from 10 to 65530 ms. |
 
 Each frame stays on the display for its duration. A long duration makes a
-pause. In `eye.gif`, frame 1 (990 ms) and frame 21 (1440 ms) hold the open
-eye, and the frames between them are 30 to 60 ms each. To add a step to the
+pause, for example an eye that stays open between two blinks, and short
+durations make a fast movement. To add a step to the
 animation, select a frame, press N, and change the copy.
 
 The onion skin of frame 1 is the last frame, so you can see where the loop
@@ -332,12 +331,8 @@ the old size back.
 
 | Image | Size |
 | --- | --- |
-| Peripheral art | any size: its box in the layout takes the size of the art, 68 x 126 px now |
-| Output icons (the signal badge) | at most the size of the `output` box, 24 x 15 px now |
-| Bluetooth profile icons | both the same size, and five of them with 3 px between them fit in the `profiles` box |
-| Profile squares (`profiles_squares`) | both the same size, and five of them with 4 px between them fit in the `profiles_squares` box |
-| WPM gauge (`wpm/assets/gauge.png`) | the area that the needle sweeps, 37 x 17 px now: a wider icon gives a longer needle. The generator stops if the needle goes off the icon |
-| Skull icons and indicator | any size, at even widths so the group is in the center of the screen. No two icons can overlap (the generator stops), and the `profiles_skulls` box must hold the group (60 x 38 px now) |
+| Art | any size: its box in the layout takes the size of the art |
+| Widget icons | the sizes that the widget needs. "Change the art, icons and font" in the README gives the rules of each widget, and `make assets` stops with the size that a box needs |
 
 The file name sets the format:
 

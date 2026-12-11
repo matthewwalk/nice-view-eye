@@ -25,7 +25,7 @@ void art_create(lv_obj_t *parent, const struct box *p) {
     lv_obj_set_pos(img, SCREEN_HEIGHT - p->y - p->h, p->x);
     lv_img_set_src(img, p->art->frames[0]);
 
-    if (IS_ENABLED(CONFIG_NICE_VIEW_EYE_ANIMATION) && p->art->count > 1 &&
+    if (IS_ENABLED(CONFIG_NICE_VIEW_THEMES_ANIMATION) && p->art->count > 1 &&
         animation_count < ARRAY_SIZE(animations)) {
         struct animation *anim = &animations[animation_count++];
         *anim = (struct animation){.img = img, .art = p->art};

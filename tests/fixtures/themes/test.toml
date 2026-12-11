@@ -1,0 +1,27 @@
+# A theme of the test fixture repo (tests/conftest.py). The tests click
+# its boxes and change its lines, so a change here can break them. The
+# themes of the repo do not change the tests.
+
+description = "The default theme of the tests."
+font = "fixture"
+
+central = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 30, y = 0, w = 38, h = 17 },
+  { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
+  { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
+  { widget = "keyname", x = 0, y = 50, w = 68, h = 16 },
+  { widget = "wpm_chart", x = 0, y = 66, w = 68, h = 35 },
+  { text = "WPM", x = 0, y = 101, w = 29, h = 16 },
+  { widget = "wpm", x = 30, y = 101, w = 38, h = 16 },
+  { widget = "profiles", x = 0, y = 126, w = 68, h = 18 },
+  { widget = "layer", x = 0, y = 145, w = 68, h = 15 },
+]
+
+peripheral = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 30, y = 0, w = 38, h = 17 },
+  { text = "BAT", x = 0, y = 18, w = 25, h = 16 },
+  { widget = "battery", x = 26, y = 18, w = 42, h = 16 },
+  { widget = "art", file = "blink.gif", x = 0, y = 34, w = 68, h = 126 },
+]

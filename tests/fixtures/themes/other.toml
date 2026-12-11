@@ -1,0 +1,18 @@
+# A theme of the test fixture repo (tests/conftest.py). The tests click
+# its boxes and change its lines, so a change here can break them. The
+# themes of the repo do not change the tests.
+
+description = "A second theme of the tests."
+font = "fixture"
+
+central = [
+  { text = "SIG", x = 0, y = 0, w = 25, h = 16 },
+  { widget = "output", x = 30, y = 0, w = 38, h = 17 },
+  { widget = "profiles_skulls", x = 0, y = 20, w = 68, h = 124 },
+  { widget = "layer", x = 0, y = 145, w = 68, h = 15 },
+]
+
+peripheral = [
+  { widget = "output", x = 30, y = 0, w = 38, h = 17 },
+  { widget = "art", file = "blink.gif", x = 0, y = 34, w = 68, h = 126 },
+]

@@ -5,7 +5,7 @@ built, and the conventions.
 
 ## What this repo is
 
-nice!view eye is a ZMK module. It supplies the `nice_view_eye`
+nice!view themes is a ZMK module. It supplies the `nice_view_themes`
 shield, a custom status screen for the nice!view display (a Sharp memory
 LCD, 160 x 68 px, 1 bit per pixel). It is a fork of
 [nice-view-gem](https://github.com/M165437/nice-view-gem) and keeps most of
@@ -15,18 +15,10 @@ The screen is a framework: a theme (a file `themes/<theme>.toml`) gives
 the font of the widgets and a layout that places widgets and text labels in
 boxes. Each widget is a folder with its C file and its icons, and the `art`
 widget shows a PNG or an animated GIF. A user changes the screen with no C
-change, or with one new widget folder. `CONFIG_NICE_VIEW_EYE_THEME` selects
-the theme. The default theme, `eye`:
-
-- **Central half:** signal, battery, last key name, WPM chart, Bluetooth
-  profiles (as eyes), and layer name.
-- **Peripheral half:** signal, battery, and an eye that blinks
-  (an art box with `eye.gif`, an animated GIF in `art/`).
-
-The `skulls` theme shows the profiles as skulls (`profiles_skulls`). The
-`gem` theme is the screen of nice-view-gem: its font (`pixel_operator_mono`),
-a WPM gauge (`wpm_gauge`), the profiles as squares (`profiles_squares`), the
-layer name in uppercase (`layer_upper`) and the crystal (`crystal.gif`).
+change, or with one new widget folder. `CONFIG_NICE_VIEW_THEMES_THEME` selects
+the theme, and its default is in `Kconfig.defconfig`. The generator writes
+`docs/themes/README.md`, the gallery with the previews and the
+`description` of each theme.
 
 The repo has no firmware build of its own. A user's zmk-config pulls it in
 through `config/west.yml` and builds it with the keyboard (see the README).
@@ -38,7 +30,7 @@ through `config/west.yml` and builds it with the keyboard (see the README).
   API (`lv_canvas_init_layer`, `lv_draw_sw_rotate`, `LV_COLOR_FORMAT_I1`),
   not the LVGL 8 API that older nice!view examples use.
 - **Module wiring:** `zephyr/module.yml` sets `board_root: .`, so Zephyr finds
-  the shield in `boards/shields/nice_view_eye/`.
+  the shield in `boards/shields/nice_view_themes/`.
 - **Asset pipeline:** Python 3.11+ with Pillow (`tools/gen_assets.py`). The
   script declares its dependency inline (PEP 723), and uv runs it from
   `tools/gen_assets.py.lock`. There is no `pyproject.toml`.
@@ -75,8 +67,8 @@ make test
 # Local firmware build from a ZMK checkout (west workspace). Build each half
 # separately. The module path must be absolute.
 west build -d build/left -b nice_nano//zmk -- \
-  -DSHIELD="sofle_left nice_view_adapter nice_view_eye" \
-  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-eye"
+  -DSHIELD="sofle_left nice_view_adapter nice_view_themes" \
+  -DZMK_EXTRA_MODULES="/abs/path/to/nice-view-themes"
 ```
 
 `make test` runs the tests in `tests/`. It needs uv and Google Chrome, and
@@ -85,15 +77,23 @@ it writes nothing into the repo. The tests cover:
 - **The editor** (`tools/pixel_editor.html`): the Layout view (boxes,
   problems, undo, Save layout), the asset list (art boxes, new art,
   import), the Shrink and crop dialog, Pixels, and the dialogs. Each test
-  opens the editor in headless Chrome from a local server. The server gives
-  `tools/` of the worktree, and `docs/`, `themes/`, `fonts/` and the widget
-  folders of the last commit, so that art that is not committed yet does
-  not change the result. The art for
-  the Shrink and crop dialog is made with Pillow when the tests start.
+  opens the editor in headless Chrome from a local server.
 - **The generator** (`tools/gen_assets.py`): `make assets` gives no change
   to the generated files (if this test fails, run `make assets`), each
   problem in the layout, the icons or the fonts stops the generator with
   its message, the default font, and the rule of a lit pixel (`to_1bit`).
+
+The tests do not use the themes, the art or the default theme of the repo.
+`tests/conftest.py` makes a fixture repo: `tools/` and `boards/` of the
+worktree, the widget folders and the fonts of the last commit, and the
+themes and the art of `tests/fixtures/`. The generator runs on it once, and
+the editor tests open it. Thus a new theme, new art or new icons do not
+change the tests. Only the `make assets` test reads the real repo.
+
+A test checks behavior that can break. It does not check that a theme, a
+file or an icon exists, or how many of them there are. Make expected
+values from the fixture files (for example the size of an icon), not
+from fixed numbers.
 
 Run `make test` after a change to the editor or to the generator. A change
 to the firmware is verified when the firmware builds for both the central
@@ -129,9 +129,9 @@ canvas buffer for each text and widget box, and `screen_font`.
 The ZMK build cannot run the generator (its image has no Pillow), so the
 repo has the generated C. `CMakeLists.txt` compiles `src/`, all widget
 folders, the assets in `generated/` and the layout in
-`generated/<CONFIG_NICE_VIEW_EYE_THEME>/`, and adds those folders to the
+`generated/<CONFIG_NICE_VIEW_THEMES_THEME>/`, and adds those folders to the
 include path. CMake stops with the list of the themes if the theme has no
-`layout.h`. The default theme is the default of `NICE_VIEW_EYE_THEME` in
+`layout.h`. The default theme is the default of `NICE_VIEW_THEMES_THEME` in
 `Kconfig.defconfig`. The generator reads it for `docs/themes.json`, and the
 editor opens that theme first.
 
@@ -155,8 +155,8 @@ pixel. `LVGL_BACKGROUND` and `LVGL_FOREGROUND` hide this and follow
 Both halves compile all widget folders and the generated C, and
 `struct status_state` (`src/util.h`) has the same fields in both. The
 `layout[]` table of a half refers only to the widgets, art and fonts that
-it uses, and the linker removes the rest (the eye art is not in the
-central firmware). Only the listeners in `screen.c` and the code that reads ZMK
+it uses, and the linker removes the rest (art that only the peripheral
+shows is not in the central firmware). Only the listeners in `screen.c` and the code that reads ZMK
 state are inside
 `#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)`.
 
@@ -195,9 +195,8 @@ The widget files only draw. They do not subscribe to events.
   that the editor adds), for the editor's Layout view, and
   `docs/themes.json` (the themes and the default). The editor reads and
   writes the theme file itself.
-- The screen font of `eye` and `skulls` is Alkhemikal (CC BY 4.0), and of
-  `gem` Pixel Operator Mono (CC0). Both have all of printable ASCII.
-  Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
+- A theme names its screen font, a folder of `fonts/`. The `font.toml` of
+  each font gives its author and license. Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
   does not have.
 - The font folder `default` is that LVGL default font (unscii 8). A text
@@ -228,6 +227,16 @@ different and most examples online use LVGL 8.
   - Shields: <https://zmk.dev/docs/development/hardware-integration/new-shield>
 - LVGL docs: <https://docs.lvgl.io/>. Select the 9.x version that ZMK pins.
 
+## Docs
+
+Describe how the repo works, not what it holds today. Do not list the
+themes, the art or the fonts in prose: the gallery
+(`docs/themes/README.md`) lists the themes, the folders list the rest, and
+a list in prose goes out of date with each new theme. Give at most one
+example, and pick one that is not likely to change. The README widget
+table and the credits are the exceptions: change them when you add a
+widget or a third-party asset.
+
 ## Words
 
 `GLOSSARY.md` gives one word for each concept (half, box, widget folder, asset,
@@ -246,11 +255,16 @@ match the files you change:
 - `build-config.md`: Kconfig, `.conf`, overlay, CMake and module metadata.
 - `art.md`: the asset pipeline and the generated files.
 
+## Skills (`.claude/skills/`)
+
+- `add-widget`: the steps to add a widget, from the draw function to the
+  firmware build of both halves. Follow it when you add a widget.
+
 ## Repository structure
 
 ```
 /
-├── boards/shields/nice_view_eye/
+├── boards/shields/nice_view_themes/
 │   ├── custom_status_screen.c   # ZMK entry point: zmk_display_status_screen()
 │   ├── src/                     # screen.c (both halves), widget.h, util.c
 │   ├── widgets/<folder>/        # one folder per widget: <folder>.c and its icons in assets/
@@ -262,7 +276,7 @@ match the files you change:
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format, make test
 ├── themes/<theme>.toml          # a theme: the font of the widgets and the boxes of each half
-├── fonts/<folder>/              # sheet.png + font.toml (alkhemikal, pixel_operator_mono, default)
+├── fonts/<folder>/              # a font: sheet.png + font.toml (default: the LVGL default font)
 ├── art/                         # the art for art boxes (PNG or animated GIF)
 ├── GLOSSARY.md                  # the words for the screen, the assets and the editor
 ├── tools/gen_assets.py          # themes, fonts, art and icons -> generated/ C, and the docs/themes/ previews

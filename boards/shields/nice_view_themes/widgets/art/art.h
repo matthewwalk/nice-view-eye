@@ -4,6 +4,6 @@
 #include "widget.h"
 
 /* The art widget: show the image of an art box. An image with more than one
- * frame plays if CONFIG_NICE_VIEW_EYE_ANIMATION is enabled. Its images are in
+ * frame plays if CONFIG_NICE_VIEW_THEMES_ANIMATION is enabled. Its images are in
  * art/, and a box names one with file. */
 void art_create(lv_obj_t *parent, const struct box *p);

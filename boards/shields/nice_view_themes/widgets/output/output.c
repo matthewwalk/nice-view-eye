@@ -21,7 +21,7 @@ static const lv_img_dsc_t *output_icon(const struct status_state *state) {
 #endif
 }
 
-/* The badge, centered in the box. */
+/* The badge, centered in the box. Each icon is the full badge, the lit plate included. */
 static void draw_output(lv_obj_t *canvas, int32_t w, int32_t h, const struct status_state *state) {
     const lv_img_dsc_t *icon = output_icon(state);
     if (icon == NULL) {

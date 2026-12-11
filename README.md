@@ -1,43 +1,20 @@
 [![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mattwalk)
 
-# nice!view eye
+# nice!view themes
 
-A ZMK custom status screen for the nice!view. It is based on
-[nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
-Schmidt-Voigt.
+A ZMK custom status screen for the nice!view, with themes. A theme puts
+widgets (live state, such as the battery, the WPM and the layer), text and
+art (a PNG, or an animated GIF that plays) in boxes on each half of the
+screen. You can change a theme or make a new one with no C code. It is
+based on [nice-view-gem](https://github.com/M165437/nice-view-gem) by
+Michael Schmidt-Voigt.
 
-| Theme | Central | Peripheral |
-| --- | --- | --- |
-| `eye` (the default) | ![Central display, eye theme](docs/themes/eye/central.png) | ![Peripheral display, eye theme](docs/themes/eye/peripheral.png) |
-| `skulls` | ![Central display, skulls theme](docs/themes/skulls/central.png) | ![Peripheral display, skulls theme](docs/themes/skulls/peripheral.png) |
-| `gem` | ![Central display, gem theme](docs/themes/gem/central.png) | ![Peripheral display, gem theme](docs/themes/gem/peripheral.png) |
-
-## Displays
-
-With the default theme (`eye`), the central half (usually the left) shows:
-
-- Signal (USB or Bluetooth) and battery level.
-- The name of the last key that you pressed, at the top of the WPM area. Examples: `a`, `A`, `!`, `enter`, `vol+`, `g+c` (GUI and C).
-- The WPM chart and the WPM value.
-- The Bluetooth profiles as eyes. The active profile has an open eye.
-- The name of the highest active layer.
-
-The peripheral half shows signal, battery level and an eye. The `skulls`
-theme shows the Bluetooth profiles as skulls. The `gem` theme is the screen
-of nice-view-gem. See [Themes](#themes).
-
-### Key name prefixes
-
-| Prefix | Modifier |
+| Central | Peripheral |
 | --- | --- |
-| `c` | Control |
-| `a` | Alt or Option |
-| `s` | Shift, only when the shifted character is not shown |
-| `g` | GUI (Command, Windows or Super) |
+| ![Central display, default theme](docs/themes/gem/central.png) | ![Peripheral display, default theme](docs/themes/gem/peripheral.png) |
 
-Names show in lowercase. Shift alone shows the uppercase letter or the
-shifted symbol, for example `A` for Shift+A and `!`
-for Shift+1.
+The [theme gallery](docs/themes/README.md) shows each theme. See
+[Themes](#themes).
 
 ## Usage
 
@@ -55,22 +32,22 @@ manifest:
       remote: zmkfirmware
       revision: main
       import: app/west.yml
-    - name: nice-view-eye
+    - name: nice-view-themes
       remote: matthewwalk
       revision: main
   self:
     path: config
 ```
 
-Use the `nice_view_eye` shield in place of `nice_view` in your
+Use the `nice_view_themes` shield in place of `nice_view` in your
 `build.yaml`:
 
 ```yaml
 include:
   - board: nice_nano//zmk
-    shield: sofle_left nice_view_adapter nice_view_eye
+    shield: sofle_left nice_view_adapter nice_view_themes
   - board: nice_nano//zmk
-    shield: sofle_right nice_view_adapter nice_view_eye
+    shield: sofle_right nice_view_adapter nice_view_themes
 ```
 
 Enable the custom status screen in your `.conf` file:
@@ -84,10 +61,10 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
-| `CONFIG_NICE_VIEW_EYE_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"eye"` |
-| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart and gauge. Set to `n` for a range that follows the last 10 values. | y |
-| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
-| `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
+| `CONFIG_NICE_VIEW_THEMES_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"gem"` |
+| `CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart and gauge. Set to `n` for a range that follows the last 10 values. | y |
+| `CONFIG_NICE_VIEW_THEMES_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
+| `CONFIG_NICE_VIEW_THEMES_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
 
 The shield sets `CONFIG_ZMK_DISPLAY_BLANK_ON_IDLE=n`, so the screen stays on.
@@ -97,27 +74,24 @@ Set it to `y` in your `.conf` to turn the screen off when the keyboard is idle.
 
 A theme is a complete look of the screen: a file `themes/<theme>.toml`
 with the font of the widgets and the boxes of each half. The firmware has
-the generated C of each theme, and `CONFIG_NICE_VIEW_EYE_THEME` selects one.
+the generated C of each theme, and `CONFIG_NICE_VIEW_THEMES_THEME` selects one.
 Set it in your `.conf`:
 
 ```conf
-CONFIG_NICE_VIEW_EYE_THEME="skulls"
+CONFIG_NICE_VIEW_THEMES_THEME="<theme>"
 ```
 
-| Theme | Shows |
-| --- | --- |
-| `eye` | The default. The Bluetooth profiles as eyes, and an eye that blinks on the peripheral half. |
-| `skulls` | The Bluetooth profiles as skulls in two rows, with no WPM number on the central half, and a skull and a candle on the peripheral half. |
-| `gem` | The screen of nice-view-gem in its font, Pixel Operator Mono: a WPM gauge above the chart, the Bluetooth profiles as squares, the layer name in uppercase, and a crystal that turns on the peripheral half. |
+The [theme gallery](docs/themes/README.md) shows the previews of each theme.
 
 The build stops with the list of the themes if the option names no theme.
 Both halves of a keyboard use the same `.conf`, so they show the same
 theme.
 
 To add a theme, copy a file of `themes/` to a new file (use a-z, 0-9 and
-`_` in its name), change it, and run `make assets`. The script writes the C
-to `boards/shields/nice_view_eye/generated/` and the previews to
-`docs/themes/<theme>/`. Commit all of them, and open a pull request to add
+`_` in its name), change its `description` and its boxes, and run
+`make assets`. The script writes the C to
+`boards/shields/nice_view_themes/generated/`, the previews to
+`docs/themes/<theme>/`, and the theme to the gallery. Commit all of them, and open a pull request to add
 the theme to this repo.
 
 ## Customize the screen
@@ -125,14 +99,15 @@ the theme to this repo.
 The themes, the art and the generated C are in this repo, and your
 zmk-config cannot change them. To customize the screen, fork this repo,
 add or change a theme in the fork, run `make assets`, and commit the
-result. Then set the `nice-view-eye` project in your `config/west.yml` to
-your fork (`remote` and `revision`), and set `CONFIG_NICE_VIEW_EYE_THEME`.
+result. Then set the `nice-view-themes` project in your `config/west.yml` to
+your fork (`remote` and `revision`), and set `CONFIG_NICE_VIEW_THEMES_THEME`.
 
 A theme file gives the font of the widgets and what shows where on each
 half. Each line in `central` and `peripheral` is one box on the screen, in
 portrait px (68 px wide and 160 px tall, as the previews show):
 
 ```toml
+description = "One line about the theme, for the gallery."
 font = "alkhemikal"
 
 central = [
@@ -150,7 +125,7 @@ peripheral = [
 A box shows one of these:
 
 - **widget**: live state, drawn by C code in a folder of
-  `boards/shields/nice_view_eye/widgets/`.
+  `boards/shields/nice_view_themes/widgets/`.
 - **art**: the `art` widget shows the image that `file` names, a file of
   `art/` at the top of the repo. A PNG is a still
   image, and an animated GIF plays. `w` and `h` are the size of the image.
@@ -183,10 +158,27 @@ Then look at the previews in `docs/themes/<theme>/` and build the firmware. To a
 delete the boxes with the mouse, use the Layout view of the
 [pixel editor](#pixel-editor).
 
+### Key names (`keyname`)
+
+The `keyname` widget shows the name of the last key that you pressed, for
+example `a`, `A`, `!`, `enter`, `vol+` or `g+c` (GUI and C). A prefix
+gives each modifier:
+
+| Prefix | Modifier |
+| --- | --- |
+| `c` | Control |
+| `a` | Alt or Option |
+| `s` | Shift, only when the shifted character is not shown |
+| `g` | GUI (Command, Windows or Super) |
+
+Names show in lowercase. Shift alone shows the uppercase letter or the
+shifted symbol, for example `A` for Shift+A and `!`
+for Shift+1.
+
 ### Add a widget
 
 A widget is a draw function in a new folder of
-`boards/shields/nice_view_eye/widgets/`, in a C file with the name of the
+`boards/shields/nice_view_themes/widgets/`, in a C file with the name of the
 folder (`charge_bar/charge_bar.c`). It draws from the top left of its box
 and stays inside `w` x `h`. `WIDGET_DEFINE` gives it a name for the theme
 and the parts of the state that make it draw again:
@@ -270,7 +262,7 @@ All themes share the images and the fonts:
 To draw them, use the [pixel editor](#pixel-editor).
 
 `tools/gen_assets.py` converts the fonts, icons and art to LVGL C in
-`boards/shields/nice_view_eye/generated/`, and the layout of each theme to
+`boards/shields/nice_view_themes/generated/`, and the layout of each theme to
 `generated/<theme>/`. It also writes previews of both displays to
 `docs/themes/<theme>/`, drawn with the same glyphs and icons. Run it after
 you change a theme, a font, an icon or the art:
@@ -285,9 +277,9 @@ make assets  # the same as: uv run --locked tools/gen_assets.py
 
 The 1-bit pixel editor runs in your browser. Use one of these:
 
-- Open it online at <https://matthewwalk.github.io/nice-view-eye/>.
+- Open it online at <https://matthewwalk.github.io/nice-view-themes/>.
 - Download `pixel-editor.html` from the
-  [latest release](https://github.com/matthewwalk/nice-view-eye/releases/latest)
+  [latest release](https://github.com/matthewwalk/nice-view-themes/releases/latest)
   and open it.
 - In a clone of this repo, run `make editor`.
 
@@ -300,23 +292,21 @@ Edge, Save writes back to the file that you opened. Other browsers download
 the file.
 
 See [docs/pixel-editor.md](docs/pixel-editor.md) for the steps to change the
-eye art, the shortcuts and the file formats.
+art, the shortcuts and the file formats.
 
 ### Fonts
 
-The screen font of the `eye` and `skulls` themes is Alkhemikal, a gothic
-pixel font, at its native 16 px size (`font = "alkhemikal"` in the theme
-file). The `gem` theme uses Pixel Operator Mono, the font of nice-view-gem
-(`font = "pixel_operator_mono"`). The widgets of a theme use its font, and
-so does each text box with no `font`. A font is a folder
-in `fonts/` with a glyph sheet (`sheet.png`) and a `font.toml`. To use
-another font for a text box, add its folder and give the text box
-`font = "<folder>"`. The firmware gets only the fonts that it uses. `font.toml` gives the cell size, the baseline, the line metrics,
-the space width, the credit, and `chars`: the characters of the cells in
-reading order. The Alkhemikal sheet is 80 x 323 px, with cells of 16 x 17 px
-and 5 cells for each row, and it has all of printable ASCII. Draw each
-character from the left edge of its cell. Rows 0 to 11 of a cell are above
-the baseline, and rows 12 to 15 are for descenders. The space has no cell.
+A theme names the font of its widgets with `font`, and each text box with
+no `font` uses it too. A font is a folder in `fonts/` with a glyph sheet
+(`sheet.png`) and a `font.toml`. To use another font for a text box, add
+its folder and give the text box `font = "<folder>"`. The firmware gets
+only the fonts that it uses. `font.toml` gives the cell size, the
+baseline, the line metrics, the space width, the credit, and `chars`: the
+characters of the cells in reading order. Draw each character from the
+left edge of its cell. The rows above the baseline row are for the glyph,
+the rows below it for descenders, and the space has no cell. In the pixel
+editor, open the font from a text box: the sheet shows its cells, the
+baseline and the character of each cell.
 If a cell is empty, the screen draws its character from the LVGL default
 font (unscii 8, an 8 px font, in the ZMK default config). To use another
 default font, set one of the `CONFIG_LV_FONT_DEFAULT_*` options in your
@@ -329,9 +319,7 @@ with `font = "default"` uses the font that the firmware has already, so it
 adds no font data. Its sheet is only for the previews and the editor. The
 firmware build stops if a text box uses `default` and the default font is
 not unscii 8 (`CONFIG_LV_FONT_DEFAULT_UNSCII_8`), because the text would then
-not look as the previews show. In the pixel
-editor, open the font from a text box: the sheet shows its cells, the
-baseline and the character of each cell.
+not look as the previews show.
 
 ## Credits
 
