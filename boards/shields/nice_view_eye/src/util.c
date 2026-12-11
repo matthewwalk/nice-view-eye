@@ -1,12 +1,5 @@
 #include <zephyr/kernel.h>
 #include "util.h"
-#include <ctype.h>
-
-void to_lowercase(char *str) {
-    for (int i = 0; str[i] != '\0'; i++) {
-        str[i] = tolower(str[i]);
-    }
-}
 
 /* Turn a portrait w x h L8 image clockwise into dst, a landscape h x w image. */
 void rotate_into(const uint8_t *src, int32_t w, int32_t h, uint8_t *dst) {

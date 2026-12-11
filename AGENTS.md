@@ -23,7 +23,10 @@ the theme. The default theme, `eye`:
 - **Peripheral half:** signal, battery, and an eye that blinks
   (an art box with `eye.gif`, an animated GIF in `art/`).
 
-The `skulls` theme shows the profiles as skulls (`profiles_skulls`).
+The `skulls` theme shows the profiles as skulls (`profiles_skulls`). The
+`gem` theme is the screen of nice-view-gem: its font (`pixel_operator_mono`),
+a WPM gauge (`wpm_gauge`), the profiles as squares (`profiles_squares`), the
+layer name in uppercase (`layer_upper`) and the crystal (`crystal.gif`).
 
 The repo has no firmware build of its own. A user's zmk-config pulls it in
 through `config/west.yml` and builds it with the keyboard (see the README).
@@ -192,7 +195,8 @@ The widget files only draw. They do not subscribe to events.
   that the editor adds), for the editor's Layout view, and
   `docs/themes.json` (the themes and the default). The editor reads and
   writes the theme file itself.
-- The screen font is Alkhemikal (CC BY 4.0) for all of printable ASCII.
+- The screen font of `eye` and `skulls` is Alkhemikal (CC BY 4.0), and of
+  `gem` Pixel Operator Mono (CC0). Both have all of printable ASCII.
   Each generated font falls back to `LV_FONT_DEFAULT` (the LVGL default
   font of the build, `CONFIG_LV_FONT_DEFAULT_*`) for a character that it
   does not have.
@@ -258,7 +262,7 @@ match the files you change:
 ├── .github/workflows/           # pages.yml (editor site), release.yml (v* tags)
 ├── Makefile                     # make assets, make editor, make format, make test
 ├── themes/<theme>.toml          # a theme: the font of the widgets and the boxes of each half
-├── fonts/<folder>/              # sheet.png + font.toml (alkhemikal, default)
+├── fonts/<folder>/              # sheet.png + font.toml (alkhemikal, pixel_operator_mono, default)
 ├── art/                         # the art for art boxes (PNG or animated GIF)
 ├── GLOSSARY.md                  # the words for the screen, the assets and the editor
 ├── tools/gen_assets.py          # themes, fonts, art and icons -> generated/ C, and the docs/themes/ previews

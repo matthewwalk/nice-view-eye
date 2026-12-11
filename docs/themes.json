@@ -2,6 +2,7 @@
   "default": "eye",
   "themes": [
     "eye",
+    "gem",
     "skulls"
   ]
 }

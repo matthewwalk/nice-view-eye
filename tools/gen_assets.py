@@ -43,6 +43,7 @@ Usage: uv run --locked tools/gen_assets.py (make assets)
 """
 
 import json
+import math
 import re
 import shutil
 import tomllib
@@ -66,7 +67,10 @@ ART = "art"  # the widget that shows the image that a box names with file
 NAME_RE = re.compile(r"[a-z][a-z0-9_]*")  # a part of a C name
 SCREEN_W, SCREEN_H = 68, 160  # portrait
 PROFILE_COUNT, PROFILE_GAP = 5, 3  # as in widgets/profiles/profiles.c
-BOLT_SPACE = 7  # as in widgets/battery/battery.c: the bolt is at x = w - BOLT_SPACE + 1, y = 3
+SQUARE_GAP = 4  # as in widgets/profiles_squares/profiles_squares.c
+# As in widgets/battery/battery.c: the bolt is at x = w - BOLT_SPACE + 1, on the baseline of the text.
+BOLT_SPACE = 7
+NEEDLE_INNER = 13  # as in widgets/wpm/wpm.c: px from the pivot of the gauge to the start of the needle
 # As in widgets/profiles_skulls/profiles_skulls.c: the px between neighbor
 # columns (they overlap 1 px, in other rows), between the two rows, and
 # between the indicator and the active skull.
@@ -543,49 +547,94 @@ def check_skull_icons(icons: dict[str, Image.Image]) -> None:
                     )
 
 
-def min_profiles(icons: dict[str, Image.Image]) -> tuple[int, int]:
-    on, off = icons["profiles_active"], icons["profiles_inactive"]
+def profile_row(icons: dict[str, Image.Image], folder: str, gap: int) -> tuple[int, int]:
+    """The size of the row of the profiles or the profiles_squares widget: five icons, gap px apart."""
+    on, off = icons[f"{folder}_active"], icons[f"{folder}_inactive"]
     if on.size != off.size:
-        raise SystemExit("widgets/profiles/assets: active.png and inactive.png must be the same size")
-    return PROFILE_COUNT * on.width + (PROFILE_COUNT - 1) * PROFILE_GAP, on.height
+        raise SystemExit(f"widgets/{folder}/assets: active.png and inactive.png must be the same size")
+    return PROFILE_COUNT * on.width + (PROFILE_COUNT - 1) * gap, on.height
 
 
-def min_profiles_skulls(icons: dict[str, Image.Image]) -> tuple[int, int]:
+def min_profiles(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
+    return profile_row(icons, "profiles", PROFILE_GAP)
+
+
+def min_profiles_squares(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
+    return profile_row(icons, "profiles_squares", SQUARE_GAP)
+
+
+def min_profiles_skulls(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     check_skull_icons(icons)
     w, h, *_ = skull_group(icons)
     return w, h
 
 
-def min_output(icons: dict[str, Image.Image]) -> tuple[int, int]:
+def min_output(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     # The widest and the tallest output icon: the widget centers each one.
     outputs = [img for n, img in icons.items() if n.startswith("output_")]
     return max(i.width for i in outputs), max(i.height for i in outputs)
 
 
-def min_wpm_chart(icons: dict[str, Image.Image]) -> tuple[int, int]:
+def min_wpm_chart(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     grid = icons["wpm_grid"]
     return grid.width, grid.height + 1  # the grid is 1 px below the top of the box
 
 
-def min_battery(icons: dict[str, Image.Image]) -> tuple[int, int]:
+def round_px(v: float) -> int:
+    """As round_px in widgets/wpm/wpm.c: to the nearest px, halves away from 0."""
+    return int(v - 0.5) if v < 0 else int(v + 0.5)
+
+
+def gauge_needle(icon_w: int, fraction: float) -> list[tuple[int, int]]:
+    """As widgets/wpm/wpm.c: the start and the tip of the needle from the top left of the gauge icon.
+
+    fraction is the value over the top of the scale: 0 points 45 degrees left
+    of up, 1 points 45 degrees right of up.
+    """
+    outer = (icon_w // 2) * 1.41421356
+    px, py = icon_w // 2, round_px(outer)
+    angle = math.pi * (1.25 + 0.5 * fraction)
+    dx, dy = math.cos(angle), math.sin(angle)
+    return [(px + round_px(r * dx), py + round_px(r * dy)) for r in (NEEDLE_INNER, outer)]
+
+
+def min_wpm_gauge(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
+    # The icon is the sweep of the needle: the needle must stay on it for each value.
+    gauge = icons["wpm_gauge"]
+    for step in range(101):
+        for x, y in gauge_needle(gauge.width, step / 100):
+            if not (0 <= x < gauge.width and 0 <= y < gauge.height):
+                raise SystemExit(
+                    f"widgets/wpm/assets/gauge.png is {gauge.width} x {gauge.height} px: the needle goes to ({x}, {y}), off the icon"
+                )
+    return gauge.size
+
+
+def min_battery(icons: dict[str, Image.Image], font: "Font") -> tuple[int, int]:
     bolt = icons["battery_charging"]
     if bolt.width > BOLT_SPACE - 1:
         raise SystemExit(f"widgets/battery/assets/charging.png is {bolt.width} px wide: at most {BOLT_SPACE - 1} px fits at the right of the battery box")
-    return BOLT_SPACE, bolt.height + 3
+    baseline = font.line_height - font.base_line
+    if bolt.height > baseline:
+        raise SystemExit(f"widgets/battery/assets/charging.png is {bolt.height} px tall: at most {baseline} px fits above the baseline of {font.meta['name']}")
+    return BOLT_SPACE, baseline
 
 
-# The smallest box (w, h) of each widget that draws images: where its C draws them, they fit.
-MIN_SIZES: dict[str, Callable[[dict[str, Image.Image]], tuple[int, int]]] = {
+# The smallest box (w, h) of each widget that draws images, in the font of the
+# theme: where its C draws them, they fit.
+MIN_SIZES: dict[str, Callable[[dict[str, Image.Image], "Font"], tuple[int, int]]] = {
     "profiles": min_profiles,
+    "profiles_squares": min_profiles_squares,
     "profiles_skulls": min_profiles_skulls,
     "output": min_output,
     "wpm_chart": min_wpm_chart,
+    "wpm_gauge": min_wpm_gauge,
     "battery": min_battery,
 }
 
 
-def widget_min_sizes(icons: dict[str, Image.Image]) -> dict[str, tuple[int, int]]:
-    return {name: size(icons) for name, size in MIN_SIZES.items()}
+def widget_min_sizes(icons: dict[str, Image.Image], font: "Font") -> dict[str, tuple[int, int]]:
+    return {name: size(icons, font) for name, size in MIN_SIZES.items()}
 
 
 def check_widget_icons(layout: Layout, sizes: dict[str, tuple[int, int]]) -> None:
@@ -806,15 +855,30 @@ def preview_wpm_chart(w: int, h: int, font: "Font", icons: dict[str, Image.Image
     return box
 
 
-def preview_profiles(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
-    """As widgets/profiles/profiles.c: the row centered in the box, the first profile active."""
+def preview_wpm_gauge(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
+    """As widgets/wpm/wpm.c: the gauge centered in the box, the needle at the newest value of 100."""
     box = Image.new("1", (w, h), 0)
-    on, off = icons["profiles_active"], icons["profiles_inactive"]
-    spacing = on.width + PROFILE_GAP
-    x0 = (w - (PROFILE_COUNT - 1) * spacing - on.width) // 2
-    for i in range(PROFILE_COUNT):
-        paste_icon(box, on if i == 0 else off, x0 + i * spacing, (h - on.height) // 2)
+    gauge = icons["wpm_gauge"]
+    x, y = centered(box, gauge)
+    paste_icon(box, gauge, x, y)
+    needle = [(x + nx, y + ny) for nx, ny in gauge_needle(gauge.width, WPM_SAMPLE[-1] / 100)]
+    ImageDraw.Draw(box).line(needle, fill=1, width=1)
     return box
+
+
+def preview_profile_row(folder: str, gap: int) -> Preview:
+    """As widgets/profiles/profiles.c and widgets/profiles_squares/profiles_squares.c: the row centered in the box, the first profile active."""
+
+    def draw(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
+        box = Image.new("1", (w, h), 0)
+        on, off = icons[f"{folder}_active"], icons[f"{folder}_inactive"]
+        spacing = on.width + gap
+        x0 = (w - (PROFILE_COUNT - 1) * spacing - on.width) // 2
+        for i in range(PROFILE_COUNT):
+            paste_icon(box, on if i == 0 else off, x0 + i * spacing, (h - on.height) // 2)
+        return box
+
+    return draw
 
 
 def preview_profiles_skulls(w: int, h: int, font: "Font", icons: dict[str, Image.Image]) -> Image.Image:
@@ -831,9 +895,12 @@ PREVIEWS: dict[str, Preview] = {
     "keyname": preview_text("g+c"),
     "wpm": preview_wpm,
     "wpm_chart": preview_wpm_chart,
-    "profiles": preview_profiles,
+    "wpm_gauge": preview_wpm_gauge,
+    "profiles": preview_profile_row("profiles", PROFILE_GAP),
+    "profiles_squares": preview_profile_row("profiles_squares", SQUARE_GAP),
     "profiles_skulls": preview_profiles_skulls,
     "layer": preview_text("colemak"),
+    "layer_upper": preview_text("COLEMAK"),
 }
 
 
@@ -892,7 +959,7 @@ def build_theme(
     """Write the layout and the previews of the theme themes/<name>.toml."""
     font, layout = load_theme(THEMES / f"{name}.toml", widgets, art, fonts)
     images = {n: img for n, (_, img) in icons.items()}
-    mins = widget_min_sizes(images)
+    mins = widget_min_sizes(images, fonts[font])
     check_widget_icons(layout, mins)
 
     # The previews come first: a text that does not fit in its box stops the script here.

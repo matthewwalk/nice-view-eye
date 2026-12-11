@@ -187,6 +187,14 @@ CASES: dict[str, tuple[Callable[[Path], None], str]] = {
     ),
     "tall narrow usb icon": (image("output/assets/usb.png", (22, 16)), "the output images need 24 x 16 px, more than its box (24 x 15)"),
     "wide bolt": (image("battery/assets/charging.png", (7, 9)), "widgets/battery/assets/charging.png is 7 px wide: at most 6 px fits"),
+    "tall bolt": (
+        image("battery/assets/charging.png", (5, 13)),
+        "widgets/battery/assets/charging.png is 13 px tall: at most 12 px fits above the baseline of Alkhemikal",
+    ),
+    "narrow gauge": (
+        image("wpm/assets/gauge.png", (30, 17)),
+        "widgets/wpm/assets/gauge.png is 30 x 17 px: the needle goes to (30, 6), off the icon",
+    ),
     "small profiles_skulls box": (
         replace(SKULLS_BOX, SKULLS_BOX.replace("h = 38", "h = 20"), SKULLS),
         "themes/skulls.toml: central: the profiles_skulls images need 60 x 38 px, more than its box (68 x 20)",
@@ -209,7 +217,7 @@ CASES: dict[str, tuple[Callable[[Path], None], str]] = {
     "bad art name": (bad_art_name, "art/Eye-2.gif: use a-z, 0-9 and _ in the name of an art file"),
     "two art files with one name": (same_art_name, "have the same C name art_eye: rename one"),
     "bad theme name": (bad_theme_name, "themes/Skull-2.toml: use a-z, 0-9 and _ in the name of a theme"),
-    "unknown default theme": (default_theme("nope"), "the default theme 'nope' is not in themes/: eye, skulls"),
+    "unknown default theme": (default_theme("nope"), "the default theme 'nope' is not in themes/: eye, gem, skulls"),
 }
 
 
@@ -256,7 +264,7 @@ def test_new_theme(case_copy: Path) -> None:
     assert diff_files(case_copy / GENERATED / "eye", case_copy / GENERATED / "mine") == [], "the same C as the eye theme"
     assert diff_files(case_copy / "docs/themes/eye", case_copy / "docs/themes/mine") == [], "the same previews as the eye theme"
     themes = json.loads((case_copy / "docs/themes.json").read_text())
-    assert themes == {"default": "eye", "themes": ["eye", "mine", "skulls"]}, themes
+    assert themes == {"default": "eye", "themes": ["eye", "gem", "mine", "skulls"]}, themes
 
 
 def test_editor_json(case_copy: Path) -> None:
@@ -285,7 +293,7 @@ def test_removed_theme(case_copy: Path) -> None:
     assert proc.returncode == 0, last_line(proc)
     assert not (case_copy / GENERATED / "skulls").exists(), "generated/skulls/ is removed"
     assert not (case_copy / "docs/themes/skulls").exists(), "docs/themes/skulls/ is removed"
-    assert json.loads((case_copy / "docs/themes.json").read_text())["themes"] == ["eye"]
+    assert json.loads((case_copy / "docs/themes.json").read_text())["themes"] == ["eye", "gem"]
 
 
 @pytest.fixture(scope="module")

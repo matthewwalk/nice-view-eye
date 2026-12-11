@@ -10,6 +10,7 @@ Schmidt-Voigt.
 | --- | --- | --- |
 | `eye` (the default) | ![Central display, eye theme](docs/themes/eye/central.png) | ![Peripheral display, eye theme](docs/themes/eye/peripheral.png) |
 | `skulls` | ![Central display, skulls theme](docs/themes/skulls/central.png) | ![Peripheral display, skulls theme](docs/themes/skulls/peripheral.png) |
+| `gem` | ![Central display, gem theme](docs/themes/gem/central.png) | ![Peripheral display, gem theme](docs/themes/gem/peripheral.png) |
 
 ## Displays
 
@@ -22,7 +23,8 @@ With the default theme (`eye`), the central half (usually the left) shows:
 - The name of the highest active layer.
 
 The peripheral half shows signal, battery level and an eye. The `skulls`
-theme shows the Bluetooth profiles as skulls. See [Themes](#themes).
+theme shows the Bluetooth profiles as skulls. The `gem` theme is the screen
+of nice-view-gem. See [Themes](#themes).
 
 ### Key name prefixes
 
@@ -83,7 +85,7 @@ CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y
 | Option | Type | Description | Default |
 | --- | --- | --- | --- |
 | `CONFIG_NICE_VIEW_EYE_THEME` | string | The theme of the screen: the name of a file in `themes/`, without `.toml`. See [Themes](#themes). | `"eye"` |
-| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart. Set to `n` for a range that follows the last 10 values. | y |
+| `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE` | bool | Use a fixed range for the WPM chart and gauge. Set to `n` for a range that follows the last 10 values. | y |
 | `CONFIG_NICE_VIEW_EYE_WPM_FIXED_RANGE_MAX` | int | The maximum of the fixed WPM range. | 100 |
 | `CONFIG_NICE_VIEW_EYE_ANIMATION` | bool | Play the art of the theme that is an animated GIF. Set to `n` to show only its first frame. | y |
 | `CONFIG_NICE_VIEW_WIDGET_INVERTED` | bool | Invert the display colors. | n |
@@ -106,6 +108,7 @@ CONFIG_NICE_VIEW_EYE_THEME="skulls"
 | --- | --- |
 | `eye` | The default. The Bluetooth profiles as eyes, and an eye that blinks on the peripheral half. |
 | `skulls` | The Bluetooth profiles as skulls in two rows, with no WPM number on the central half, and a skull and a candle on the peripheral half. |
+| `gem` | The screen of nice-view-gem in its font, Pixel Operator Mono: a WPM gauge above the chart, the Bluetooth profiles as squares, the layer name in uppercase, and a crystal that turns on the peripheral half. |
 
 The build stops with the list of the themes if the option names no theme.
 Both halves of a keyboard use the same `.conf`, so they show the same
@@ -162,9 +165,12 @@ A box shows one of these:
 | `keyname` | The name of the last key that you pressed. | central |
 | `wpm_chart` | The WPM of the last 10 updates as a line on the grid. | central |
 | `wpm` | The current WPM. | central |
+| `wpm_gauge` | The current WPM as a needle on the gauge. | central |
 | `profiles` | The 5 Bluetooth profiles, and which one is active. | central |
+| `profiles_squares` | The 5 Bluetooth profiles as squares. The active profile is a filled square. | central |
 | `profiles_skulls` | The 5 Bluetooth profiles as skulls in two rows. The active profile has crossed bones and the indicator above it. | central |
-| `layer` | The name of the highest active layer. | central |
+| `layer` | The name of the highest active layer, in lowercase. | central |
+| `layer_upper` | The name of the highest active layer, in uppercase. | central |
 | `art` | A PNG, or an animated GIF that plays. | both |
 
 The peripheral half gets only its battery and its link to the central. A
@@ -248,6 +254,16 @@ All themes share the images and the fonts:
   and to the sides. The indicator is 1 px above the active skull. The
   group stays centered in the box. Draw the icons at even widths: the
   screen is 68 px wide, so only a group of even width is in the center.
+- The two `profiles_squares` icons must be the same size. Five of them
+  with 4 px between them must fit in the width of the box.
+- The gauge icon (`widgets/wpm/assets/gauge.png`) is the area that the
+  needle sweeps, and the widget centers it in its box. The pivot of the
+  needle is below the middle column of the icon. The tip touches the top
+  row when the needle points up, and the left and right edges at the ends
+  of the scale. The needle starts 13 px from the pivot. Change the width of
+  the icon to change the length of the needle. The generator stops if the
+  needle goes off the icon.
+- The charging bolt sits on the baseline of the font of the theme.
 - The output icons are the full badge (24 x 15 px), and the widget centers
   them in its box. The other icons are 1-bit PNGs of the same kind.
 
@@ -288,9 +304,11 @@ eye art, the shortcuts and the file formats.
 
 ### Fonts
 
-The screen font is Alkhemikal, a gothic pixel font, at its native 16 px
-size. The widgets of both themes use it (`font = "alkhemikal"` in the
-theme file), and so does each text box with no `font`. A font is a folder
+The screen font of the `eye` and `skulls` themes is Alkhemikal, a gothic
+pixel font, at its native 16 px size (`font = "alkhemikal"` in the theme
+file). The `gem` theme uses Pixel Operator Mono, the font of nice-view-gem
+(`font = "pixel_operator_mono"`). The widgets of a theme use its font, and
+so does each text box with no `font`. A font is a folder
 in `fonts/` with a glyph sheet (`sheet.png`) and a `font.toml`. To use
 another font for a text box, add its folder and give the text box
 `font = "<folder>"`. The firmware gets only the fonts that it uses. `font.toml` gives the cell size, the baseline, the line metrics,
@@ -320,6 +338,12 @@ baseline and the character of each cell.
 - [nice-view-gem](https://github.com/M165437/nice-view-gem) by Michael
   Schmidt-Voigt, MIT license. This module keeps its layout and most of its
   widgets.
+- The `gem` theme: the crystal art (`art/crystal.gif`) by Trixelized, who
+  lent it to nice-view-gem, and the WPM gauge, both from nice-view-gem.
+- Pixel Operator font by Jayvee Enaguas,
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The glyphs
+  in `fonts/pixel_operator_mono/sheet.png` come from the 16 px LVGL font in
+  nice-view-gem.
 - [Alkhemikal](https://www.dafont.com/alkhemikal.font) font by jeti,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The glyphs in
   `fonts/alkhemikal/sheet.png` come from it.

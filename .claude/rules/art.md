@@ -106,16 +106,20 @@ paths:
   from the LVGL font, each glyph at its LVGL offset). Its `kconfig` option
   goes into `layout.c` as a `BUILD_ASSERT` for each half that uses the
   font, so a build with another default font stops.
-- Text in a box has its baseline 12 px below the top of the box (line
-  height 16, base line 4). A text can use 1 px more than the box width, for
+- Text in a box has its baseline `line_height - base_line` px below the
+  top of the box: 12 px for Alkhemikal (16 - 4), 11 px for Pixel Operator
+  Mono (13 - 2). A text can use 1 px more than the box width, for
   the space after its last glyph: so a right-aligned text ends at the right
   edge of the box. A font with other metrics moves the text. Then change the
   boxes of each theme.
 - `profiles/assets/active.png` and `inactive.png` must be the same size,
   and five of them with a 3 px gap must fit in the `profiles` box.
   `PROFILE_GAP` is in both `widgets/profiles/profiles.c` and
-  `gen_assets.py`, `BOLT_SPACE` is in both `widgets/battery/battery.c` and
-  `gen_assets.py`, and the `SKULL_*_GAP` constants are in both
+  `gen_assets.py`, `SQUARE_GAP` (4 px) is in both
+  `widgets/profiles_squares/profiles_squares.c` and `gen_assets.py`,
+  `BOLT_SPACE` is in both `widgets/battery/battery.c` and `gen_assets.py`,
+  `NEEDLE_INNER` is in both `widgets/wpm/wpm.c` and `gen_assets.py`, and
+  the `SKULL_*_GAP` constants are in both
   `widgets/profiles_skulls/profiles_skulls.c` and `gen_assets.py`. Change
   each pair together.
 - The `profiles_skulls` widget places its icons from their sizes: a column
@@ -124,6 +128,14 @@ paths:
   `skull_places` in the generator places them as the C does.
   `check_skull_icons` stops the generator if two icons overlap for any
   active profile, because an icon also draws its unlit px.
+- The charging bolt of `battery` sits on the baseline of the screen font
+  (`line_height - base_line` px below the top of the box), so it moves with
+  the font of the theme. `min_battery` stops the generator if it is taller.
+- The `wpm_gauge` icon is the sweep of the needle: the pivot is below its
+  middle column, the tip reaches the top row (straight up) and the left
+  and right edges (at the ends of the scale). `gauge_needle` in the
+  generator places the needle as the C does, and `min_wpm_gauge` stops the
+  generator if the needle goes off the icon.
 - The `output` icons are the full badge (24 x 15 px, the lit plate
   included). The widget centers them in its box.
 - The previews draw from the layout with the same glyphs and icons that go

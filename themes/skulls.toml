@@ -24,8 +24,10 @@
 #                       after the last glyph.
 #
 # Widgets: output (the signal badge), battery, keyname, wpm (the value),
-# wpm_chart, profiles (the Bluetooth profile row), profiles_skulls (the
-# Bluetooth profiles as skulls), layer, art. The central half gets the key,
+# wpm_chart, wpm_gauge, profiles (the Bluetooth profile row),
+# profiles_squares (the Bluetooth profiles as squares), profiles_skulls (the
+# Bluetooth profiles as skulls), layer, layer_upper (the layer name in
+# uppercase), art. The central half gets the key,
 # layer, WPM and profile state. The peripheral half gets only battery and
 # connection state (output shows the link to the central).
 #
