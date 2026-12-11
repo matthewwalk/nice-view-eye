@@ -2,12 +2,12 @@
 
 import re
 
-from conftest import Editor
+from conftest import THEME_FILE, Editor
 
 
 def open_with(ed: Editor, text: str) -> None:
-    """Open the editor with text as the file of the eye theme."""
-    ed.page.route("**/themes/eye.toml", lambda r: r.fulfill(body=text, content_type="text/plain"))
+    """Open the editor with text as the file of the test theme."""
+    ed.page.route(f"**/{THEME_FILE}", lambda r: r.fulfill(body=text, content_type="text/plain"))
     ed.goto()
 
 
@@ -31,7 +31,7 @@ def box_lines(text: str) -> int:
 
 def test_save_after_undo_keeps_all_lines(editor: Editor) -> None:
     ed = editor
-    open_with(ed, (ed.site / "themes/eye.toml").read_text())
+    open_with(ed, (ed.site / THEME_FILE).read_text())
     add_text(ed, "HI")
     first = saved(ed)
     assert '{ text = "HI"' in first, "the first save has the new box"
@@ -51,7 +51,7 @@ def test_save_after_undo_keeps_all_lines(editor: Editor) -> None:
 def test_empty_half_on_one_line(editor: Editor) -> None:
     # peripheral = [] on one line opens, and a new box makes it a list.
     ed = editor
-    text = re.sub(r"peripheral = \[[\s\S]*?\n\]", "peripheral = []  # none yet", (ed.site / "themes/eye.toml").read_text())
+    text = re.sub(r"peripheral = \[[\s\S]*?\n\]", "peripheral = []  # none yet", (ed.site / THEME_FILE).read_text())
     open_with(ed, text)
     assert "Cannot" not in (ed.page.text_content("#status") or ""), "the layout opens"
     ed.js("() => setHalf('peripheral')")

@@ -77,15 +77,23 @@ it writes nothing into the repo. The tests cover:
 - **The editor** (`tools/pixel_editor.html`): the Layout view (boxes,
   problems, undo, Save layout), the asset list (art boxes, new art,
   import), the Shrink and crop dialog, Pixels, and the dialogs. Each test
-  opens the editor in headless Chrome from a local server. The server gives
-  `tools/` of the worktree, and `docs/`, `themes/`, `fonts/` and the widget
-  folders of the last commit, so that art that is not committed yet does
-  not change the result. The art for
-  the Shrink and crop dialog is made with Pillow when the tests start.
+  opens the editor in headless Chrome from a local server.
 - **The generator** (`tools/gen_assets.py`): `make assets` gives no change
   to the generated files (if this test fails, run `make assets`), each
   problem in the layout, the icons or the fonts stops the generator with
   its message, the default font, and the rule of a lit pixel (`to_1bit`).
+
+The tests do not use the themes, the art or the default theme of the repo.
+`tests/conftest.py` makes a fixture repo: `tools/` and `boards/` of the
+worktree, the widget folders and the fonts of the last commit, and the
+themes and the art of `tests/fixtures/`. The generator runs on it once, and
+the editor tests open it. Thus a new theme, new art or new icons do not
+change the tests. Only the `make assets` test reads the real repo.
+
+A test checks behavior that can break. It does not check that a theme, a
+file or an icon exists, or how many of them there are. Make expected
+values from the fixture files (for example the size of an icon), not
+from fixed numbers.
 
 Run `make test` after a change to the editor or to the generator. A change
 to the firmware is verified when the firmware builds for both the central

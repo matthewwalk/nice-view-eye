@@ -1,10 +1,15 @@
 """The asset list of the Layout view: widget images, art files, new art and Save layout."""
 
 import json
+from pathlib import Path
 
 import pytest
+from PIL import Image
 
-from conftest import ART_DIR, WIDGETS, Editor
+from conftest import ART, ART_DIR, ART_SIZE, DOT, FONT, THEME, THEME_FILE, WIDGETS, Editor
+
+AW, AH = ART_SIZE
+STEM = Path(ART).stem
 
 
 @pytest.fixture
@@ -49,19 +54,21 @@ def test_box_lists_its_images(ed: Editor) -> None:
     # The profiles box lists the images of its widget folder.
     page.click('#boxList div:has-text("profiles")')
     prof = asset_rows(ed)
-    assert prof == [
-        ["profiles/active.png", "9x9", f"{WIDGETS}/profiles/assets/active.png", False],
-        ["profiles/inactive.png", "9x9", f"{WIDGETS}/profiles/assets/inactive.png", False],
-    ], f"profiles assets: {json.dumps(prof)}"
+    expect = []
+    for f in sorted((ed.site / WIDGETS / "profiles/assets").glob("*.png")):
+        with Image.open(f) as im:
+            expect.append([f"profiles/{f.name}", f"{im.width}x{im.height}", f"{WIDGETS}/profiles/assets/{f.name}", False])
+    assert prof == expect, f"profiles assets: {json.dumps(prof)}"
     buttons = page.eval_on_selector_all("#artList button", "(bs) => bs.map((b) => b.textContent).join()")
-    assert buttons == "Edit,Edit", "a widget image has no Choose button: the C file draws it"
+    assert buttons == ",".join(["Edit"] * len(expect)), "a widget image has no Choose button: the C file draws it"
 
     # With no box: the art files, then the images of all widgets, and New art.
     page.keyboard.press("Escape")
     names = [r[0] for r in asset_rows(ed)]
     art = [n for n in names if n.startswith("art/")]
-    assert "art/eye.gif" in art and names[: len(art)] == art, f"the art files come first: {names}"
-    assert "profiles_skulls/indicator.png" in names and "wpm/grid.png" in names, f"the theme lists the images of widgets that it does not use: {names}"
+    assert art == [f"art/{ART}"] and names[: len(art)] == art, f"the art files come first: {names}"
+    icons = sorted(f"{f.parent.parent.name}/{f.name}" for f in (ed.site / WIDGETS).glob("*/assets/*.png"))
+    assert sorted(names[len(art):]) == icons, f"the images of all widgets, also of widgets that the theme does not use: {names}"
     assert page.is_visible('#artList [data-act="newArt"]'), "New art is in the list"
 
 
@@ -75,19 +82,20 @@ def test_add_art_box(ed: Editor) -> None:
     assert page.is_hidden("#addFile"), "the File row is for the art widget only"
     page.select_option("#addName", "art")
     assert page.is_visible("#addFile"), "the art widget shows the File row"
-    page.select_option("#addFile", "eye.gif")
+    page.select_option("#addFile", ART)
     page.click('#addDialog button[value="ok"]')
     ed.finish()
-    assert art_box(ed) == ["eye.gif", 0, 34, 68, 126], f"the art box at the first free place: {art_box(ed)}"
-    assert "art eye.gif" in (page.text_content("#boxList .cur") or ""), "the box list shows the file"
+    assert art_box(ed) == [ART, 0, 34, AW, AH], f"the art box at the first free place: {art_box(ed)}"
+    assert f"art {ART}" in (page.text_content("#boxList .cur") or ""), "the box list shows the file"
 
     # The file select of the box shows another file, and the box takes its size.
-    ed.js("(icon) => { layout.files[artPath('still.png')] = { ...layout.files[icon] }; renderLayout(); }", f"{WIDGETS}/profiles/assets/active.png")
+    icon = f"{WIDGETS}/battery/assets/charging.png"
+    iw, ih = ed.js("(icon) => { const f = layout.files[icon]; layout.files[artPath('still.png')] = { ...f }; renderLayout(); return [f.w, f.h]; }", icon)
     page.select_option("#props select", "still.png")
-    assert art_box(ed) == ["still.png", 0, 34, 9, 9] and ed.js("() => problems(curBoxes()).size") == 0, art_box(ed)
-    page.select_option("#props select", "eye.gif")
-    assert art_box(ed)[0] == "eye.gif" and ed.js("() => problems(curBoxes()).size") == 0
-    assert '{ widget = "art", file = "eye.gif", x = 0, y = 34, w = 68, h = 126 },' in ed.js("() => layoutText()"), "the line of the box"
+    assert art_box(ed) == ["still.png", 0, 34, iw, ih] and ed.js("() => problems(curBoxes()).size") == 0, art_box(ed)
+    page.select_option("#props select", ART)
+    assert art_box(ed)[0] == ART and ed.js("() => problems(curBoxes()).size") == 0
+    assert f'{{ widget = "art", file = "{ART}", x = 0, y = 34, w = {AW}, h = {AH} }},' in ed.js("() => layoutText()"), "the line of the box"
 
 
 def test_default_font(ed: Editor) -> None:
@@ -95,7 +103,7 @@ def test_default_font(ed: Editor) -> None:
     page = ed.page
     page.click('#boxList div:has-text("BAT")')
     font_opts = page.eval_on_selector_all(
-        "#props select", "(ss) => ss.map((s) => [...s.options].map((o) => o.value)).find((o) => o.includes('alkhemikal'))"
+        "#props select", "(ss, f) => ss.map((s) => [...s.options].map((o) => o.value)).find((o) => o.includes(f))", FONT
     )
     assert font_opts and "default" in font_opts, f"the font select offers default: {font_opts}"
     add_fonts = ed.js("() => { $('addKind').value = 'text'; fillAddNames(); return [...$('addFont').options].map((o) => o.value); }")
@@ -106,7 +114,7 @@ def test_default_font(ed: Editor) -> None:
     ), "BAT in the default font fits its box and draws"
     page.keyboard.press("Escape")
     page.keyboard.press("ControlOrMeta+z")
-    assert ed.js("() => curBoxes().find((b) => b.name === 'BAT').font") == "alkhemikal", "undo gives the BAT box its font again"
+    assert ed.js("() => curBoxes().find((b) => b.name === 'BAT').font") == FONT, "undo gives the BAT box its font again"
 
 
 def test_widget_box_added_again(ed: Editor) -> None:
@@ -123,7 +131,7 @@ def test_widget_box_added_again(ed: Editor) -> None:
     page.select_option("#addName", "wpm_chart")
     page.click('#addDialog button[value="ok"]')
     ed.finish()
-    ed.js("() => { const b = curBoxes().find((x) => x.name === 'wpm_chart'); b.y = 64; layout.sel = null; renderLayout(); }")
+    ed.js("() => { const b = curBoxes().find((x) => x.name === 'wpm_chart'); b.y = 66; layout.sel = null; renderLayout(); }")
     cw, ch, chart_after = ed.js(region)
     assert (cw, ch) == (w0, h0) == (68, 35), f"wpm_chart comes back at 68 x 35: {cw} x {ch}"
     assert chart_after == chart_before, "wpm_chart shows its preview again"
@@ -134,18 +142,18 @@ def test_widget_box_added_again(ed: Editor) -> None:
 
 def test_art_files_new_art_and_save(ed: Editor) -> None:
     page, kb = ed.page, ed.page.keyboard
-    theme = (ed.site / "themes/eye.toml").read_text()
+    theme = (ed.site / THEME_FILE).read_text()
 
     # 1. Choose another file for the art box: the box takes its size. A file that is not an image is refused.
     kb.press("p")
-    page.click('#boxList div:has-text("eye.gif")')
-    stub_pick(ed, "/themes/eye.toml", "notes.png")
+    page.click(f'#boxList div:has-text("{ART}")')
+    stub_pick(ed, f"/{THEME_FILE}", "notes.png")
     page.click('#artList button:has-text("Choose...")')
     page.wait_for_timeout(300)
-    assert len(ed.dialogs) == 1 and "Cannot read" in ed.dialogs[0] and art_box(ed)[0] == "eye.gif", (
+    assert len(ed.dialogs) == 1 and "Cannot read" in ed.dialogs[0] and art_box(ed)[0] == ART, (
         f"a file that is not an image is refused: {ed.dialogs}"
     )
-    stub_pick(ed, f"/{WIDGETS}/profiles/assets/active.png", "Open Eye.png")
+    stub_pick(ed, f"/{DOT}", "Open Eye.png")
     page.click('#artList button:has-text("Choose...")')
     page.click("#shrinkOk")
     page.wait_for_function("() => layout.boxes.peripheral.some((b) => b.file === 'open_eye.png')")
@@ -154,20 +162,20 @@ def test_art_files_new_art_and_save(ed: Editor) -> None:
         f"a file from another folder goes into the art folder with a C name, marked new: {asset_rows(ed)}"
     )
     kb.press("ControlOrMeta+z")
-    assert art_box(ed) == ["eye.gif", 0, 34, 68, 126], "undo puts the file and the size back"
+    assert art_box(ed) == [ART, 0, 34, AW, AH], "undo puts the file and the size back"
 
     # 2. The same file as in the repo is not copied again.
-    stub_pick(ed, f"/{ART_DIR}/eye.gif", "eye.gif")
+    stub_pick(ed, f"/{ART_DIR}/{ART}", ART)
     page.click('#artList button:has-text("Choose...")')
     page.click("#shrinkOk")
     page.wait_for_timeout(300)
-    assert ed.js("() => newFiles().map(([p]) => p.split('/').at(-1)).join()") == "open_eye.png", "eye.gif is not a new file"
-    assert ed.js("() => layoutText()") == theme, "the box shows eye.gif as before"
+    assert ed.js("() => newFiles().map(([p]) => p.split('/').at(-1)).join()") == "open_eye.png", f"{ART} is not a new file"
+    assert ed.js("() => layoutText()") == theme, f"the box shows {ART} as before"
 
     # 3. Save writes the theme file and the new file.
     files = ed.downloads(2, lambda: ed.js("() => { saveLayout(); }"))
-    assert sorted(files) == ["eye.toml", "open_eye.png"], list(files)
-    assert files["eye.toml"] == theme, "the theme file has no change"
+    assert sorted(files) == sorted([f"{THEME}.toml", "open_eye.png"]), list(files)
+    assert files[f"{THEME}.toml"] == theme, "the theme file has no change"
 
     # 4. New art: a blank image opens in Pixels.
     ed.start("newArt()")
@@ -197,10 +205,10 @@ def test_art_files_new_art_and_save(ed: Editor) -> None:
     ed.dialogs.clear()
     ed.start("newArt()")
     page.select_option("#artFrom", "blank")
-    page.fill("#artName", "eye")
+    page.fill("#artName", STEM)
     page.click('#artDialog button[value="ok"]')
     ed.finish()
-    assert ed.dialogs and "eye is the name of other art" in ed.dialogs[-1], ed.dialogs
+    assert ed.dialogs and f"{STEM} is the name of other art" in ed.dialogs[-1], ed.dialogs
 
     # 5. New art from a file in another folder (the file input, with no picker).
     ed.js("() => { window.showOpenFilePicker = undefined; }")
@@ -208,35 +216,35 @@ def test_art_files_new_art_and_save(ed: Editor) -> None:
     page.select_option("#artFrom", "file")
     with page.expect_file_chooser() as chooser:
         page.click("#artPick")
-    eye = (ed.site / ART_DIR / "eye.gif").read_bytes()
+    eye = (ed.site / ART_DIR / ART).read_bytes()
     chooser.value.set_files([{"name": "My Eye.gif", "mimeType": "image/gif", "buffer": eye}])
     page.wait_for_function("() => $('artFile').textContent === 'My Eye.gif'")
     assert page.input_value("#artName") == "my_eye", "the name comes from the file name"
     page.click('#artDialog button[value="ok"]')
     page.click("#shrinkOk")
     ed.finish()
-    assert row_of(ed, "art/my_eye.gif") == ["art/my_eye.gif", "68x126", f"{ART_DIR}/my_eye.gif", True], (
+    assert row_of(ed, "art/my_eye.gif") == ["art/my_eye.gif", f"{AW}x{AH}", f"{ART_DIR}/my_eye.gif", True], (
         "the GIF is new art at its own size"
     )
     assert "my_eye.gif" in ed.js("() => { fillAddNames(); return [...$('addFile').options].map((o) => o.value); }"), "Add box offers the new art"
 
     files2 = ed.downloads(3, lambda: ed.js("() => { saveLayout(); }"))
-    assert sorted(files2) == ["eye.toml", "my_eye.gif", "test_art.png"], f"Save downloads the new files: {list(files2)}"
+    assert sorted(files2) == sorted([f"{THEME}.toml", "my_eye.gif", "test_art.png"]), f"Save downloads the new files: {list(files2)}"
     assert not any(new for *_, new in asset_rows(ed)) and ed.js("() => !layoutDirty()"), "after the save no file is marked new"
 
     # 6. A new size for an art box changes the art canvas in Pixels.
-    page.click('#boxList div:has-text("eye.gif")')
+    page.click(f'#boxList div:has-text("{ART}")')
     page.fill("#props .xywh input >> nth=3", "120")
     kb.press("Enter")
     page.wait_for_function("() => document.body.classList.contains('pixels')")
-    assert ed.js("() => [W, H, state.asset?.path, state.dirty, state.frames.length > 1].join()") == f"68,120,{ART_DIR}/eye.gif,true,true", (
-        "the art opens at 68 x 120 with its frames"
+    assert ed.js("() => [W, H, state.asset?.path, state.dirty, state.frames.length > 1].join()") == f"{AW},120,{ART_DIR}/{ART},true,true", (
+        f"the art opens at {AW} x 120 with its frames"
     )
 
     # 7. More than one frame saves as a GIF.
     ed.js("() => { window.showSaveFilePicker = undefined; }")
     gif = ed.downloads(1, lambda: ed.js("() => { save(true); }"))
-    assert list(gif) == ["eye.gif"], f"Save as downloads a GIF: {list(gif)}"
+    assert list(gif) == [ART], f"Save as downloads a GIF: {list(gif)}"
 
 
 def test_save_frames_and_png(ed: Editor) -> None:

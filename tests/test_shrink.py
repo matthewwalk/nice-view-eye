@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from conftest import ART_DIR, SCREEN_H, SCREEN_W, Editor, SampleArt
+from conftest import ART, ART_DIR, SCREEN_H, SCREEN_W, Editor, SampleArt
 
 pytestmark = pytest.mark.viewport(1300, 950)
 
@@ -439,16 +439,16 @@ def test_red_art_is_lit(editor: Editor, sample_art: SampleArt) -> None:
 def test_ready_art_opens_and_pixels_shrink_and_crop(editor: Editor) -> None:
     ed = editor
     open_editor(ed)
-    with Image.open(ed.site / ART_DIR / "eye.gif") as eye:
+    with Image.open(ed.site / ART_DIR / ART) as eye:
         ew, eh, en = eye.width, eye.height, eye.n_frames
 
     # 8. An image that is ready for the display opens with no dialog.
     with ed.page.expect_file_chooser() as chooser:
         ed.js("() => { state.dirty = false; openImage(); }")
-    chooser.value.set_files([file_payload(ed.site / ART_DIR / "eye.gif")])
-    ed.page.wait_for_function("() => state.fileName === 'eye.gif'")
+    chooser.value.set_files([file_payload(ed.site / ART_DIR / ART)])
+    ed.page.wait_for_function(f"() => state.fileName === '{ART}'")
     assert ed.js(f"() => !$('shrinkDialog').open && W === {ew} && H === {eh} && state.frames.length === {en}"), (
-        f"the eye art opens at once at {ew} x {eh}"
+        f"the art opens at once at {ew} x {eh}"
     )
 
     # 9. Pixels: Shrink and crop on the open image, and undo.
@@ -460,7 +460,7 @@ def test_ready_art_opens_and_pixels_shrink_and_crop(editor: Editor) -> None:
     click_ok(ed)
     ed.finish()
     size = ed.js("() => [W, H]")
-    assert size[0] == ew // 2 and size[1] in (eh // 2, eh // 2 - 1), f"a shrink of 2 makes the eye about {ew // 2} x {eh // 2}: {size}"
+    assert size[0] == ew // 2 and size[1] in (eh // 2, eh // 2 - 1), f"a shrink of 2 makes the art about {ew // 2} x {eh // 2}: {size}"
     ed.page.keyboard.press("Meta+z")
     assert ed.js("() => [W, H, state.frames.length]") == [ew, eh, en], f"undo gives the {ew} x {eh} frames back"
 

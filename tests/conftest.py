@@ -1,17 +1,29 @@
 """Fixtures for the tests of tools/pixel_editor.html and tools/gen_assets.py.
 
-The browser tests serve a site on 127.0.0.1 (read-only) and run the editor
-in Google Chrome, headless. The site has tools/ of the worktree, and the
-files that the editor reads (docs/, themes/, fonts/, art/ and the widget
-folders)
-as the last commit has them, so that art that is not committed yet does not
-change the checks. Each test gets a new browser context, so
-localStorage (where the editor keeps the Shrink target) starts empty.
+The tests do not use the themes, the art or the default theme of the repo,
+so a new theme or new art does not change them. They use a fixture repo: the
+code of the worktree (tools/, boards/), the widget folders and the fonts of
+the last commit, and in place of the themes and the art of the repo:
+
+- tests/fixtures/themes/: the themes test (the default) and other.
+- tests/fixtures/art/blink.gif: a 68 x 126 GIF of 3 frames (an eye that
+  blinks). The pixel editor wrote it, so Choose finds that a file with the
+  same frames is the same file (the editor compares its own encoding).
+- fonts/fixture/: the sheet of fonts/default as a font that the generator
+  compiles, with the line metrics of a 16 px font.
+- fixtures/dot.png: a 9 x 9 PNG outside the art folder.
+
+The generator runs once on the fixture repo. The browser tests serve it on
+127.0.0.1 (read-only) and run the editor in Google Chrome, headless. Each
+test gets a new browser context, so localStorage (where the editor keeps the
+Shrink target) starts empty.
 """
 
 import functools
 import http.server
 import io
+import re
+import shutil
 import subprocess
 import tarfile
 import threading
@@ -29,6 +41,14 @@ WIDGETS = "boards/shields/nice_view_themes/widgets"
 ART_DIR = "art"
 EDITOR_PATH = "/tools/pixel_editor.html"
 SCREEN_W, SCREEN_H = 68, 160
+KCONFIG = "boards/shields/nice_view_themes/Kconfig.defconfig"
+
+THEME, OTHER = "test", "other"  # the themes of the fixture repo; THEME is the default
+THEME_FILE, OTHER_FILE = f"themes/{THEME}.toml", f"themes/{OTHER}.toml"
+ART = "blink.gif"  # the art of the fixture themes
+ART_SIZE = (68, 126)
+FONT, FONT_NAME = "fixture", "Fixture"  # the font folder of the fixture themes, and its name
+DOT = "fixtures/dot.png"  # a 9 x 9 PNG outside the art folder
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -42,13 +62,52 @@ def extract_head(dest: Path, *paths: str) -> None:
         t.extractall(dest, filter="data")
 
 
-@pytest.fixture(scope="session")
-def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The served folder: tools/ of the worktree, the rest of HEAD."""
-    root = tmp_path_factory.mktemp("site")
-    extract_head(root, "docs", "themes", "fonts", "art", WIDGETS)
-    (root / "tools").symlink_to(REPO / "tools", target_is_directory=True)
+def make_font(fonts: Path) -> None:
+    """fonts/fixture: the sheet of fonts/default as a compiled font, with a line height of 16 px."""
+    meta = (fonts / "default/font.toml").read_text()
+    meta = re.sub(r"^(name|lvgl|kconfig|line_height|base_line) = .*\n", "", meta, flags=re.M)
+    (fonts / FONT).mkdir()
+    shutil.copy(fonts / "default/sheet.png", fonts / FONT / "sheet.png")
+    (fonts / FONT / "font.toml").write_text(f'name = "{FONT_NAME}"\nline_height = 16\nbase_line = 4\n' + meta)
+
+
+def make_fixture_repo(root: Path) -> Path:
+    """Write the fixture repo into root (see the top of this file), and run the generator on it."""
+    for name in ("tools", "boards"):
+        shutil.copytree(REPO / name, root / name, ignore=shutil.ignore_patterns("generated", "__pycache__"))
+    shutil.rmtree(root / WIDGETS)
+    extract_head(root, WIDGETS, "fonts")
+    shutil.copytree(REPO / "tests/fixtures/themes", root / "themes")
+    shutil.copytree(REPO / "tests/fixtures/art", root / ART_DIR)
+    make_font(root / "fonts")
+    (root / DOT).parent.mkdir()
+    Image.new("1", (9, 9), 1).save(root / DOT)
+    kconfig = root / KCONFIG
+    text, n = re.subn(r'(config NICE_VIEW_THEMES_THEME\n(?:[ \t]+.*\n)*?[ \t]+default )"[^"]*"', rf'\1"{THEME}"', kconfig.read_text())
+    assert n == 1, f"{KCONFIG} has the default of NICE_VIEW_THEMES_THEME"
+    kconfig.write_text(text)
+    proc = generate(root)
+    assert proc.returncode == 0, f"the generator accepts the fixture repo: {(proc.stdout + proc.stderr).strip()}"
     return root
+
+
+def generate(root: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["uv", "run", "--quiet", "--locked", "tools/gen_assets.py"],
+        cwd=root, capture_output=True, text=True, timeout=300,
+    )
+
+
+@pytest.fixture(scope="session")
+def fixture_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The fixture repo, generated once. Copy it before a change."""
+    return make_fixture_repo(tmp_path_factory.mktemp("fixture"))
+
+
+@pytest.fixture(scope="session")
+def site(fixture_repo: Path) -> Path:
+    """The served folder: the fixture repo."""
+    return fixture_repo
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
@@ -177,8 +236,8 @@ class SampleArt:
 
 
 def _eye_bits(site: Path) -> Image.Image:
-    """Frame 0 of the eye art, 1 bit, lit = 1."""
-    with Image.open(site / ART_DIR / "eye.gif") as eye:
+    """Frame 0 of the fixture art, 1 bit, lit = 1."""
+    with Image.open(site / ART_DIR / ART) as eye:
         eye.seek(0)
         rgba = eye.convert("RGBA")
     out = Image.new("1", rgba.size, 0)
